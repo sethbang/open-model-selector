@@ -3,6 +3,7 @@ import { render, screen, act, cleanup } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ModelTooltip } from './model-tooltip'
 import { PortalContainerContext } from './portal-context'
+import { defaultModelNormalizer } from '../utils/normalizers'
 import type {
   TextModel,
   ImageModel,
@@ -486,6 +487,44 @@ describe('ModelTooltip', () => {
       expect(screen.getByText('$15.00 / 1M')).toBeVisible()
       // cache_write=0.00002 → "$20.00 / 1M"
       expect(screen.getByText('$20.00 / 1M')).toBeVisible()
+    })
+
+    it('a Vercel row no longer shows a cache price next to an unknown input price', async () => {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+      const zero = defaultModelNormalizer({
+        id: 'acme/zero-cache-1',
+        name: 'Zero Cache Model',
+        type: 'language',
+        pricing: { input: '0', output: '0', input_cache_read: '0.00000003' },
+      })
+      const { unmount } = render(
+        <ModelTooltip model={zero} deprecatedPast={false}>
+          <span data-testid="tooltip-trigger">trigger</span>
+        </ModelTooltip>,
+      )
+      await showTooltip(user)
+      expect(screen.getByText('Zero Cache Model')).toBeVisible()
+      expect(screen.queryByText('Cache input:')).toBeNull()
+      expect(screen.queryByText('Free / 1M')).toBeNull()
+      expect(screen.getAllByText('— / 1M')).toHaveLength(2)
+      unmount()
+
+      const priced = defaultModelNormalizer({
+        id: 'acme/priced-cache-1',
+        name: 'Priced Cache Model',
+        type: 'language',
+        pricing: { input: '0.00000012', output: '0.00000024', input_cache_read: '0.00000003' },
+      })
+      render(
+        <ModelTooltip model={priced} deprecatedPast={false}>
+          <span data-testid="tooltip-trigger">trigger</span>
+        </ModelTooltip>,
+      )
+      await showTooltip(user)
+      expect(screen.getByText('$0.12 / 1M')).toBeVisible()
+      expect(screen.getByText('$0.24 / 1M')).toBeVisible()
+      expect(screen.getByText('Cache input:')).toBeVisible()
+      expect(screen.getByText('$0.03 / 1M')).toBeVisible()
     })
 
     it('omits description when not provided', async () => {

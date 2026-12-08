@@ -204,6 +204,49 @@ describe('model-types', () => {
     }
   })
 
+  it('the wrapper shows no price for speech and transcription models priced per character or per second, as 0.4.x', () => {
+    const { normalizer } = loadSnippet('model-types-keep') as {
+      normalizer: (raw: Record<string, unknown>) => AnyModel
+    }
+    const UNIT_KEYS = [
+      'speech_input_character_cost',
+      'speech_output_cost_per_second',
+      'transcription_duration_cost_per_second',
+    ]
+    const priced: string[] = []
+    let checked = 0
+    for (const { provider, data } of loadDataset()) {
+      for (const raw of data) {
+        const p = raw.pricing as Record<string, unknown> | undefined
+        if (!p || typeof p !== 'object') continue
+        const perMinute =
+          typeof p.transcribe === 'object' &&
+          p.transcribe !== null &&
+          'price_per_minute' in p.transcribe
+        if (!perMinute && !UNIT_KEYS.some((k) => k in p)) continue
+        const m = normalizer(raw) as unknown as { type: string; pricing?: Record<string, unknown> }
+        if (m.type !== 'text') continue
+        checked++
+        if (Object.values(m.pricing ?? {}).some((v) => typeof v === 'number')) {
+          priced.push(`${provider}: ${String(raw.id)}`)
+        }
+      }
+    }
+    expect(checked).toBeGreaterThan(0)
+    expect(priced).toEqual([])
+    // Groq Orpheus sends its per-character price as `prompt` with no unit key, so the
+    // wrapper still shows it as a per-token price, as the prices section says.
+    const orpheus = loadDataset()
+      .find((d) => d.provider === 'groq')!
+      .data.filter((raw) => String(raw.id).startsWith('canopylabs/orpheus'))
+    expect(orpheus.length).toBeGreaterThan(0)
+    for (const raw of orpheus) {
+      const m = normalizer(raw) as unknown as { type: string; pricing: { prompt?: number } }
+      expect(m.type).toBe('text')
+      expect(typeof m.pricing.prompt, String(raw.id)).toBe('number')
+    }
+  })
+
   // The table's counts, checked against the committed provider dataset.
   const counts: Record<string, Record<string, number>> = {
     vercel: { 'text->asr': 18, 'text->tts': 20, 'text->image': 5 },
@@ -569,5 +612,191 @@ describe('deprecation-dates', () => {
     expect(
       normalizer({ id: 'acme-1', model_spec: { deprecation: { date: '2027-01-22' } } }).deprecation,
     ).toEqual({ date: '2027-01-22' })
+  })
+})
+
+describe('prices', () => {
+  const { defaultModelNormalizer, formatPrice } = utils
+  const { inputPrice } = loadSnippet('prices-input') as {
+    inputPrice: (model: AnyModel) => number | undefined
+  }
+  const price = (raw: Record<string, unknown>) => inputPrice(defaultModelNormalizer(raw))
+  const pricing = (raw: Record<string, unknown>) =>
+    (defaultModelNormalizer(raw) as unknown as { pricing: Record<string, unknown> }).pricing
+  const together = (prices: Record<string, unknown>) => ({ hourly: 0, finetune: 0, ...prices })
+
+  it('maps input/output fields as the table says', () => {
+    expect(
+      pricing({
+        id: 'acme/text-1',
+        type: 'language',
+        pricing: {
+          input: '0.000001',
+          output: '0.000002',
+          input_cache_read: '0.0000001',
+          input_cache_write: '0.0000003',
+        },
+      }),
+    ).toEqual({ prompt: 1e-6, completion: 2e-6, cache_input: 1e-7, cache_write: 3e-7 })
+    expect(
+      pricing({
+        id: 'acme/text-2',
+        type: 'chat',
+        pricing: together({ cached_input: 0.1, input: 1 }),
+      }).cache_input,
+    ).toBeCloseTo(1e-7, 15)
+    expect(
+      pricing({
+        id: 'acme/embed-1',
+        type: 'embedding',
+        pricing: { input: '0.00000002', output: '0.00000004' },
+      }),
+    ).toEqual({ input: 2e-8, output: 4e-8 })
+    expect(
+      pricing({
+        id: 'acme/tts-1',
+        type: 'speech',
+        pricing: { input: '0.0000005', output: '0.000009' },
+      }),
+    ).toEqual({ input: 5e-7 })
+    expect(
+      pricing({ id: 'acme/rerank-1', type: 'reranking', pricing: { input: '0.00000002' } }).prompt,
+    ).toBe(2e-8)
+  })
+
+  it('the unit follows the keys, not the value type', () => {
+    expect(price({ id: 'acme/t-1', type: 'chat', pricing: together({ input: 0.6 }) })).toBe(6e-7)
+    expect(price({ id: 'acme/t-2', type: 'chat', pricing: together({ input: '0.6' }) })).toBe(6e-7)
+    expect(price({ id: 'acme/t-3', type: 'chat', pricing: { input: 0.6, hourly: 0 } })).toBe(6e-7)
+    expect(price({ id: 'acme/v-1', type: 'language', pricing: { input: '0.00000012' } })).toBe(
+      1.2e-7,
+    )
+    expect(price({ id: 'acme/v-2', type: 'language', pricing: { input: 1.2e-7 } })).toBe(1.2e-7)
+  })
+
+  it('Venice model_spec pricing wins, and tiered, regional and fast prices are not read', () => {
+    expect(
+      price({
+        id: 'acme/e-1',
+        type: 'embedding',
+        pricing: { input: '0.000009' },
+        model_spec: { pricing: { input: { usd: 0.1 } } },
+      }),
+    ).toBeCloseTo(1e-7, 15)
+    expect(
+      price({
+        id: 'acme/v-3',
+        type: 'language',
+        pricing: {
+          input: '0.000001',
+          regional: { eu: { input: '0.000009' } },
+          fast: { input: '0.000009' },
+        },
+      }),
+    ).toBe(1e-6)
+  })
+
+  it('all-zero input/output is unknown unless the ID marks the model free', () => {
+    const zero = { input: '0', output: '0', input_cache_read: '0.0000001' }
+    expect(pricing({ id: 'acme/model', type: 'language', pricing: zero })).toEqual({
+      prompt: undefined,
+      completion: undefined,
+      cache_input: undefined,
+      cache_write: undefined,
+    })
+    expect(formatPrice(price({ id: 'acme/model', type: 'language', pricing: zero }))).toBe('—')
+    expect(
+      price({ id: 'acme/model', type: 'chat', pricing: together({ input: 0, output: 0 }) }),
+    ).toBe(undefined)
+    for (const id of [
+      'acme/model-free',
+      'acme/model:free',
+      'acme/model-free-2',
+      'acme/model:free.1',
+    ]) {
+      expect(price({ id, type: 'language', pricing: zero }), id).toBe(0)
+      expect(formatPrice(price({ id, type: 'language', pricing: zero }))).toBe('Free')
+    }
+    expect(price({ id: 'acme/freeform', type: 'language', pricing: zero })).toBeUndefined()
+    expect(price({ id: 'acme/model-freebie', type: 'language', pricing: zero })).toBeUndefined()
+  })
+
+  it('a negative price is undefined, and prompt/completion zero still means free', () => {
+    const router = pricing({ id: 'acme/router', pricing: { prompt: '-1', completion: '-1' } })
+    expect(router.prompt).toBeUndefined()
+    expect(router.completion).toBeUndefined()
+    expect(formatPrice(-1)).toBe('—')
+    expect(price({ id: 'acme/m-1', metadata: { pricing: { prompt: -1 } } })).toBeUndefined()
+    expect(price({ id: 'acme/c-1', cost: { prompt: '-1' } })).toBeUndefined()
+    expect(
+      price({ id: 'acme/io-1', type: 'language', pricing: { input: '-1', output: '0.000001' } }),
+    ).toBeUndefined()
+    expect(price({ id: 'acme/model', pricing: { prompt: '0', completion: '0' } })).toBe(0)
+  })
+
+  it('the not-priced list stays unpriced', () => {
+    const unpriced: Array<Record<string, unknown>> = [
+      {
+        id: 'acme/s-1',
+        type: 'speech',
+        pricing: { input: '0.00008', speech_input_character_cost: '0.00008' },
+      },
+      {
+        id: 'acme/s-2',
+        type: 'speech',
+        pricing: { input: '0.00008', speech_output_cost_per_second: '0.0025' },
+      },
+      { id: 'acme/a-1', type: 'audio', pricing: together({ input: 20, output: 0 }) },
+      {
+        id: 'acme/o-1',
+        output_modalities: ['speech'],
+        pricing: { prompt: '0.000022', completion: '0' },
+      },
+    ]
+    for (const raw of unpriced) {
+      expect(defaultModelNormalizer(raw).type, String(raw.id)).toBe('tts')
+      expect(price(raw), String(raw.id)).toBeUndefined()
+    }
+    const asr = defaultModelNormalizer({
+      id: 'acme/stt-1',
+      type: 'transcription',
+      pricing: { input: '0', transcription_duration_cost_per_second: '0.00005' },
+    }) as unknown as { type: string; pricing: { per_audio_second?: number } }
+    expect(asr.type).toBe('asr')
+    expect(asr.pricing.per_audio_second).toBeUndefined()
+    const image = defaultModelNormalizer({
+      id: 'acme/image-1',
+      type: 'image',
+      pricing: { image: '0.04' },
+    }) as unknown as { type: string; pricing: { generation?: number } }
+    expect(image.type).toBe('image')
+    expect(image.pricing.generation).toBeUndefined()
+    const tokenImage = defaultModelNormalizer({
+      id: 'acme/image-2',
+      type: 'image',
+      pricing: { input: '0.000005', output: '0.000038' },
+    }) as unknown as { type: string; pricing: Record<string, unknown> }
+    expect(tokenImage.type).toBe('image')
+    expect(Object.values(tokenImage.pricing).filter((v) => v !== undefined)).toEqual([])
+    const tokenAsr = defaultModelNormalizer({
+      id: 'acme/stt-2',
+      type: 'transcription',
+      pricing: { input: '0.000002', output: '0.000012' },
+    }) as unknown as { type: string; pricing: { per_audio_second?: number } }
+    expect(tokenAsr.type).toBe('asr')
+    expect(tokenAsr.pricing.per_audio_second).toBeUndefined()
+    const megapixel = defaultModelNormalizer({
+      id: 'acme/image-3',
+      type: 'image',
+      pricing: {
+        hourly: 0,
+        finetune: 0,
+        input: 0,
+        output: 0,
+        image_pixel: { price_per_megapixel: 0.025 },
+      },
+    }) as unknown as { type: string; pricing: Record<string, unknown> }
+    expect(megapixel.type).toBe('image')
+    expect(Object.values(megapixel.pricing).filter((v) => v !== undefined)).toEqual([])
   })
 })

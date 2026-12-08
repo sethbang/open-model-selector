@@ -13,7 +13,7 @@ How to use this file: find each row of the summary table that matches your setup
 | Display names and context length              | Apps that sort or search names | none            | [#display-names-and-context](#display-names-and-context) |
 | Created dates and "Newest" sorting            | Apps that read `created`       | one line        | [#created-dates](#created-dates)                         |
 | Deprecation dates                             | Apps that hide deprecated rows | none / one line | [#deprecation-dates](#deprecation-dates)                 |
-| Prices for Vercel AI Gateway and Together AI  | Pending.                       | none            | [#prices](#prices)                                       |
+| Prices for Vercel AI Gateway and Together AI  | Apps that read `pricing`       | none            | [#prices](#prices)                                       |
 | Responses whose items can't be normalized     | Pending.                       | small           | [#malformed-responses](#malformed-responses)             |
 | Keyboard keys on the sort and filter controls | Tests only                     | none            | [#toolbar-keyboard](#toolbar-keyboard)                   |
 | Text alternatives in model rows               | Tests only                     | one line        | [#row-text-alternatives](#row-text-alternatives)         |
@@ -49,7 +49,7 @@ The rules behind the table apply to every provider:
 - An ID containing the word `transcribe` resolves to `asr`.
 - `video` followed by `-detector` in an ID no longer resolves to `video`.
 
-A moved model shows the fields of its new type. A model that leaves `text` no longer shows a per-token price or a context length in its row.
+A moved model shows the fields of its new type. A model that leaves `text` no longer shows a per-token price or a context length in its row. A TTS model that Vercel AI Gateway prices per token shows its input price, as described in [Prices for Vercel AI Gateway and Together AI](#prices).
 
 These models keep the type 0.4.x gave them: models whose kind has no built-in type (Vercel `evaluation`, `realtime` and `extraction`, Venice `music` and `decision`, Mistral OCR, Google Lyria), and models with `text` and `image` output, no image ID and an ID that matches no other type pattern, such as `openrouter/auto`.
 
@@ -404,15 +404,83 @@ export function normalizer(raw: Record<string, unknown>): AnyModel {
 
 ### What changed
 
-Pending.
+0.4.x read prices only from `pricing.prompt` and `pricing.completion` (OpenRouter and similar) and from Venice `model_spec.pricing`. Vercel AI Gateway and Together AI send `pricing.input` and `pricing.output`, so their models had no price. 0.5.0 reads them.
+
+A `pricing` object is read as input/output when it has `input` or `output`, has neither `prompt` nor `completion`, and has no per-character, per-second or per-minute key (`speech_input_character_cost`, `speech_output_cost_per_second`, `transcription_duration_cost_per_second` or `transcribe.price_per_minute`). An object with one of those keys gives no per-token price at all. So the `model-types-keep` wrapper in [Model types](#model-types) shows no price for Vercel AI Gateway speech and transcription models priced per character or per second, as in 0.4.x. Groq Orpheus sends its per-character price as `prompt` with none of those keys, so that wrapper still shows it as a per-token price, as in 0.4.x. The fields map like this:
+
+| Sent                                 | Text and rerank models | Embedding models | TTS models      |
+| ------------------------------------ | ---------------------- | ---------------- | --------------- |
+| `input`                              | `pricing.prompt`       | `pricing.input`  | `pricing.input` |
+| `output`                             | `pricing.completion`   | `pricing.output` | not read        |
+| `cached_input` or `input_cache_read` | `pricing.cache_input`  | not read         | not read        |
+| `input_cache_write`                  | `pricing.cache_write`  | not read         | not read        |
+
+All prices are USD per token, as in 0.4.x:
+
+- An object with an `hourly` or `finetune` key is Together AI's. Its values are per million tokens, so 0.5.0 divides them by 1,000,000. `{ input: 0.6, hourly: 0, finetune: 0 }` gives `pricing.prompt` `6e-7`.
+- Any other input/output object is Vercel AI Gateway's. Its values are per token and are used as sent. `{ input: '0.00000012' }` gives `pricing.prompt` `1.2e-7`.
+- Numbers and numeric strings are both accepted. The unit follows the object's keys, never the value's type.
+- Venice `model_spec.pricing` still wins for embedding and TTS models.
+- Tiered, regional and `fast` prices are not read.
+
+Three rules decide when a price is unknown:
+
+1. When every `input` and `output` that is present is `0`, the price is unknown, not free. Every price field of that model, cache prices included, is `undefined`, and the tooltip shows "—" instead of "Free". Together AI sends `0` for models it does not price per token.
+2. An ID that marks the model free keeps its `0` prices and shows "Free". The ID marks it free when it contains `-free` or `:free` at the end or before `-`, `/`, `.` or `:`, as in `acme/model-free` or `acme/model:free`.
+3. A negative price in a top-level `pricing` object (both shapes), `metadata.pricing` or `cost` is `undefined`. OpenRouter sends `-1` for routers whose price varies. 0.4.x gave `pricing.prompt` and `pricing.completion` `-1`. 0.5.0 gives `undefined`. The tooltip showed "—" for them before and still does. Venice `model_spec.pricing` values are read as in 0.4.x.
+
+`pricing.prompt` and `pricing.completion` objects are read as in 0.4.x, and `0` there still means free.
+
+These prices are still not read in 0.5.0, so those models keep `undefined` prices:
+
+- Video prices from every provider.
+- Vercel AI Gateway speech priced per character (`speech_input_character_cost`) or per second (`speech_output_cost_per_second`).
+- Vercel AI Gateway transcription priced per second (`transcription_duration_cost_per_second`).
+- Vercel AI Gateway flat image prices (`pricing.image`).
+- Vercel AI Gateway image and transcription models priced per token (`input`/`output` on an `image` or `asr` model).
+- Together AI per-megapixel image prices (`image_pixel.price_per_megapixel`).
+- Together AI example image prices (`example_price`), transcription prices (`transcribe.price_per_minute`) and audio `input`, whose unit is unknown.
+- Groq Orpheus speech `prompt`, which is per character.
 
 ### Am I affected?
 
-Pending.
+You are affected when you load models from Vercel AI Gateway, Together AI or OpenRouter. Run this in your project:
+
+```sh
+grep -rnE '\.pricing\b|formatPrice' src
+```
+
+- The tooltip of a Vercel AI Gateway or Together AI model now shows its price.
+- Code that reads `pricing` now gets numbers for these providers.
+- Code that checks for a negative price to find OpenRouter routers no longer finds them.
+
+If it prints nothing, only the tooltips change.
 
 ### What to do
 
-Pending.
+1. Treat `undefined` as an unknown price and `0` as free. Read the per-token input price of any model like this:
+
+<!-- snippet: prices-input -->
+
+```ts
+import type { AnyModel } from 'open-model-selector/utils'
+
+export function inputPrice(model: AnyModel): number | undefined {
+  switch (model.type) {
+    case 'text':
+    case 'rerank':
+      return model.pricing.prompt
+    case 'embedding':
+    case 'tts':
+      return model.pricing.input
+    default:
+      return undefined
+  }
+}
+```
+
+2. Replace checks for a negative price, such as `price < 0`, with `price === undefined`.
+3. Update snapshot tests that contain `pricing` for Vercel AI Gateway, Together AI or OpenRouter models.
 
 <a id="malformed-responses"></a>
 

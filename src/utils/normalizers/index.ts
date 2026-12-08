@@ -1,5 +1,5 @@
 import type { ModelType, AnyModel } from '../../types'
-import { inferTypeFromId } from './type-inference'
+import { inferTypeFromId, IMAGE_ID_ENTRY } from './type-inference'
 import { normalizeTextModel } from './text'
 import { normalizeImageModel } from './image'
 import { normalizeVideoModel } from './video'
@@ -54,7 +54,7 @@ const VALID_TYPES = new Set<string>([
 
 /** Maps provider-specific type strings to our canonical ModelType values.
  *  Covers vocabulary differences across Together AI, Vercel AI Gateway, Mistral, etc.
- *  Exported so consumers can inspect or extend. */
+ *  Exported so consumers can inspect it. Treat it as read-only. */
 export const TYPE_ALIASES: Record<string, ModelType> = {
   // Together AI
   chat: 'text',
@@ -66,26 +66,48 @@ export const TYPE_ALIASES: Record<string, ModelType> = {
   reranking: 'rerank', // Vercel AI Gateway
   audio: 'tts', // Together AI (Cartesia Sonic etc.)
   transcribe: 'asr', // Together AI (Whisper etc.)
+  transcription: 'asr', // Vercel AI Gateway
+  speech: 'tts', // Vercel AI Gateway
   // image, video, embedding already match VALID_TYPES directly
 }
 
-/** Infer type from OpenRouter-style `architecture.output_modalities` array.
- *  Returns a ModelType if a non-text output modality is detected, undefined otherwise. */
-function inferTypeFromArchitecture(raw: Record<string, unknown>): ModelType | undefined {
-  const arch = raw.architecture as Record<string, unknown> | undefined
-  if (!arch) return undefined
+const rawId = (raw: Record<string, unknown>): string =>
+  (raw.id as string) ?? (raw.model_id as string) ?? ''
 
-  const outputMods = arch.output_modalities as string[] | undefined
-  if (!Array.isArray(outputMods) || outputMods.length === 0) return undefined
+/** Returns the first output-modality array found on a raw model:
+ *  1. `architecture.output_modalities` (OpenRouter)
+ *  2. `output_modalities` (Groq, DeepSeek)
+ *  3. `modalities.output` (Vercel AI Gateway) */
+function outputModalities(raw: Record<string, unknown>): unknown[] | undefined {
+  const arch = raw.architecture as Record<string, unknown> | null | undefined
+  if (arch && Array.isArray(arch.output_modalities)) return arch.output_modalities
+  if (Array.isArray(raw.output_modalities)) return raw.output_modalities
+  const mods = raw.modalities as Record<string, unknown> | null | undefined
+  if (mods && Array.isArray(mods.output)) return mods.output
+  return undefined
+}
 
-  // If output modalities include 'image' WITHOUT 'text', classify as image model.
-  // Models like openai/gpt-5.4-image-2 that output text+image are primarily text models,
-  // so we only classify as image when text is not also an output modality.
-  if (outputMods.includes('image') && !outputMods.includes('text')) return 'image'
-  // If output modalities include 'audio' (but not 'text' as primary), classify as tts.
-  // Models like openai/gpt-audio that output text+audio are still primarily text models,
-  // so we only classify as tts if audio is the sole output modality.
-  if (outputMods.length === 1 && outputMods[0] === 'audio') return 'tts'
+/** Infer type from the model's output modalities.
+ *  - text and image: `image` when the ID matches the image ID pattern, else `text`.
+ *    Either result is final, so the later tiers do not run.
+ *  - image without text: `image`
+ *  - only `audio` or only `speech`: `tts`
+ *  - only `transcription`: `asr`
+ *  Returns undefined otherwise. */
+function inferTypeFromModalities(raw: Record<string, unknown>): ModelType | undefined {
+  const outputMods = outputModalities(raw)
+  if (!outputMods || outputMods.length === 0) return undefined
+
+  if (outputMods.includes('image')) {
+    if (!outputMods.includes('text')) return 'image'
+    return IMAGE_ID_ENTRY[0].test(rawId(raw)) ? 'image' : 'text'
+  }
+  // A text+audio model such as openai/gpt-audio is a text model, so only a single
+  // audio or speech output counts as tts.
+  if (outputMods.length === 1) {
+    if (outputMods[0] === 'audio' || outputMods[0] === 'speech') return 'tts'
+    if (outputMods[0] === 'transcription') return 'asr'
+  }
 
   return undefined
 }
@@ -93,8 +115,13 @@ function inferTypeFromArchitecture(raw: Record<string, unknown>): ModelType | un
 /** Default dispatching model normalizer.
  *  Uses multi-tier type resolution:
  *  1. Explicit `raw.type` field matching our canonical types (Venice, custom providers)
- *  2. Non-text alias mapping for provider-specific vocabulary (Together AI: "audio"→"tts", "reranking"→"rerank" (Vercel AI Gateway))
- *  3. Architecture-based inference from `output_modalities` (OpenRouter)
+ *  2. Non-text alias mapping for provider-specific vocabulary (Together AI: "audio"→"tts",
+ *     "transcribe"→"asr"; Vercel AI Gateway: "reranking"→"rerank", "transcription"→"asr",
+ *     "speech"→"tts")
+ *  3. Output-modality inference, from the first of `architecture.output_modalities`
+ *     (OpenRouter), `output_modalities` (Groq, DeepSeek) or `modalities.output` (Vercel AI
+ *     Gateway). A text+image model resolves to 'image' when its ID matches the image ID
+ *     pattern and to 'text' otherwise, and that result stops the later tiers.
  *  4. Heuristic inference from model ID patterns (OpenAI, Nvidia, etc.)
  *  5. Text-aliased type (Together AI: "chat"→"text", Mistral: "base"→"text")
  *  6. Fallback to 'text' — safe default for most providers
@@ -103,7 +130,7 @@ function inferTypeFromArchitecture(raw: Record<string, unknown>): ModelType | un
  *  so that e.g. Mistral's `mistral-embed` (type: "base") still gets classified as
  *  'embedding' via its model ID rather than being swallowed by the "base"→"text" alias. */
 export function defaultModelNormalizer(raw: Record<string, unknown>): AnyModel {
-  const id = (raw.id as string) ?? (raw.model_id as string) ?? ''
+  const id = rawId(raw)
 
   const rawType = raw.type as string | undefined
 
@@ -115,8 +142,8 @@ export function defaultModelNormalizer(raw: Record<string, unknown>): AnyModel {
     (rawType && VALID_TYPES.has(rawType) ? (rawType as ModelType) : undefined) ??
     // 2. Non-text alias (e.g. "audio"→"tts", "transcribe"→"asr") — these are specific enough to trust
     (aliasedType && aliasedType !== 'text' ? aliasedType : undefined) ??
-    // 3. Architecture-based inference (OpenRouter output_modalities)
-    inferTypeFromArchitecture(raw) ??
+    // 3. Output-modality inference (OpenRouter, Groq, DeepSeek, Vercel AI Gateway)
+    inferTypeFromModalities(raw) ??
     // 4. Heuristic from model ID patterns
     inferTypeFromId(id) ??
     // 5. Text-aliased type (e.g. "chat"→"text", "base"→"text", "language"→"text")

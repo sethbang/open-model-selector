@@ -233,9 +233,8 @@ describe('OpenRouter architecture-based type detection', () => {
     ).toBe('text')
   })
 
-  it('image-focused multimodal model → should resolve to "image" via ID heuristic', () => {
-    // Models with both image+text output fall through architecture inference
-    // to Tier 4 ID heuristic — "image-preview" in the ID triggers image classification
+  it('image+text output with an image id resolves to image', () => {
+    // A text+image model resolves to image when its id matches the image id pattern.
     expect(
       resolvedType({
         id: 'google/gemini-3-pro-image-preview',

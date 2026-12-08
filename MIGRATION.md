@@ -6,19 +6,19 @@ How to use this file: find each row of the summary table that matches your setup
 
 ## Summary
 
-| Change                                        | Who is affected | Effort          | Section                                                  |
-| --------------------------------------------- | --------------- | --------------- | -------------------------------------------------------- |
-| Model types                                   | Pending.        | none / one line | [#model-types](#model-types)                             |
-| Provider names                                | Pending.        | small           | [#provider](#provider)                                   |
-| Display names and context length              | Pending.        | none            | [#display-names-and-context](#display-names-and-context) |
-| Created dates and "Newest" sorting            | Pending.        | one line        | [#created-dates](#created-dates)                         |
-| Deprecation dates                             | Pending.        | none / one line | [#deprecation-dates](#deprecation-dates)                 |
-| Prices for Vercel AI Gateway and Together AI  | Pending.        | none            | [#prices](#prices)                                       |
-| Responses whose items can't be normalized     | Pending.        | small           | [#malformed-responses](#malformed-responses)             |
-| Keyboard keys on the sort and filter controls | Tests only      | none            | [#toolbar-keyboard](#toolbar-keyboard)                   |
-| Text alternatives in model rows               | Tests only      | one line        | [#row-text-alternatives](#row-text-alternatives)         |
-| Theming the popover and tooltip               | Custom themes   | small           | [#portal-theming](#portal-theming)                       |
-| Colours and Windows high-contrast mode        | Everyone        | none            | [#colors](#colors)                                       |
+| Change                                        | Who is affected                | Effort          | Section                                                  |
+| --------------------------------------------- | ------------------------------ | --------------- | -------------------------------------------------------- |
+| Model types                                   | Apps that filter by model type | none / one line | [#model-types](#model-types)                             |
+| Provider names                                | Pending.                       | small           | [#provider](#provider)                                   |
+| Display names and context length              | Pending.                       | none            | [#display-names-and-context](#display-names-and-context) |
+| Created dates and "Newest" sorting            | Pending.                       | one line        | [#created-dates](#created-dates)                         |
+| Deprecation dates                             | Pending.                       | none / one line | [#deprecation-dates](#deprecation-dates)                 |
+| Prices for Vercel AI Gateway and Together AI  | Pending.                       | none            | [#prices](#prices)                                       |
+| Responses whose items can't be normalized     | Pending.                       | small           | [#malformed-responses](#malformed-responses)             |
+| Keyboard keys on the sort and filter controls | Tests only                     | none            | [#toolbar-keyboard](#toolbar-keyboard)                   |
+| Text alternatives in model rows               | Tests only                     | one line        | [#row-text-alternatives](#row-text-alternatives)         |
+| Theming the popover and tooltip               | Custom themes                  | small           | [#portal-theming](#portal-theming)                       |
+| Colours and Windows high-contrast mode        | Everyone                       | none            | [#colors](#colors)                                       |
 
 <a id="model-types"></a>
 
@@ -26,15 +26,98 @@ How to use this file: find each row of the summary table that matches your setup
 
 ### What changed
 
-Pending.
+0.5.0 gives these models a new type. The count is the number of models each rule moves in the library's test catalog.
+
+| Provider          | Models                                                                                                                                         | Count | Before  | After   |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ----- | ------- | ------- |
+| Vercel AI Gateway | `type: "transcription"`, e.g. `openai/gpt-4o-transcribe`                                                                                       | 18    | `text`  | `asr`   |
+| Vercel AI Gateway | `type: "speech"`, e.g. `elevenlabs/eleven-v3`                                                                                                  | 20    | `text`  | `tts`   |
+| Vercel AI Gateway | `modalities.output` has `text` and `image`, and the ID is an image ID, e.g. `google/gemini-3-pro-image`                                        | 5     | `text`  | `image` |
+| OpenRouter        | `architecture.output_modalities` has `text` and `image`, and the ID is an image ID, e.g. `google/gemini-3-pro-image`, `openai/gpt-5.4-image-2` | 7     | `text`  | `image` |
+| Google AI         | IDs ending in `-image` or containing `nano-banana`, e.g. `models/gemini-3-pro-image`                                                           | 6     | `text`  | `image` |
+| Google AI         | IDs containing `transcribe`, e.g. `models/gemini-3.5-transcribe`                                                                               | 2     | `text`  | `asr`   |
+| OpenAI            | IDs containing `transcribe`, e.g. `gpt-4o-transcribe`                                                                                          | 7     | `text`  | `asr`   |
+| Mistral           | IDs containing `transcribe`, e.g. `voxtral-mini-transcribe-3` (Mistral sends `type: "base"` for them)                                          | 7     | `text`  | `asr`   |
+| Groq              | `output_modalities: ["speech"]`, e.g. `canopylabs/orpheus-v1-english`                                                                          | 2     | `text`  | `tts`   |
+| NVIDIA NIM        | `nvidia/ai-synthetic-video-detector`                                                                                                           | 1     | `video` | `text`  |
+
+The rules behind the table apply to every provider:
+
+- `type: "transcription"` resolves to `asr` and `type: "speech"` resolves to `tts`.
+- The output modalities are read from the first of `architecture.output_modalities`, `output_modalities` and `modalities.output`. Only `audio` or only `speech` gives `tts`. Only `transcription` gives `asr`. `image` without `text` gives `image`. `text` and `image` together give `image` when the ID is an image ID and `text` otherwise, and the ID patterns are not checked after that.
+- An image ID contains `gpt-image` or `nano-banana`, or ends a word with `-image` or `-image-preview`. In 0.4.x only `gpt-image` and `image-preview` counted.
+- An ID containing the word `transcribe` resolves to `asr`.
+- `video` followed by `-detector` in an ID no longer resolves to `video`.
+
+A moved model shows the fields of its new type. A model that leaves `text` no longer shows a per-token price or a context length in its row.
+
+These models keep the type 0.4.x gave them: models whose kind has no built-in type (Vercel `evaluation`, `realtime` and `extraction`, Venice `music` and `decision`, Mistral OCR, Google Lyria), and models with `text` and `image` output and no image ID, such as `openrouter/auto`.
 
 ### Am I affected?
 
-Pending.
+You are affected when both of these are true:
+
+1. You load models from Vercel AI Gateway, OpenRouter, Google AI, OpenAI, Mistral, Groq or NVIDIA NIM, or from a provider that sends the fields in the table.
+2. Your code filters or branches on the model type. Run this in your project:
+
+```sh
+grep -rnE 'type="text"|TextModelSelector|\.type === .text.' src
+```
+
+If it prints nothing, you are not affected.
 
 ### What to do
 
-Pending.
+Nothing, unless a saved `value` points at a moved model. With `type="text"` or `<TextModelSelector>`, that value now shows the placeholder, because the model is no longer in the list. Clear the saved value and let the user pick again, or show that model in a selector without `type="text"`.
+
+### Keep the old behaviour
+
+Pass this normalizer as the `normalizer` prop of `<ModelSelector>` or `useModels`. It turns every moved model back into a `text` model. It does not turn `nvidia/ai-synthetic-video-detector` back into a `video` model.
+
+<!-- snippet: model-types-keep -->
+
+```ts
+import { defaultModelNormalizer, normalizeTextModel } from 'open-model-selector/utils'
+import type { ModelNormalizer } from 'open-model-selector/utils'
+
+// The signals 0.4.x used for asr, tts and image.
+const OLD_ASR_ID = /\b(whisper|asr)\b/i
+const OLD_TTS_ID = /\btts\b/i
+const OLD_IMAGE_ID =
+  /\b(dall-e|stable-diffusion|sdxl|midjourney|flux|imagen|gpt-image|image-preview)\b/i
+
+function hadTypeIn04(raw: Record<string, unknown>, type: string): boolean {
+  const id = String(raw.id ?? raw.model_id ?? '')
+  const arch = raw.architecture as { output_modalities?: unknown } | undefined
+  const out: unknown[] = Array.isArray(arch?.output_modalities) ? arch.output_modalities : []
+  switch (type) {
+    case 'asr':
+      return raw.type === 'asr' || raw.type === 'transcribe' || OLD_ASR_ID.test(id)
+    case 'tts':
+      return (
+        raw.type === 'tts' ||
+        raw.type === 'audio' ||
+        OLD_TTS_ID.test(id) ||
+        (out.length === 1 && out[0] === 'audio')
+      )
+    case 'image':
+      return (
+        raw.type === 'image' ||
+        OLD_IMAGE_ID.test(id) ||
+        (out.includes('image') && !out.includes('text'))
+      )
+    default:
+      return true
+  }
+}
+
+// Same as the default normalizer, except that a model 0.5.0 moved to asr, tts
+// or image is normalized as a text model again.
+export const normalizer: ModelNormalizer = (raw) => {
+  const model = defaultModelNormalizer(raw)
+  return hadTypeIn04(raw, model.type) ? model : normalizeTextModel(raw)
+}
+```
 
 <a id="provider"></a>
 

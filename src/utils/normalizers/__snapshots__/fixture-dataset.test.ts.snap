@@ -65,9 +65,10 @@ exports[`fixture dataset > google-ai > google-ai: pricing/context/name/created/p
 
 exports[`fixture dataset > google-ai > google-ai: type distribution 1`] = `
 {
+  "asr": 2,
   "embedding": 3,
-  "image": 2,
-  "text": 57,
+  "image": 8,
+  "text": 49,
   "tts": 5,
 }
 `;
@@ -80,7 +81,7 @@ exports[`fixture dataset > groq > groq: pricing/context/name/created/provider su
   "createdZero": 0,
   "headlinePriceRange": [
     3e-8,
-    0.00004,
+    8e-7,
   ],
   "nameNotId": 11,
   "providerValues": [
@@ -91,16 +92,17 @@ exports[`fixture dataset > groq > groq: pricing/context/name/created/provider su
     "openai",
     "qwen",
   ],
-  "withContext": 9,
+  "withContext": 7,
   "withDeprecation": 0,
-  "withHeadlinePrice": 8,
+  "withHeadlinePrice": 6,
 }
 `;
 
 exports[`fixture dataset > groq > groq: type distribution 1`] = `
 {
   "asr": 2,
-  "text": 9,
+  "text": 7,
+  "tts": 2,
 }
 `;
 
@@ -159,8 +161,9 @@ exports[`fixture dataset > mistral > mistral: pricing/context/name/created/provi
 
 exports[`fixture dataset > mistral > mistral: type distribution 1`] = `
 {
+  "asr": 7,
   "embedding": 4,
-  "text": 43,
+  "text": 36,
   "tts": 4,
 }
 `;
@@ -197,8 +200,7 @@ exports[`fixture dataset > nvidia > nvidia: pricing/context/name/created/provide
 exports[`fixture dataset > nvidia > nvidia: type distribution 1`] = `
 {
   "embedding": 7,
-  "text": 24,
-  "video": 1,
+  "text": 25,
 }
 `;
 
@@ -223,10 +225,10 @@ exports[`fixture dataset > openai > openai: pricing/context/name/created/provide
 
 exports[`fixture dataset > openai > openai: type distribution 1`] = `
 {
-  "asr": 2,
+  "asr": 9,
   "embedding": 3,
   "image": 8,
-  "text": 84,
+  "text": 77,
   "tts": 7,
 }
 `;
@@ -309,16 +311,16 @@ exports[`fixture dataset > openrouter > openrouter: pricing/context/name/created
     "~x-ai",
     "~z-ai",
   ],
-  "withContext": 467,
+  "withContext": 460,
   "withDeprecation": 0,
-  "withHeadlinePrice": 467,
+  "withHeadlinePrice": 460,
 }
 `;
 
 exports[`fixture dataset > openrouter > openrouter: type distribution 1`] = `
 {
-  "image": 2,
-  "text": 467,
+  "image": 9,
+  "text": 460,
 }
 `;
 
@@ -531,7 +533,7 @@ exports[`fixture dataset > vercel > vercel: pricing/context/name/created/provide
     "xiaomi",
     "zai",
   ],
-  "withContext": 364,
+  "withContext": 359,
   "withDeprecation": 0,
   "withHeadlinePrice": 0,
 }
@@ -539,12 +541,12 @@ exports[`fixture dataset > vercel > vercel: pricing/context/name/created/provide
 
 exports[`fixture dataset > vercel > vercel: type distribution 1`] = `
 {
-  "asr": 2,
+  "asr": 20,
   "embedding": 28,
-  "image": 43,
+  "image": 48,
   "rerank": 9,
-  "text": 405,
-  "tts": 7,
+  "text": 362,
+  "tts": 27,
   "video": 37,
 }
 `;

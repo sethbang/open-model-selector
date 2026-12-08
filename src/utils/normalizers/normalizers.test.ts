@@ -441,6 +441,97 @@ describe('defaultModelNormalizer', () => {
   })
 })
 
+describe('model type classification', () => {
+  const typeOf = (x: Record<string, unknown>) => defaultModelNormalizer(x).type
+
+  it('Vercel type "transcription" resolves to asr', () => {
+    expect(typeOf({ id: 'openai/gpt-4o-transcribe', type: 'transcription' })).toBe('asr')
+  })
+
+  it('Vercel type "speech" resolves to tts', () => {
+    expect(typeOf({ id: 'elevenlabs/eleven-v3', type: 'speech' })).toBe('tts')
+  })
+
+  it('an id ending in -transcribe resolves to asr', () => {
+    expect(typeOf({ id: 'gpt-4o-mini-transcribe', owned_by: 'system' })).toBe('asr')
+  })
+
+  it('a Mistral realtime transcribe model typed "base" resolves to asr', () => {
+    expect(typeOf({ id: 'voxtral-mini-transcribe-realtime-2602', type: 'base' })).toBe('asr')
+  })
+
+  it('Google image ids without -preview resolve to image', () => {
+    for (const id of [
+      'models/gemini-3-pro-image',
+      'models/gemini-3.1-flash-lite-image',
+      'models/nano-banana-pro-preview',
+      'models/gemini-nano-banana-2.1',
+      'models/gemini-3-pro-image-preview',
+    ]) {
+      expect(typeOf({ id }), id).toBe('image')
+    }
+  })
+
+  it('the NVIDIA synthetic-video detector is not a video model', () => {
+    expect(typeOf({ id: 'nvidia/ai-synthetic-video-detector' })).toBe('text')
+  })
+
+  it('top-level output_modalities ["speech"] resolves to tts', () => {
+    expect(
+      typeOf({
+        id: 'canopylabs/orpheus-v1-english',
+        input_modalities: ['text'],
+        output_modalities: ['speech'],
+      }),
+    ).toBe('tts')
+  })
+
+  it('output_modalities ["transcription"] resolves to asr', () => {
+    expect(typeOf({ id: 'acme/listener', output_modalities: ['transcription'] })).toBe('asr')
+  })
+
+  it('Vercel modalities.output text+image with an image id resolves to image', () => {
+    expect(
+      typeOf({
+        id: 'google/gemini-3-pro-image',
+        type: 'language',
+        modalities: { input: ['text', 'image'], output: ['text', 'image'] },
+      }),
+    ).toBe('image')
+  })
+
+  it('text+image output without an image id stays text', () => {
+    expect(
+      typeOf({ id: 'openai/gpt-5.5', architecture: { output_modalities: ['text', 'image'] } }),
+    ).toBe('text')
+  })
+
+  it('text+image output stops the id patterns', () => {
+    // A text+image model whose id would match a later pattern stays text.
+    expect(
+      typeOf({ id: 'acme/video-chat', architecture: { output_modalities: ['text', 'image'] } }),
+    ).toBe('text')
+  })
+
+  it('architecture.output_modalities wins over top-level and Vercel modalities', () => {
+    expect(
+      typeOf({
+        id: 'acme/model',
+        architecture: { output_modalities: ['text'] },
+        output_modalities: ['speech'],
+        modalities: { output: ['transcription'] },
+      }),
+    ).toBe('text')
+    expect(
+      typeOf({
+        id: 'acme/model',
+        output_modalities: ['speech'],
+        modalities: { output: ['transcription'] },
+      }),
+    ).toBe('tts')
+  })
+})
+
 // ═══════════════════════════════════════════════════════════════════════════
 // normalizeTextModel
 // ═══════════════════════════════════════════════════════════════════════════

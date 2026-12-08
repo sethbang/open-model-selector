@@ -330,6 +330,9 @@ async function main() {
     console.log(`│ ${name} │${status} │${count} │ ${types} │`)
   }
   console.log('└─────────────────────┴────────┴────────┴──────────────────────────┘')
+  console.log()
+  console.log('Next: npm run build && node scripts/build-fixture-dataset.cjs')
+  console.log('      (scrubs raw captures into the committed test-fixtures/dataset/)')
 }
 
 main().catch((err) => {

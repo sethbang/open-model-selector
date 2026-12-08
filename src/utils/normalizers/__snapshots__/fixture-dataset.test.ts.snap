@@ -1,0 +1,471 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`fixture dataset > cerebras > cerebras: pricing/context/created summary 1`] = `
+{
+  "createdFuture": 0,
+  "createdZero": 2,
+  "providerValues": [
+    "Cerebras",
+  ],
+  "withContext": 0,
+  "withPrice": 2,
+}
+`;
+
+exports[`fixture dataset > cerebras > cerebras: type distribution 1`] = `
+{
+  "text": 2,
+}
+`;
+
+exports[`fixture dataset > deepseek > deepseek: pricing/context/created summary 1`] = `
+{
+  "createdFuture": 0,
+  "createdZero": 0,
+  "providerValues": [
+    "deepseek",
+  ],
+  "withContext": 2,
+  "withPrice": 2,
+}
+`;
+
+exports[`fixture dataset > deepseek > deepseek: type distribution 1`] = `
+{
+  "text": 2,
+}
+`;
+
+exports[`fixture dataset > google-ai > google-ai: pricing/context/created summary 1`] = `
+{
+  "createdFuture": 0,
+  "createdZero": 0,
+  "providerValues": [
+    "models",
+  ],
+  "withContext": 0,
+  "withPrice": 67,
+}
+`;
+
+exports[`fixture dataset > google-ai > google-ai: type distribution 1`] = `
+{
+  "embedding": 3,
+  "image": 2,
+  "text": 57,
+  "tts": 5,
+}
+`;
+
+exports[`fixture dataset > groq > groq: pricing/context/created summary 1`] = `
+{
+  "createdFuture": 0,
+  "createdZero": 0,
+  "providerValues": [
+    "OpenAI",
+    "SDAIA",
+    "canopylabs",
+    "meta-llama",
+    "openai",
+    "qwen",
+  ],
+  "withContext": 9,
+  "withPrice": 11,
+}
+`;
+
+exports[`fixture dataset > groq > groq: type distribution 1`] = `
+{
+  "asr": 2,
+  "text": 9,
+}
+`;
+
+exports[`fixture dataset > helicone > helicone: pricing/context/created summary 1`] = `
+{
+  "createdFuture": 0,
+  "createdZero": 0,
+  "providerValues": [
+    "alibaba",
+    "anthropic",
+    "baidu",
+    "deepseek",
+    "google",
+    "meta-llama",
+    "mistral",
+    "moonshotai",
+    "openai",
+    "perplexity",
+    "qwen",
+    "xai",
+    "zai",
+  ],
+  "withContext": 0,
+  "withPrice": 111,
+}
+`;
+
+exports[`fixture dataset > helicone > helicone: type distribution 1`] = `
+{
+  "image": 3,
+  "text": 108,
+}
+`;
+
+exports[`fixture dataset > mistral > mistral: pricing/context/created summary 1`] = `
+{
+  "createdFuture": 0,
+  "createdZero": 0,
+  "providerValues": [
+    "mistralai",
+  ],
+  "withContext": 0,
+  "withPrice": 51,
+}
+`;
+
+exports[`fixture dataset > mistral > mistral: type distribution 1`] = `
+{
+  "embedding": 4,
+  "text": 43,
+  "tts": 4,
+}
+`;
+
+exports[`fixture dataset > nvidia > nvidia: pricing/context/created summary 1`] = `
+{
+  "createdFuture": 0,
+  "createdZero": 0,
+  "providerValues": [
+    "bigcode",
+    "fastino",
+    "google",
+    "minimaxai",
+    "mistralai",
+    "moonshotai",
+    "nvidia",
+    "perplexity-ai",
+    "poolside",
+    "snowflake",
+    "stepfun-ai",
+    "thinkingmachines",
+    "z-ai",
+  ],
+  "withContext": 1,
+  "withPrice": 31,
+}
+`;
+
+exports[`fixture dataset > nvidia > nvidia: type distribution 1`] = `
+{
+  "embedding": 7,
+  "text": 24,
+  "video": 1,
+}
+`;
+
+exports[`fixture dataset > openai > openai: pricing/context/created summary 1`] = `
+{
+  "createdFuture": 0,
+  "createdZero": 0,
+  "providerValues": [
+    "openai-internal",
+    "system",
+    "user-REDACTED",
+  ],
+  "withContext": 0,
+  "withPrice": 104,
+}
+`;
+
+exports[`fixture dataset > openai > openai: type distribution 1`] = `
+{
+  "asr": 2,
+  "embedding": 3,
+  "image": 8,
+  "text": 84,
+  "tts": 7,
+}
+`;
+
+exports[`fixture dataset > openrouter > openrouter: pricing/context/created summary 1`] = `
+{
+  "createdFuture": 0,
+  "createdZero": 0,
+  "providerValues": [
+    "aion-labs",
+    "amazon",
+    "anthropic",
+    "baidu",
+    "bytedance",
+    "bytedance-seed",
+    "cognitivecomputations",
+    "cohere",
+    "deepseek",
+    "elorian",
+    "fireworks",
+    "google",
+    "gryphe",
+    "ibm-granite",
+    "inclusionai",
+    "inference-net",
+    "kt",
+    "liquid",
+    "meta",
+    "meta-llama",
+    "microsoft",
+    "minimax",
+    "mistralai",
+    "moonshotai",
+    "morph",
+    "motif-technologies",
+    "nousresearch",
+    "nvidia",
+    "openai",
+    "openrouter",
+    "particle-ai",
+    "perceptron",
+    "perplexity",
+    "prism-ml",
+    "qwen",
+    "radixark",
+    "recursive",
+    "reflection",
+    "rekaai",
+    "relace",
+    "ricursiveai",
+    "sakana",
+    "sao10k",
+    "scaledown",
+    "stealth",
+    "stepfun",
+    "tencent",
+    "thedrummer",
+    "thinkingmachines",
+    "tngtech",
+    "typesafe",
+    "upstage",
+    "writer",
+    "x-ai",
+    "xiaomi",
+    "z-ai",
+    "~anthropic",
+    "~deepseek",
+    "~google",
+    "~moonshotai",
+    "~openai",
+    "~recursive",
+    "~unbiased",
+    "~x-ai",
+    "~z-ai",
+  ],
+  "withContext": 467,
+  "withPrice": 469,
+}
+`;
+
+exports[`fixture dataset > openrouter > openrouter: type distribution 1`] = `
+{
+  "image": 2,
+  "text": 467,
+}
+`;
+
+exports[`fixture dataset > sambanova > sambanova: pricing/context/created summary 1`] = `
+{
+  "createdFuture": 0,
+  "createdZero": 0,
+  "providerValues": [
+    "user@example.com",
+  ],
+  "withContext": 4,
+  "withPrice": 4,
+}
+`;
+
+exports[`fixture dataset > sambanova > sambanova: type distribution 1`] = `
+{
+  "text": 4,
+}
+`;
+
+exports[`fixture dataset > together > together: pricing/context/created summary 1`] = `
+{
+  "createdFuture": 0,
+  "createdZero": 26,
+  "providerValues": [
+    "BAAI",
+    "ByteDance",
+    "ByteDance-Seed",
+    "HappyHorse",
+    "Hcompany",
+    "MiniMaxAI",
+    "NousResearch",
+    "Prism-ML",
+    "Qwen",
+    "RunDiffusion",
+    "Rundiffusion",
+    "Salesforce",
+    "Wan-AI",
+    "agentica-org",
+    "alibaba",
+    "allenai",
+    "arcee-ai",
+    "arize-ai",
+    "black-forest-labs",
+    "cartesia",
+    "deepcogito",
+    "deepgram",
+    "deepseek-ai",
+    "elorian-labs",
+    "facebook",
+    "google",
+    "hexgrad",
+    "ideogram",
+    "meta-llama",
+    "meta-models",
+    "minimax",
+    "mistralai",
+    "mixedbread-ai",
+    "moonshotai",
+    "nim",
+    "nvidia",
+    "openai",
+    "pixverse",
+    "prunaai",
+    "reflection",
+    "ricursive-ai",
+    "rime-labs",
+    "sarvamai",
+    "stabilityai",
+    "stepfun-ai",
+    "tencent",
+    "thinkingmachines",
+    "together",
+    "togethercomputer",
+    "vidu",
+    "zai-org",
+  ],
+  "withContext": 196,
+  "withPrice": 248,
+}
+`;
+
+exports[`fixture dataset > together > together: type distribution 1`] = `
+{
+  "asr": 7,
+  "embedding": 1,
+  "image": 26,
+  "text": 199,
+  "tts": 15,
+  "video": 26,
+}
+`;
+
+exports[`fixture dataset > venice > venice: pricing/context/created summary 1`] = `
+{
+  "createdFuture": 0,
+  "createdZero": 0,
+  "providerValues": [
+    "elevenlabs",
+    "fal-ai",
+    "nvidia",
+    "openai",
+    "venice.ai",
+  ],
+  "withContext": 138,
+  "withPrice": 278,
+}
+`;
+
+exports[`fixture dataset > venice > venice: type distribution 1`] = `
+{
+  "asr": 5,
+  "embedding": 9,
+  "image": 54,
+  "inpaint": 39,
+  "text": 155,
+  "tts": 15,
+  "upscale": 1,
+  "video": 170,
+}
+`;
+
+exports[`fixture dataset > vercel > vercel: pricing/context/created summary 1`] = `
+{
+  "createdFuture": 0,
+  "createdZero": 0,
+  "providerValues": [
+    "alibaba",
+    "amazon",
+    "anthropic",
+    "assemblyai",
+    "baseten",
+    "bfl",
+    "bytedance",
+    "callstack",
+    "cohere",
+    "convaiinnovations",
+    "deepseek",
+    "elevenlabs",
+    "elorian",
+    "fireworks",
+    "fish-audio",
+    "google",
+    "heygen",
+    "humansand",
+    "inception",
+    "inclusionai",
+    "inference-net",
+    "interfaze",
+    "klingai",
+    "liquid",
+    "meituan",
+    "meta",
+    "microsoft",
+    "minimax",
+    "mistral",
+    "mixedbread",
+    "modaic",
+    "moonshotai",
+    "morph",
+    "nace-ai",
+    "nvidia",
+    "openai",
+    "paperinstruments",
+    "parallel",
+    "particle",
+    "perplexity",
+    "quiverai",
+    "recraft",
+    "recursive",
+    "reflection",
+    "sakana",
+    "scaledown",
+    "spacexai",
+    "stealth",
+    "stepfun",
+    "subquadratic",
+    "tencent",
+    "thinkingmachines",
+    "topaz",
+    "typesafe-ai",
+    "voyage",
+    "xiaomi",
+    "zai",
+  ],
+  "withContext": 364,
+  "withPrice": 494,
+}
+`;
+
+exports[`fixture dataset > vercel > vercel: type distribution 1`] = `
+{
+  "asr": 2,
+  "embedding": 28,
+  "image": 43,
+  "text": 414,
+  "tts": 7,
+  "video": 37,
+}
+`;

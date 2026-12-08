@@ -361,7 +361,7 @@ describe('styles.css tooltip spacing', () => {
     // The tooltip is portaled out of `.oms-reset`, so its rules hang off
     // `.oms-hover-content`. The title (h4) and description (p) would otherwise
     // keep the browser's margins on top of the flex gap.
-    expect(marginOf('.oms-hover-content .oms-tooltip-title', 'margin')).toBe('0')
-    expect(marginOf('.oms-hover-content p', 'margin')).toBe('0')
+    expect(marginOf('.oms-hover-content .oms-tooltip-title')).toBe('0')
+    expect(marginOf('.oms-hover-content p')).toBe('0')
   })
 })

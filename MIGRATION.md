@@ -425,7 +425,7 @@ All prices are USD per token, as in 0.4.x:
 
 Three rules decide when a price is unknown:
 
-1. When every `input` and `output` that is present is `0`, the price is unknown, not free. Every price field of that model, cache prices included, is `undefined`, and the tooltip shows "—" instead of "Free". Together AI sends `0` for models it does not price per token.
+1. When every `input` and `output` that is present in an input/output object is `0`, the price is unknown, not free. Every price field of that model, cache prices included, is `undefined`, and the tooltip shows "—" instead of "Free". Together AI sends `0` for models it does not price per token.
 2. An ID that marks the model free keeps its `0` prices and shows "Free". The ID marks it free when it contains `-free` or `:free` at the end or before `-`, `/`, `.` or `:`, as in `acme/model-free` or `acme/model:free`.
 3. A negative price in a top-level `pricing` object (both shapes), `metadata.pricing` or `cost` is `undefined`. OpenRouter sends `-1` for routers whose price varies. 0.4.x gave `pricing.prompt` and `pricing.completion` `-1`. 0.5.0 gives `undefined`. The tooltip showed "—" for them before and still does. Venice `model_spec.pricing` values are read as in 0.4.x.
 
@@ -580,11 +580,26 @@ The Enter, ArrowUp, ArrowDown, Home and End keys now stay with the sort button, 
 
 ### Am I affected?
 
-Only if your tests or your users relied on the old behaviour: a test that presses Enter on the sort button or the filter chip and expects `onChange` to fire. Search your tests for key presses on those controls. If you find none, you are not affected.
+Only if your tests or your users relied on the old behaviour. A test is affected when it focuses the sort button, the filter chip or a filter menu item, presses Enter, ArrowUp, ArrowDown, Home or End, and expects a model to be selected (`onChange` fires, the popover closes) or the highlighted row to move.
+
+Tests find these controls by their accessible names (`Sort: name (A–Z)`, `Sort: newest first`, `Filter: All types`, `Filter: Image`), by the `menuitemradio` role, or by the `oms-sort-btn`, `oms-typefilter-btn` and `oms-typefilter-menuitem` classes. Run this in your project. It lists the files that use one of those controls, then the lines in them that press one of the five keys. Add your other test folders, such as `tests` or `e2e`, after `src`:
+
+```sh
+grep -rlE 'Sort:|Filter:|menuitemradio|oms-sort-btn|oms-typefilter' src \
+  | xargs grep -HniE "[[{'\"](Enter|ArrowUp|ArrowDown|Home|End)[]}'\"]"
+```
+
+Read each printed key press and check which element has focus when it runs. If it prints nothing, you are not affected, unless your tests find these controls another way, such as `{ name: /sort/i }`. Search for those queries too.
 
 ### What to do
 
-Nothing for normal use. To select the highlighted model from the keyboard, press Enter while focus is in the search field. In a test, focus the search field before you press Enter.
+Nothing for normal use. To select the highlighted model from the keyboard, press Enter while focus is in the search field.
+
+In each test the search found where focus is on the sort button, the filter chip or a filter menu item when the key is pressed:
+
+1. When the test expects a model to be selected, focus the search field first, for example with `screen.getByPlaceholderText('Search models...').focus()`, then press Enter.
+2. When the test expects the highlighted row to move, focus the search field before ArrowUp, ArrowDown, Home or End.
+3. When the test presses Enter on the sort button, expect the sort to toggle. On the filter chip, expect the filter menu to open. On a filter menu item, expect that filter to apply. In all three, the popover stays open and `onChange` does not fire.
 
 <a id="row-text-alternatives"></a>
 

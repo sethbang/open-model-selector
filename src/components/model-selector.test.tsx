@@ -1127,4 +1127,81 @@ describe('ModelSelector', () => {
       })
     })
   })
+
+  describe('Toolbar keyboard routing', () => {
+    const toolbarModels: AnyModel[] = [
+      mockModels[0],
+      mockModels[1],
+      {
+        id: 'flux-dev',
+        name: 'Flux Dev',
+        provider: 'venice',
+        created: 1_700_000_000,
+        type: 'image',
+        is_favorite: false,
+        pricing: {},
+      } as ImageModel,
+    ]
+
+    it('Enter on the sort button toggles the sort and does not select a model', async () => {
+      const onChange = vi.fn()
+      const user = userEvent.setup()
+      render(<ModelSelector models={toolbarModels} onChange={onChange} />)
+      await user.click(screen.getByRole('combobox'))
+
+      screen.getByLabelText('Sort: name (A–Z)').focus()
+      await user.keyboard('{Enter}')
+
+      expect(onChange).not.toHaveBeenCalled()
+      expect(screen.getByLabelText('Sort: newest first')).toBeInTheDocument()
+      expect(screen.getByRole('listbox')).toBeInTheDocument()
+    })
+
+    it('Enter on the filter chip opens the filter menu and does not select a model', async () => {
+      const onChange = vi.fn()
+      const user = userEvent.setup()
+      render(<ModelSelector models={toolbarModels} onChange={onChange} />)
+      await user.click(screen.getByRole('combobox'))
+
+      screen.getByRole('button', { name: /Filter:/ }).focus()
+      await user.keyboard('{Enter}')
+
+      expect(onChange).not.toHaveBeenCalled()
+      expect(screen.getByRole('menu')).toBeInTheDocument()
+      expect(screen.getByRole('listbox')).toBeInTheDocument()
+    })
+
+    it('Enter on a filter menu item applies the filter and keeps the popover open', async () => {
+      const onChange = vi.fn()
+      const user = userEvent.setup()
+      render(<ModelSelector models={toolbarModels} onChange={onChange} />)
+      await user.click(screen.getByRole('combobox'))
+      await user.click(screen.getByRole('button', { name: /Filter:/ }))
+
+      screen.getByRole('menuitemradio', { name: 'Image' }).focus()
+      await user.keyboard('{Enter}')
+
+      expect(onChange).not.toHaveBeenCalled()
+      expect(screen.getByRole('listbox')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Filter: Image' })).toBeInTheDocument()
+      expect(screen.queryByText('GPT-4')).not.toBeInTheDocument()
+      expect(screen.getByText('Flux Dev')).toBeInTheDocument()
+    })
+
+    it('ArrowDown, Home and End on the sort button leave the highlighted row unchanged', async () => {
+      const user = userEvent.setup()
+      render(<ModelSelector models={toolbarModels} onChange={vi.fn()} />)
+      await user.click(screen.getByRole('combobox'))
+
+      const selected = () => document.querySelector('[data-selected="true"]')
+      const before = selected()
+      expect(before).not.toBeNull()
+
+      screen.getByLabelText('Sort: name (A–Z)').focus()
+      for (const key of ['{ArrowDown}', '{ArrowUp}', '{Home}', '{End}']) {
+        await user.keyboard(key)
+        expect(selected()).toBe(before)
+      }
+    })
+  })
 })

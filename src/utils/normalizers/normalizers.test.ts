@@ -862,6 +862,15 @@ describe('normalizeInpaintModel', () => {
     expect(result.constraints?.combineImages).toBe(true)
   })
 
+  it('reads real Venice shape pricing.inpaint.usd', () => {
+    const result = normalizeInpaintModel({
+      id: 'qwen-edit',
+      type: 'inpaint',
+      model_spec: { pricing: { inpaint: { usd: 0.04, diem: 0.04 } } },
+    })
+    expect(result.pricing.generation).toBe(0.04)
+  })
+
   it('missing constraints → undefined', () => {
     const result = normalizeInpaintModel({ id: 'inpaint' })
     expect(result.constraints).toBeUndefined()

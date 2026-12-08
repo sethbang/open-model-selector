@@ -7,6 +7,8 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.5.0] — 2026-12-08
+
 Upgrading from 0.4.x? Read [MIGRATION.md](MIGRATION.md). It has one section per behaviour change below, with a check to run and the fix to apply.
 
 ### Added
@@ -24,7 +26,7 @@ Upgrading from 0.4.x? Read [MIGRATION.md](MIGRATION.md). It has one section per 
 - **Breaking (behaviour): some models get a new type.** Vercel AI Gateway `type: "transcription"` is `asr` and `type: "speech"` is `tts`. IDs containing `transcribe` are `asr`. Models with text and image output and an image ID, such as `gemini-3-pro-image`, are `image`. Groq `output_modalities: ["speech"]` is `tts`. `nvidia/ai-synthetic-video-detector` is `text`, not `video`. These models leave `type="text"` lists, and a saved `value` that points at one shows the placeholder there. A model that moves to `image` or `tts` keeps the per-token prices and `context_length` its provider sends, and its row and tooltip show them. See [MIGRATION.md](MIGRATION.md#model-types).
 - **Breaking (behaviour): `provider` is a lowercase slug, or `''` when unknown.** It comes from the ID's `vendor/` prefix, then `organization`, then `owned_by`, then `PROVIDER_FAMILIES`. It never holds an account id, an email, `system`, `models` or `Unknown`. Compare against slugs such as `openai` and check for `''` instead of `'Unknown'`. The selector shows no provider text for `''`. See [MIGRATION.md](MIGRATION.md#provider).
 - **Breaking (behaviour): `created` is `0` when the date is unknown.** 0.4.x used the current time. `created` now prefers `released`, `useModels` clears a placeholder date shared by a whole response, and the "Newest" sort lists unknown dates last, by name. Treat `0` as unknown and never format it as a date. See [MIGRATION.md](MIGRATION.md#created-dates).
-- **Breaking (behaviour): a response in which no item can be normalized is an error.** When every item of a non-empty response fails (not an object, the normalizer throws, or the result has no usable `id`), `useModels` returns `models: []` and an `error` that names the count (a development build also logs the first underlying error), and `<ModelSelector>` shows its error state. An empty response is still an empty list with no error. When only some items fail, development builds log one `Skipped N of M models that could not be normalized.` warning instead of one `Failed to normalize model` warning per item. A `responseExtractor` that returns something other than an array is an error. A finite numeric `id` returned by a normalizer is kept and converted to a string; a missing, blank, `NaN`, `Infinity` or other non-string `id` fails. See [MIGRATION.md](MIGRATION.md#malformed-responses).
+- **Breaking (behaviour): a response in which no item can be normalized is an error.** When every item of a non-empty response fails (not an object, the normalizer throws, or the result has no usable `id`), `useModels` returns `models: []` and an `error` that names the count (a development build also logs the first underlying error), and `<ModelSelector>` shows its error state. An empty response is still an empty list with no error. When only some items fail, development builds log one `Skipped N of M models that could not be normalized.` warning instead of one `Failed to normalize model` warning per item. A `responseExtractor` that returns something other than an array is an error. A finite numeric `id` returned by a normalizer is kept and converted to a string; a missing, blank, `NaN` or `Infinity` `id`, or one that is neither a string nor a number, fails. See [MIGRATION.md](MIGRATION.md#malformed-responses).
 - **Deprecation dates are read from more providers.** OpenAI `shutdown_date`, OpenRouter `expiration_date`, Vercel AI Gateway `deprecated_at` and Mistral `deprecation` now fill `deprecation.date`. With `showDeprecated={false}`, those models leave the list once their date passes. An empty date gives no `deprecation`, and an unparseable date is never past. See [MIGRATION.md](MIGRATION.md#deprecation-dates).
 - **Display names and context length are read from more fields.** `name` falls back to `display_name` (Google AI, Together) and `context_length` falls back to `max_context_length` (Mistral). Search and the "Name" sort use the new names. See [MIGRATION.md](MIGRATION.md#display-names-and-context).
 - **A negative price is unknown.** A negative value in a top-level `pricing` object, `metadata.pricing` or `cost`, such as OpenRouter's `-1` for routers whose price varies, gives `undefined` instead of `-1`. Venice `model_spec.pricing` values are unchanged. See [MIGRATION.md](MIGRATION.md#prices).
@@ -41,7 +43,7 @@ Upgrading from 0.4.x? Read [MIGRATION.md](MIGRATION.md). It has one section per 
   - Vercel AI Gateway speech priced per character (`speech_input_character_cost`) or per second (`speech_output_cost_per_second`).
   - Vercel AI Gateway transcription priced per second (`transcription_duration_cost_per_second`).
   - Vercel AI Gateway flat image prices (`pricing.image`).
-  - Vercel AI Gateway image and transcription models priced per token (`input`/`output` on an `image` or `asr` model).
+  - Vercel AI Gateway image and transcription models priced per token (`input`/`output` on an `image` or `asr` model). Image models show only their cache prices.
   - Together AI per-megapixel image prices (`image_pixel.price_per_megapixel`).
   - Together AI example image prices (`example_price`), transcription prices (`transcribe.price_per_minute`) and audio `input`, whose unit is unknown.
   - Groq Orpheus speech `prompt`, which is per character.
@@ -256,7 +258,8 @@ Initial release of `open-model-selector`.
   - **Normalizer**: `ModelNormalizer`, `ResponseExtractor`
 - **Dual CJS/ESM output** — built with tsup, sourcemaps and `.d.ts` included
 
-[Unreleased]: https://github.com/sethbang/open-model-selector/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/sethbang/open-model-selector/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/sethbang/open-model-selector/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/sethbang/open-model-selector/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/sethbang/open-model-selector/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/sethbang/open-model-selector/compare/v0.2.0...v0.3.0

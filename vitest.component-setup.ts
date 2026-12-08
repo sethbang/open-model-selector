@@ -10,8 +10,9 @@ if (typeof globalThis.ResizeObserver === 'undefined') {
   }
 }
 
-// Polyfill Element.prototype.scrollIntoView for jsdom (used by cmdk)
-if (typeof Element.prototype.scrollIntoView === 'undefined') {
+// Polyfill Element.prototype.scrollIntoView for jsdom (used by cmdk); files that
+// opt into the node environment have no Element.
+if (typeof Element !== 'undefined' && typeof Element.prototype.scrollIntoView === 'undefined') {
   Element.prototype.scrollIntoView = function () {}
 }
 

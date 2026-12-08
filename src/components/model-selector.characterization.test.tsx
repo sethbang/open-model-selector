@@ -12,6 +12,20 @@ import { defaultModelNormalizer } from '../utils/normalizers'
 import type { AnyModel, TextModel } from '../types'
 import openrouter from '../../test-fixtures/dataset/openrouter.json'
 
+// Counts renders of the tooltip each row body creates; it only renders when the
+// memoised row body does, so this reads row renders without wrapping the row.
+const tooltipRenders = vi.hoisted(() => ({ count: 0 }))
+vi.mock('./model-tooltip', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./model-tooltip')>()
+  return {
+    ...actual,
+    ModelTooltip: (props: React.ComponentProps<typeof actual.ModelTooltip>) => {
+      tooltipRenders.count++
+      return <actual.ModelTooltip {...props} />
+    },
+  }
+})
+
 // --- Fixtures ---
 
 function textModel(id: string, name: string, extra: Partial<TextModel> = {}): TextModel {
@@ -92,7 +106,7 @@ describe('ModelSelector characterization', () => {
   })
 
   describe('search', () => {
-    it('search order for "gpt-4o" (pinned; gpt-4o ranks 5th)', async () => {
+    it('search "gpt-4o" ranks openai/gpt-4o first', async () => {
       const user = userEvent.setup()
       render(<ModelSelector models={OPENROUTER_50} showSystemDefault={false} onChange={vi.fn()} />)
       await open(user)
@@ -100,13 +114,28 @@ describe('ModelSelector characterization', () => {
 
       expect(optionValues().slice(0, 5)).toMatchInlineSnapshot(`
         [
-          "openai/gpt-4.1",
-          "openai/gpt-4.1:batch",
-          "openai/gpt-4.1-mini",
-          "openai/gpt-4.1-mini:batch",
           "openai/gpt-4o",
+          "openai/gpt-4o-2024-05-13",
+          "openai/gpt-4o-2024-08-06",
+          "openai/gpt-4o-2024-11-20",
+          "openai/gpt-4o:batch",
         ]
       `)
+    })
+
+    it('search keeps the system-default row searchable and leaves list order for a blank search', async () => {
+      const user = userEvent.setup()
+      render(<ModelSelector models={FIVE_MODELS} onChange={vi.fn()} />)
+      await open(user)
+      const before = optionValues()
+      const input = screen.getByPlaceholderText('Search models...')
+
+      await user.type(input, '   ')
+      expect(optionValues()).toEqual(before)
+
+      await user.clear(input)
+      await user.type(input, 'system')
+      expect(optionValues()).toContain('system_default')
     })
 
     it('search matches on description text', async () => {
@@ -300,6 +329,49 @@ describe('ModelSelector characterization', () => {
       expect(loading.textContent?.trim()).toBe('Loading...')
       expect(loading.querySelector('svg.oms-spin')).not.toBeNull()
       expect(fetcher).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  describe('row renders', () => {
+    it('re-rendering the parent with new inline onChange/onToggleFavorite does not re-render rows', async () => {
+      const user = userEvent.setup()
+      const { rerender } = render(
+        <ModelSelector
+          models={FIVE_MODELS}
+          onChange={() => {}}
+          onToggleFavorite={() => {}}
+          sortOrder="name"
+          onSortChange={() => {}}
+          onTypeFilterChange={() => {}}
+        />,
+      )
+      await open(user)
+      expect(screen.getAllByRole('option').length).toBeGreaterThan(FIVE_MODELS.length - 1)
+
+      tooltipRenders.count = 0
+      rerender(
+        <ModelSelector
+          models={FIVE_MODELS}
+          onChange={() => {}}
+          onToggleFavorite={() => {}}
+          sortOrder="name"
+          onSortChange={() => {}}
+          onTypeFilterChange={() => {}}
+        />,
+      )
+      expect(tooltipRenders.count).toBe(0)
+    })
+
+    it('calls the latest consumer callbacks after a re-render', async () => {
+      const first = vi.fn()
+      const second = vi.fn()
+      const user = userEvent.setup()
+      const { rerender } = render(<ModelSelector models={FIVE_MODELS} onChange={first} />)
+      rerender(<ModelSelector models={FIVE_MODELS} onChange={second} />)
+      await open(user)
+      await user.click(screen.getByText('Alpha'))
+      expect(first).not.toHaveBeenCalled()
+      expect(second).toHaveBeenCalledWith('m-alpha', expect.objectContaining({ id: 'm-alpha' }))
     })
   })
 })

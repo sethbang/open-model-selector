@@ -4,13 +4,18 @@ import * as React from 'react'
 import { Command as CommandPrimitive, useCommandState } from 'cmdk'
 import * as PopoverPrimitive from '@radix-ui/react-popover'
 import type { AnyModel, ModelType, ModelTypeFilter } from '../types'
+import { buildSearchIndex, createModelFilter } from './model-search'
 import { useModels, type UseModelsProps } from '../hooks/use-models'
+import { useStableCallback } from '../hooks/use-stable-callback'
 import { cn } from '../utils/helpers'
 import { ModelItem } from './model-item'
 import { Check, ChevronsUpDown, ChevronDown, Search, Loader2 } from './icons'
 
 /** Sentinel value representing system default model selection */
 export const SYSTEM_DEFAULT_VALUE = 'system_default' as const
+
+/** Shared default for `models` so an omitted prop keeps a stable identity across renders. */
+const EMPTY_MODELS: AnyModel[] = []
 
 /** @internal Dev-mode warning when onChange is omitted */
 const defaultOnChange: (modelId: string, model: AnyModel | null) => void = (() => {
@@ -341,7 +346,7 @@ function typeFilterLabel(t: ModelTypeFilter): string {
 export const ModelSelector = React.forwardRef<HTMLDivElement, ModelSelectorProps>(
   function ModelSelector(
     {
-      models = [],
+      models = EMPTY_MODELS,
       baseUrl,
       apiKey,
       type,
@@ -419,27 +424,25 @@ export const ModelSelector = React.forwardRef<HTMLDivElement, ModelSelectorProps
     const [internalTypeFilter, setInternalTypeFilter] = React.useState<ModelTypeFilter | null>(null)
     const typeFilter =
       controlledTypeFilter !== undefined ? controlledTypeFilter : internalTypeFilter
-    const setTypeFilter = React.useCallback(
-      (next: ModelTypeFilter | null) => {
-        if (controlledTypeFilter === undefined) setInternalTypeFilter(next)
-        onTypeFilterChange?.(next)
-      },
-      [controlledTypeFilter, onTypeFilterChange],
-    )
-    const handleSortChange = React.useCallback(
-      (newOrder: 'name' | 'created') => {
-        if (controlledSortOrder == null) setInternalSortOrder(newOrder)
-        onSortChange?.(newOrder)
-      },
-      [controlledSortOrder, onSortChange],
-    )
+    const setTypeFilter = useStableCallback((next: ModelTypeFilter | null) => {
+      if (controlledTypeFilter === undefined) setInternalTypeFilter(next)
+      onTypeFilterChange?.(next)
+    })
+    const handleSortChange = useStableCallback((newOrder: 'name' | 'created') => {
+      if (controlledSortOrder == null) setInternalSortOrder(newOrder)
+      onSortChange?.(newOrder)
+    })
 
     // --- Internal Favorites State (Uncontrolled Fallback) ---
     const [localFavorites, setLocalFavorites] = React.useState<string[]>([])
 
+    // Only the presence of the handler matters, so inline consumer callbacks
+    // don't invalidate the effect or the catalog memo.
+    const externalFavorites = onToggleFavorite != null
+
     // Load favorites from localStorage on mount (only if no external handler provided)
     React.useEffect(() => {
-      if (!onToggleFavorite && typeof window !== 'undefined') {
+      if (!externalFavorites && typeof window !== 'undefined') {
         try {
           const stored = localStorage.getItem(storageKey)
           if (stored) {
@@ -452,27 +455,24 @@ export const ModelSelector = React.forwardRef<HTMLDivElement, ModelSelectorProps
           // Silent failure for localStorage favorites
         }
       }
-    }, [onToggleFavorite, storageKey])
+    }, [externalFavorites, storageKey])
 
-    const handleToggleFavorite = React.useCallback(
-      (modelId: string) => {
-        if (onToggleFavorite) {
-          onToggleFavorite(modelId)
-        } else {
-          setLocalFavorites((prev) => {
-            const isFav = prev.includes(modelId)
-            const next = isFav ? prev.filter((id) => id !== modelId) : [...prev, modelId]
-            try {
-              localStorage.setItem(storageKey, JSON.stringify(next))
-            } catch {
-              // Silent failure for localStorage write
-            }
-            return next
-          })
-        }
-      },
-      [onToggleFavorite, storageKey],
-    )
+    const handleToggleFavorite = useStableCallback((modelId: string) => {
+      if (onToggleFavorite) {
+        onToggleFavorite(modelId)
+      } else {
+        setLocalFavorites((prev) => {
+          const isFav = prev.includes(modelId)
+          const next = isFav ? prev.filter((id) => id !== modelId) : [...prev, modelId]
+          try {
+            localStorage.setItem(storageKey, JSON.stringify(next))
+          } catch {
+            // Silent failure for localStorage write
+          }
+          return next
+        })
+      }
+    })
 
     // Pre-filter catalog: merged + favorites-overlaid + deprecation-filtered +
     // sorted + deprecated-last. The in-menu type filter applies AFTER this, so
@@ -485,7 +485,7 @@ export const ModelSelector = React.forwardRef<HTMLDivElement, ModelSelectorProps
       models.forEach((m) => map.set(m.id, m))
 
       // Apply local favorites overlay if we're in uncontrolled mode
-      if (!onToggleFavorite) {
+      if (!externalFavorites) {
         const favoritesSet = new Set(localFavorites)
         map.forEach((m) => {
           if (favoritesSet.has(m.id)) {
@@ -534,7 +534,7 @@ export const ModelSelector = React.forwardRef<HTMLDivElement, ModelSelectorProps
       type,
       sortOrder,
       localFavorites,
-      onToggleFavorite,
+      externalFavorites,
       showDeprecated,
       now,
     ])
@@ -573,6 +573,13 @@ export const ModelSelector = React.forwardRef<HTMLDivElement, ModelSelectorProps
       [preFilterModels, value],
     )
 
+    // The description-inclusive index is rebuilt only when the catalog changes;
+    // the filter keeps a stable identity across keystrokes.
+    const modelFilter = React.useMemo(
+      () => createModelFilter(buildSearchIndex(preFilterModels)),
+      [preFilterModels],
+    )
+
     const { favorites, otherModels } = React.useMemo(
       () => ({
         favorites: allModels.filter((m) => m.is_favorite),
@@ -588,14 +595,11 @@ export const ModelSelector = React.forwardRef<HTMLDivElement, ModelSelectorProps
     const preFilterModelsRef = React.useRef<AnyModel[]>([])
     preFilterModelsRef.current = preFilterModels
 
-    const handleModelSelect = React.useCallback(
-      (id: string) => {
-        const model = preFilterModelsRef.current.find((m) => m.id === id) ?? null
-        onChange(id, model)
-        setOpen(false)
-      },
-      [onChange],
-    )
+    const handleModelSelect = useStableCallback((id: string) => {
+      const model = preFilterModelsRef.current.find((m) => m.id === id) ?? null
+      onChange(id, model)
+      setOpen(false)
+    })
 
     const handleOpenChange = React.useCallback(
       (o: boolean) => {
@@ -651,7 +655,7 @@ export const ModelSelector = React.forwardRef<HTMLDivElement, ModelSelectorProps
               side={side}
               sideOffset={4}
             >
-              <CommandPrimitive className="oms-command">
+              <CommandPrimitive className="oms-command" filter={modelFilter}>
                 <div className="oms-search-container">
                   <Search className="oms-icon oms-muted oms-search-icon" />
                   {/* Combobox pattern focuses the search field when the popover

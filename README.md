@@ -30,7 +30,7 @@
 - **Any OpenAI-compatible endpoint** — also works out of the box with OpenAI, OpenRouter, and more
 - **Accessible combobox** built on [cmdk](https://cmdk.paco.me/) + [Radix Popover](https://www.radix-ui.com/primitives/docs/components/popover)
 - **Managed or controlled mode** — auto-fetch models from an API, or pass them in directly
-- **Fuzzy search** by name, provider, ID, and description
+- **Search**: fuzzy matching on name, ID, provider and type, ranked above description matches. Description text matches when every search word appears in it, in any order.
 - **Favorites** with `localStorage` persistence or external state control
 - **Sorting** by name (A–Z) or newest
 - **"Use System Default"** sentinel option for fallback behavior
@@ -280,6 +280,8 @@ The component forwards `ref` to the root `<div>`.
 | `typeFilter`         | `ModelTypeFilter \| null`                                | —                                 | Controlled in-menu type filter; controlled when `typeFilter !== undefined`. Accepts built-in types and custom type strings.                                                                                                                                                                    |
 | `onTypeFilterChange` | `(next: ModelTypeFilter \| null) => void`                | —                                 | Callback fired when the user changes the in-menu type filter. Fires in both modes; required to update a controlled `typeFilter`.                                                                                                                                                               |
 | `showTypeFilter`     | `boolean`                                                | —                                 | Force-hide the in-menu type filter chip. Auto-hidden when `type` is set or the catalog contains fewer than 2 types. Custom types appear under their raw string (with a ` (custom)` suffix when it collides with a built-in label), so the chip can show for one built-in plus one custom type. |
+
+> Inline `onChange`, `onToggleFavorite`, `onSortChange`, and `onTypeFilterChange` handlers are fine. The latest one is always called, and rows don't re-render when its identity changes, so `useCallback` isn't needed.
 
 The library exports a sentinel constant for the system default option:
 
@@ -830,6 +832,7 @@ The component implements the [ARIA combobox pattern](https://www.w3.org/WAI/ARIA
 - Dynamic `aria-label` reflects the current selection state
 - Search input is labeled (`aria-label="Search models"`)
 - Loading state uses `role="status"` with `aria-live="polite"`; errors use `role="alert"`
+- The search result count is announced in a polite, debounced live region
 
 **Sort button:**
 

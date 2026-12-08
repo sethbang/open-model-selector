@@ -187,10 +187,10 @@ import { defaultModelNormalizer } from 'open-model-selector/utils'
 import type { ModelNormalizer } from 'open-model-selector/utils'
 
 // Your own families: [pattern tested against the model ID without a leading models/,
-// lowercase provider slug].
+// lowercase provider slug]. Replace these example rows with your own.
 const MY_FAMILIES: ReadonlyArray<readonly [RegExp, string]> = [
-  [/^glm-/i, 'z-ai'],
-  [/^minimax-/i, 'minimax'],
+  [/^acme-/i, 'acme'],
+  [/^example-labs-/i, 'example-labs'],
 ]
 
 export const normalizer: ModelNormalizer = (raw) => {

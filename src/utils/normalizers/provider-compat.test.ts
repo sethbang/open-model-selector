@@ -20,6 +20,7 @@
 import { describe, it, expect } from 'vitest'
 import type { TextModel } from '../../types'
 import { defaultModelNormalizer, defaultResponseExtractor } from './index'
+import { inferProviderFamily } from './provider-families'
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
@@ -690,8 +691,8 @@ describe('Per-provider shape assertions', () => {
         completion: '0.00000059',
       },
     })
-    // An email is never a provider, and no family matches this id.
-    expect(model.provider).toBe('')
+    // An email is never a provider, so only the family table can name one ('' in 0.5.0).
+    expect(model.provider).toBe(inferProviderFamily('ALLaM-7B-Instruct-preview') ?? '')
     expect(model.pricing.prompt).toBeCloseTo(2.2e-7)
     expect(model.pricing.completion).toBeCloseTo(5.9e-7)
   })

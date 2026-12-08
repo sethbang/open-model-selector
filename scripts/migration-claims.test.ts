@@ -349,10 +349,10 @@ describe('provider', () => {
     const { normalizer } = loadSnippet('provider-families') as {
       normalizer: (raw: Record<string, unknown>) => AnyModel
     }
-    expect(normalizer({ id: 'GLM-5.3', owned_by: 'no-reply@sambanova.ai' }).provider).toBe('z-ai')
-    expect(normalizer({ id: 'MiniMax-M3.1-Flash' }).provider).toBe('minimax')
-    expect(normalizer({ id: 'models/glm-x' }).provider).toBe('z-ai')
-    expect(normalizer({ id: 'glm-x', owned_by: 'acme' }).provider).toBe('acme')
+    expect(normalizer({ id: 'acme-1', owned_by: 'no-reply@example.com' }).provider).toBe('acme')
+    expect(normalizer({ id: 'example-labs-2' }).provider).toBe('example-labs')
+    expect(normalizer({ id: 'models/acme-1' }).provider).toBe('acme')
+    expect(normalizer({ id: 'acme-1', owned_by: 'other' }).provider).toBe('other')
     expect(normalizer({ id: 'gpt-4o' }).provider).toBe('openai')
     expect(normalizer({ id: 'mystery-model' }).provider).toBe('')
   })

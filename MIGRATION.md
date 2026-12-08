@@ -406,7 +406,7 @@ export function normalizer(raw: Record<string, unknown>): AnyModel {
 
 0.4.x read prices only from `pricing.prompt` and `pricing.completion` (OpenRouter and similar) and from Venice `model_spec.pricing`. Vercel AI Gateway and Together AI send `pricing.input` and `pricing.output`, so their models had no price. 0.5.0 reads them.
 
-A `pricing` object is read as input/output when it has `input` or `output`, has neither `prompt` nor `completion`, and has no per-character, per-second or per-minute key (`speech_input_character_cost`, `speech_output_cost_per_second`, `transcription_duration_cost_per_second` or `transcribe.price_per_minute`). An object with one of those keys gives no per-token price at all, so a wrapper that turns speech or transcription models back into text models shows no price for them, as in 0.4.x. The fields map like this:
+A `pricing` object is read as input/output when it has `input` or `output`, has neither `prompt` nor `completion`, and has no per-character, per-second or per-minute key (`speech_input_character_cost`, `speech_output_cost_per_second`, `transcription_duration_cost_per_second` or `transcribe.price_per_minute`). An object with one of those keys gives no per-token price at all. So the `model-types-keep` wrapper in [Model types](#model-types) shows no price for Vercel AI Gateway speech and transcription models priced per character or per second, as in 0.4.x. Groq Orpheus sends its per-character price as `prompt` with none of those keys, so that wrapper still shows it as a per-token price, as in 0.4.x. The fields map like this:
 
 | Sent                                 | Text and rerank models | Embedding models | TTS models      |
 | ------------------------------------ | ---------------------- | ---------------- | --------------- |
@@ -427,7 +427,7 @@ Three rules decide when a price is unknown:
 
 1. When every `input` and `output` that is present is `0`, the price is unknown, not free. Every price field of that model, cache prices included, is `undefined`, and the tooltip shows "—" instead of "Free". Together AI sends `0` for models it does not price per token.
 2. An ID that marks the model free keeps its `0` prices and shows "Free". The ID marks it free when it contains `-free` or `:free` at the end or before `-`, `/`, `.` or `:`, as in `acme/model-free` or `acme/model:free`.
-3. A negative price in a top-level `pricing` object (both shapes), `metadata.pricing` or `cost` is `undefined`. OpenRouter sends `-1` for routers whose price varies. Venice `model_spec.pricing` values are read as in 0.4.x. 0.4.x gave `pricing.prompt` and `pricing.completion` `-1`. 0.5.0 gives `undefined`. The tooltip showed "—" for them before and still does.
+3. A negative price in a top-level `pricing` object (both shapes), `metadata.pricing` or `cost` is `undefined`. OpenRouter sends `-1` for routers whose price varies. 0.4.x gave `pricing.prompt` and `pricing.completion` `-1`. 0.5.0 gives `undefined`. The tooltip showed "—" for them before and still does. Venice `model_spec.pricing` values are read as in 0.4.x.
 
 `pricing.prompt` and `pricing.completion` objects are read as in 0.4.x, and `0` there still means free.
 
@@ -437,7 +437,9 @@ These prices are still not read in 0.5.0, so those models keep `undefined` price
 - Vercel AI Gateway speech priced per character (`speech_input_character_cost`) or per second (`speech_output_cost_per_second`).
 - Vercel AI Gateway transcription priced per second (`transcription_duration_cost_per_second`).
 - Vercel AI Gateway flat image prices (`pricing.image`).
-- Together AI image prices (`example_price`), transcription prices (`transcribe.price_per_minute`) and audio `input`, whose unit is unknown.
+- Vercel AI Gateway image and transcription models priced per token (`input`/`output` on an `image` or `asr` model).
+- Together AI per-megapixel image prices (`image_pixel.price_per_megapixel`).
+- Together AI example image prices (`example_price`), transcription prices (`transcribe.price_per_minute`) and audio `input`, whose unit is unknown.
 - Groq Orpheus speech `prompt`, which is per character.
 
 ### Am I affected?

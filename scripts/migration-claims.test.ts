@@ -234,6 +234,17 @@ describe('model-types', () => {
     }
     expect(checked).toBeGreaterThan(0)
     expect(priced).toEqual([])
+    // Groq Orpheus sends its per-character price as `prompt` with no unit key, so the
+    // wrapper still shows it as a per-token price, as the prices section says.
+    const orpheus = loadDataset()
+      .find((d) => d.provider === 'groq')!
+      .data.filter((raw) => String(raw.id).startsWith('canopylabs/orpheus'))
+    expect(orpheus.length).toBeGreaterThan(0)
+    for (const raw of orpheus) {
+      const m = normalizer(raw) as unknown as { type: string; pricing: { prompt?: number } }
+      expect(m.type).toBe('text')
+      expect(typeof m.pricing.prompt, String(raw.id)).toBe('number')
+    }
   })
 
   // The table's counts, checked against the committed provider dataset.
@@ -760,5 +771,32 @@ describe('prices', () => {
     }) as unknown as { type: string; pricing: { generation?: number } }
     expect(image.type).toBe('image')
     expect(image.pricing.generation).toBeUndefined()
+    const tokenImage = defaultModelNormalizer({
+      id: 'acme/image-2',
+      type: 'image',
+      pricing: { input: '0.000005', output: '0.000038' },
+    }) as unknown as { type: string; pricing: Record<string, unknown> }
+    expect(tokenImage.type).toBe('image')
+    expect(Object.values(tokenImage.pricing).filter((v) => v !== undefined)).toEqual([])
+    const tokenAsr = defaultModelNormalizer({
+      id: 'acme/stt-2',
+      type: 'transcription',
+      pricing: { input: '0.000002', output: '0.000012' },
+    }) as unknown as { type: string; pricing: { per_audio_second?: number } }
+    expect(tokenAsr.type).toBe('asr')
+    expect(tokenAsr.pricing.per_audio_second).toBeUndefined()
+    const megapixel = defaultModelNormalizer({
+      id: 'acme/image-3',
+      type: 'image',
+      pricing: {
+        hourly: 0,
+        finetune: 0,
+        input: 0,
+        output: 0,
+        image_pixel: { price_per_megapixel: 0.025 },
+      },
+    }) as unknown as { type: string; pricing: Record<string, unknown> }
+    expect(megapixel.type).toBe('image')
+    expect(Object.values(megapixel.pricing).filter((v) => v !== undefined)).toEqual([])
   })
 })

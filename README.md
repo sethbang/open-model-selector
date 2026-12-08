@@ -850,7 +850,7 @@ The library is SSR-safe:
 ### Security
 
 - **API keys** are sent as an `Authorization: Bearer` header, never as URL query parameters.
-- **Error messages** for a non-OK response are built from `response.status` only (`Failed to load models (HTTP 401)`); the body of that response is not read. Error text renders as text, never as HTML.
+- **Error messages** for a non-OK response are built from `response.status` only (`Failed to load models (HTTP 401)`); its body is not read. A response that is not valid JSON shows the browser's parse error, which in Chrome and Edge quotes the first characters of the body. An error thrown by a custom `fetcher` shows its own message. Error text renders as text, never as HTML. There is no `onError` prop. To show your own text instead of the parse error, pass a `fetcher` that reads the body, checks that it is JSON, and throws an `Error` with your message when it is not.
 - **Client-side key exposure:** Any `apiKey` passed as a prop is visible in browser DevTools. For production apps, use one of:
   - A server-side proxy that injects the key (pass a relative `baseUrl` and a custom `fetcher`)
   - Environment variables scoped to the server (e.g., `VENICE_API_KEY`) with a thin API route

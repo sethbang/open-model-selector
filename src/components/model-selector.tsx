@@ -8,7 +8,7 @@ import { buildSearchIndex, createModelFilter } from './model-search'
 import { useModels, type UseModelsProps } from '../hooks/use-models'
 import { useStableCallback } from '../hooks/use-stable-callback'
 import { cn } from '../utils/helpers'
-import { isDev } from '../utils/env'
+import { rethrowUnlessMissingProcess } from '../utils/env'
 import { ModelItem } from './model-item'
 import { Check, ChevronsUpDown, ChevronDown, Search, Loader2 } from './icons'
 
@@ -20,20 +20,26 @@ const EMPTY_MODELS: AnyModel[] = []
 
 /** @internal Dev-mode warning when onChange is omitted */
 const defaultOnChange: (modelId: string, model: AnyModel | null) => void = (() => {
-  if (isDev) {
-    let warned = false
-    return (_modelId: string, _model: AnyModel | null) => {
-      if (!warned) {
-        warned = true
-        console.warn(
-          '[open-model-selector] ModelSelector: no `onChange` prop was provided. ' +
-            'Selections will be silently ignored. If this is intentional (read-only / display-only usage), ' +
-            'you can safely ignore this warning.',
-        )
+  let devOnChange: ((modelId: string, model: AnyModel | null) => void) | undefined
+  // Only builds the closure here; the warning runs later, outside this guard.
+  try {
+    if (process.env.NODE_ENV !== 'production') {
+      let warned = false
+      devOnChange = (_modelId: string, _model: AnyModel | null) => {
+        if (!warned) {
+          warned = true
+          console.warn(
+            '[open-model-selector] ModelSelector: no `onChange` prop was provided. ' +
+              'Selections will be silently ignored. If this is intentional (read-only / display-only usage), ' +
+              'you can safely ignore this warning.',
+          )
+        }
       }
     }
+  } catch (error) {
+    rethrowUnlessMissingProcess(error)
   }
-  return () => {}
+  return devOnChange ?? (() => {})
 })()
 
 // --- Internal: aria-live announcer for search result count ---
@@ -379,12 +385,18 @@ export const ModelSelector = React.forwardRef<HTMLDivElement, ModelSelectorProps
     // Dev-mode warn-once-per-instance when neither data source is provided.
     // Tracked via ref so each mount gets its own flag (test-friendly).
     const emptyConfigWarnedRef = React.useRef(false)
-    if (isDev && !baseUrl && models.length === 0 && !emptyConfigWarnedRef.current) {
-      emptyConfigWarnedRef.current = true
-      console.warn(
-        '[open-model-selector] ModelSelector: rendered with no `models` and no `baseUrl`. ' +
-          'The list will be empty. Provide a `models` array or a `baseUrl` for managed fetch.',
-      )
+    try {
+      if (process.env.NODE_ENV !== 'production') {
+        if (!baseUrl && models.length === 0 && !emptyConfigWarnedRef.current) {
+          emptyConfigWarnedRef.current = true
+          console.warn(
+            '[open-model-selector] ModelSelector: rendered with no `models` and no `baseUrl`. ' +
+              'The list will be empty. Provide a `models` array or a `baseUrl` for managed fetch.',
+          )
+        }
+      }
+    } catch (error) {
+      rethrowUnlessMissingProcess(error)
     }
 
     // Stable "now" reference for deprecation checks. Captured once at mount to

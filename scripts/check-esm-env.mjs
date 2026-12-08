@@ -1,9 +1,14 @@
-// Proves the published build loads where no `process` global exists (a browser
-// importing dist/ without a bundler), and that the dev/production switch still
-// follows a bundler's `process.env.NODE_ENV` replacement.
+// Guards how the published build treats `process.env.NODE_ENV`, in three directions:
 //
-// Requires `dist/` (run `npm run build` first). Uses the esbuild that the build
-// toolchain already installs.
+// 1. Unbundled, with no `process` global (a browser importing dist/ directly):
+//    importing and rendering does not throw, and no dev warning fires.
+// 2. Bundled with NODE_ENV=development (`process` still undefined at runtime,
+//    as in a Vite dev build): the dev warning fires.
+// 3. Bundled with NODE_ENV=production and minified: the dev warning strings are
+//    absent from the output, so dead-code removal keeps working.
+//
+// Also checks that every `process.env.NODE_ENV` read in dist/ sits inside the
+// try/catch guard. Requires `dist/` (run `npm run build` first).
 import { build } from 'esbuild'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -26,72 +31,138 @@ if (!fs.existsSync(dist)) {
   process.exit(1)
 }
 
-// Peer dependencies are replaced by one CommonJS stub: a callable Proxy that
-// returns itself for every property access, call and construction, so
-// `forwardRef(...)`, `memo(...)`, `createContext(...)` and named imports all
-// evaluate at import time. Its prototype is itself, so esbuild's ESM interop
-// wrapper (an object created from the module's prototype) still forwards
-// every named import to the stub.
-const STUB = `
-const handler = {
-  get(_t, key) {
-    if (key === '__esModule') return false
-    if (key === Symbol.toPrimitive) return () => ''
-    if (key === 'then') return undefined
-    return stub
+/** Every dev-only warning in the library. Each must vanish from a production bundle. */
+const DEV_WARNINGS = [
+  'no `onChange` prop was provided',
+  'rendered with no `models` and no `baseUrl`',
+  'Failed to normalize model',
+]
+const RENDER_WARNING = DEV_WARNINGS[1]
+
+// Third-party packages (React and the peers) are loaded as their development
+// builds with NODE_ENV fixed in their own source. That stands in for a browser
+// loading React from an ESM CDN, and leaves dist/ untouched, so only the
+// library's own reads meet the missing `process` global.
+const fixDependencyEnv = {
+  name: 'fix-dependency-env',
+  setup(b) {
+    b.onLoad({ filter: /[\\/]node_modules[\\/].*\.(c?js|mjs)$/ }, async (args) => {
+      const src = await fs.promises.readFile(args.path, 'utf8')
+      return { contents: src.replace(/process\.env\.NODE_ENV/g, '"development"'), loader: 'js' }
+    })
   },
-  apply: () => stub,
-  construct: () => stub,
-  getPrototypeOf: () => stub,
 }
-const stub = new Proxy(function () {}, handler)
-module.exports = stub
+
+// The consumer: render a ModelSelector with no models and no baseUrl, which is
+// the configuration that triggers the render-time dev warning.
+const CONSUMER = `
+import * as React from 'react'
+import { renderToString } from 'react-dom/server'
+import { ModelSelector } from './dist/index.js'
+import * as utils from './dist/utils.js'
+globalThis.__html = renderToString(React.createElement(ModelSelector, { models: [] }))
+globalThis.__utils = Object.keys(utils).length
 `
 
-const PEERS = /^(react|react-dom|react\/jsx-runtime|react\/jsx-dev-runtime|cmdk|@radix-ui\/.*)$/
-
-const stubPeers = {
-  name: 'stub-peers',
-  setup(b) {
-    b.onResolve({ filter: PEERS }, (args) => ({ path: args.path, namespace: 'peer-stub' }))
-    b.onLoad({ filter: /.*/, namespace: 'peer-stub' }, () => ({ contents: STUB, loader: 'js' }))
-  },
-}
-
-// No `process` here, deliberately.
-const sandbox = () => ({ console, setTimeout, clearTimeout, queueMicrotask })
-
-async function bundle(options) {
+async function bundleConsumer(options) {
   const result = await build({
+    stdin: { contents: CONSUMER, resolveDir: root, loader: 'js' },
     bundle: true,
     format: 'iife',
+    // 'neutral' with browser resolution: unlike 'browser', it does not define
+    // process.env.NODE_ENV on its own, so direction 1 stays unbundled.
     platform: 'neutral',
+    mainFields: ['browser', 'module', 'main'],
+    conditions: ['browser'],
     write: false,
     logLevel: 'silent',
-    plugins: [stubPeers],
     ...options,
   })
   return result.outputFiles[0].text
 }
 
-// 1 + 2. Each ESM entry evaluates with no `process` global.
-for (const file of ['index.js', 'utils.js']) {
-  const label = `dist/${file} imports without a process global`
+/** Runs a bundle with no `process` global and records console.warn calls. */
+function run(code) {
+  const warnings = []
+  const sandboxConsole = {
+    ...console,
+    warn: (...args) => warnings.push(args.map(String).join(' ')),
+    error: () => {},
+  }
+  const context = {
+    console: sandboxConsole,
+    setTimeout,
+    clearTimeout,
+    queueMicrotask,
+    TextEncoder,
+    TextDecoder,
+    MessageChannel,
+  }
+  vm.runInNewContext(code, context, { filename: 'consumer.js' })
+  return { context, warnings }
+}
+
+const warned = (warnings, text) => warnings.some((w) => w.includes(text))
+
+// Direction 1: unbundled, no `process`.
+{
+  const label = 'unbundled without process: dist/ imports and renders without throwing'
   try {
-    const code = await bundle({ entryPoints: [path.join(dist, file)] })
-    vm.runInNewContext(code, sandbox(), { filename: `dist/${file}` })
-    pass(label)
+    const code = await bundleConsumer({ plugins: [fixDependencyEnv] })
+    const { context, warnings } = run(code)
+    if (typeof context.__html !== 'string' || context.__utils === 0) {
+      fail(`${label}: the consumer did not finish`)
+    } else if (warned(warnings, RENDER_WARNING)) {
+      fail(`${label}: a dev warning fired, expected production behaviour`)
+    } else {
+      pass(label)
+    }
   } catch (err) {
     fail(`${label}: ${describe(err)}`)
   }
 }
 
-// 3. `process.env.NODE_ENV` appears only inside the `isDev` helper, at most once per file.
+// Direction 2: bundled for development, `process` still undefined at runtime.
+{
+  const label = 'bundled with NODE_ENV=development: the dev warning fires'
+  try {
+    const code = await bundleConsumer({
+      define: { 'process.env.NODE_ENV': '"development"' },
+    })
+    const { warnings } = run(code)
+    const missing = DEV_WARNINGS.filter((w) => !code.includes(w))
+    if (!warned(warnings, RENDER_WARNING)) fail(`${label}: no warning was logged`)
+    else if (missing.length > 0) fail(`${label}: strings missing from the bundle: ${missing}`)
+    else pass(label)
+  } catch (err) {
+    fail(`${label}: ${describe(err)}`)
+  }
+}
+
+// Direction 3: bundled for production and minified.
+{
+  const label = 'bundled with NODE_ENV=production and minified: dev warning strings are absent'
+  try {
+    const code = await bundleConsumer({
+      define: { 'process.env.NODE_ENV': '"production"' },
+      minify: true,
+    })
+    const present = DEV_WARNINGS.filter((w) => code.includes(w))
+    const { warnings } = run(code)
+    if (present.length > 0) fail(`${label}: still present: ${present.join(' | ')}`)
+    else if (warnings.length > 0) fail(`${label}: warnings fired: ${warnings[0]}`)
+    else pass(`${label} (${Buffer.byteLength(code)} bytes)`)
+  } catch (err) {
+    fail(`${label}: ${describe(err)}`)
+  }
+}
+
+// Every `process.env.NODE_ENV` read in dist/ sits inside the try/catch guard.
 const READ = /process\.env\.NODE_ENV/g
-const HELPER = /try\s*\{\s*return\s+process\.env\.NODE_ENV\s*!==\s*["']production["']/g
+const GUARDED = /try\s*\{\s*if\s*\(\s*process\.env\.NODE_ENV\s*!==\s*["']production["']\s*\)/g
 const builtFiles = fs
   .readdirSync(dist)
-  .filter((f) => /\.(c?js)$/.test(f))
+  .filter((f) => /\.c?js$/.test(f))
   .sort()
 for (const required of ['index.js', 'index.cjs', 'utils.js', 'utils.cjs']) {
   if (!builtFiles.includes(required)) fail(`dist/${required} is missing`)
@@ -99,35 +170,10 @@ for (const required of ['index.js', 'index.cjs', 'utils.js', 'utils.cjs']) {
 for (const file of builtFiles) {
   const src = fs.readFileSync(path.join(dist, file), 'utf8')
   const reads = (src.match(READ) || []).length
-  const inHelper = (src.match(HELPER) || []).length
-  const label = `dist/${file} reads process.env.NODE_ENV only in the isDev helper (${reads})`
-  if (reads > 1 || reads !== inHelper) fail(label)
+  const guarded = (src.match(GUARDED) || []).length
+  const label = `dist/${file}: ${reads} process.env.NODE_ENV read(s), all inside the guard`
+  if (reads !== guarded) fail(`${label} (only ${guarded} guarded)`)
   else pass(label)
-}
-
-// 4. A bundler that replaces `process.env.NODE_ENV` still controls `isDev`,
-//    even though `process` itself stays undefined at runtime.
-for (const [nodeEnv, expected] of [
-  ['development', true],
-  ['production', false],
-]) {
-  const label = `isDev is ${expected} when a bundler defines NODE_ENV=${nodeEnv}`
-  try {
-    const code = await bundle({
-      stdin: {
-        contents: `import { isDev } from './src/utils/env'\nglobalThis.__isDev = isDev\n`,
-        resolveDir: root,
-        loader: 'ts',
-      },
-      define: { 'process.env.NODE_ENV': JSON.stringify(nodeEnv) },
-    })
-    const ctx = sandbox()
-    vm.runInNewContext(code, ctx)
-    if (ctx.__isDev === expected) pass(label)
-    else fail(`${label}: got ${ctx.__isDev}`)
-  } catch (err) {
-    fail(`${label}: ${describe(err)}`)
-  }
 }
 
 if (failures.length > 0) {
@@ -135,3 +181,5 @@ if (failures.length > 0) {
   process.exit(1)
 }
 console.log('\nAll ESM environment checks passed.')
+// React's scheduler leaves a MessagePort open inside the sandbox; exit explicitly.
+process.exit(0)

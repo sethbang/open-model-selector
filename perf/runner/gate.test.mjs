@@ -134,10 +134,60 @@ test('a count that differs between iterations is compared at its maximum', () =>
   assert.match(out.failures[0], /open@1000\.rowRenders: 1002/)
 })
 
-test('a measured scenario with no budget gives a notice, not a failure', () => {
+test('a measured scenario with no budget fails when enforced', () => {
   const out = gate(result(), { datasetSha: SHA, react19: {} }, { reportOnly: false })
+  assert.equal(out.failures.length, 1)
+  assert.match(out.failures[0], /open@1000: no budget/)
+})
+
+test('a measured scenario with no budget is a notice in reportOnly mode', () => {
+  const out = gate(result(), { datasetSha: SHA, react19: {} }, { reportOnly: true })
   assert.deepEqual(out.failures, [])
   assert.ok(out.notices.some((n) => n.includes('open@1000') && n.includes('no budget')))
+})
+
+const withMissingMetric = (r) => {
+  for (const run of r.runs) delete run.metrics.domNodes
+  return r
+}
+
+test('a budgeted metric missing from the results fails when enforced', () => {
+  const out = gate(withMissingMetric(result()), budgets, { reportOnly: false })
+  assert.equal(out.failures.length, 1)
+  assert.match(out.failures[0], /open@1000\.domNodes: not measured/)
+})
+
+test('a budgeted metric missing from the results is a notice in reportOnly mode', () => {
+  const out = gate(withMissingMetric(result()), budgets, { reportOnly: true })
+  assert.deepEqual(out.failures, [])
+  assert.ok(out.notices.some((n) => n.includes('open@1000.domNodes: not measured')))
+})
+
+const withUnmeasured = {
+  ...budgets,
+  react19: {
+    ...budgets.react19,
+    'typeShort@1000': { commits: 5 },
+    'open@3000': { commits: 6 },
+  },
+}
+
+test('a budgeted scenario that was not measured fails when its n was measured', () => {
+  const out = gate(result(), withUnmeasured, { reportOnly: false })
+  assert.equal(out.failures.length, 1)
+  assert.match(out.failures[0], /typeShort@1000: budgeted but not measured/)
+})
+
+test('a budgeted scenario that was not measured is a notice in reportOnly mode', () => {
+  const out = gate(result(), withUnmeasured, { reportOnly: true })
+  assert.deepEqual(out.failures, [])
+  assert.ok(out.notices.some((n) => n.includes('typeShort@1000: budgeted but not measured')))
+})
+
+test('budgets for sizes that were not run (an --n subset) are ignored', () => {
+  const out = gate(result(), withUnmeasured, { reportOnly: false })
+  assert.ok(!out.failures.some((f) => f.includes('open@3000')))
+  assert.ok(!out.notices.some((n) => n.includes('open@3000')))
 })
 
 test('results from another React major are not gated', () => {

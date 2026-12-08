@@ -10,11 +10,11 @@ export const DEFAULT_TIMEOUT_MS = 10_000
 // The search-result announcer commits once, 300 ms after the list settles.
 // Let it land before the next measurement so it is not attributed there.
 export const SETTLE_MS = 350
-// After a key press, counters are read only once this has passed since
-// readiness. A keystroke can schedule a commit that lands after the list looks
-// settled without touching the DOM, and the announcer commits 300 ms after a
-// count change; both belong to the keystroke, and both land inside this window.
-export const KEY_SETTLE_MS = 500
+// After a key press, counters are read only once no React commit has happened
+// for this long. A keystroke can schedule a commit that lands after the list
+// looks settled without touching the DOM, and the announcer commits 300 ms
+// after a count change; both belong to the keystroke.
+export const COMMIT_QUIET_MS = 350
 
 const SEARCH_INPUT = { role: 'combobox', name: 'Search models' }
 
@@ -132,6 +132,32 @@ function pageArmKey(timeoutMs) {
   })
 }
 
+/**
+ * Resolves once the Profiler commit count has not changed for `quietMs`.
+ * Rejects after `timeoutMs`.
+ */
+function pageCommitsQuiet({ quietMs, timeoutMs }) {
+  return new Promise((resolve, reject) => {
+    const t0 = performance.now()
+    let last = window.__perf.snapshot().commits
+    let since = t0
+    const poll = () => {
+      const now = performance.now()
+      const commits = window.__perf.snapshot().commits
+      if (commits !== last) {
+        last = commits
+        since = now
+      }
+      if (now - since >= quietMs) return resolve()
+      if (now - t0 > timeoutMs) {
+        return reject(new Error(`commits still changing ${timeoutMs} ms after the key press`))
+      }
+      setTimeout(poll, 25)
+    }
+    setTimeout(poll, 25)
+  })
+}
+
 /** Index of the selected option among all options, or -1. */
 function pageSelectedIndex() {
   const options = [...document.querySelectorAll('[role="option"]')]
@@ -158,7 +184,8 @@ async function mountOpen(page, ctx) {
 
 /**
  * Presses each key with a real (CDP) key event into the focused search input.
- * Per key: reset counters, press, wait for readiness, settle, snapshot.
+ * Per key: reset counters, press, wait for readiness, wait until commits stop
+ * for COMMIT_QUIET_MS, snapshot.
  */
 async function pressKeys(page, keys, { timeoutMs }) {
   const input = page.getByRole(SEARCH_INPUT.role, { name: SEARCH_INPUT.name, exact: true })
@@ -170,7 +197,7 @@ async function pressKeys(page, keys, { timeoutMs }) {
     await page.evaluate(pageArmKey, timeoutMs)
     await page.keyboard.press(key)
     const { keyMs, matchedRows } = await page.evaluate(() => window.__perfKey)
-    await sleep(KEY_SETTLE_MS)
+    await page.evaluate(pageCommitsQuiet, { quietMs: COMMIT_QUIET_MS, timeoutMs })
     const snap = await snapshot(page)
     keystrokes.push({ key, keyMs, matchedRows, ...snap })
   }

@@ -19,8 +19,13 @@ const update = process.argv.includes('--update')
 
 const SLACK_RATIO = 0.03
 const SLACK_MIN_BYTES = 512
-// The minifier-proof superset of `from "react` and `require("react`.
-const REACT_IMPORT = /from\s*["']react|require\(\s*["']react/
+// Static (`from "react"`), side-effect (`import "react"`), dynamic
+// (`import("react")`) and CommonJS (`require("react")`) imports, with optional
+// spaces so minified output is caught too. Also matches react-dom and friends.
+const REACT_IMPORT =
+  /from\s*["']react|\bimport\s*["']react|\bimport\(\s*["']react|require\(\s*["']react/
+// Only the utils entry files are inspected. tsup emits no shared chunks for
+// them today; if splitting starts producing chunk files, inspect those too.
 const RSC_SAFE = ['utils.js', 'utils.cjs']
 
 if (!fs.existsSync(dist)) {

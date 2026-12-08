@@ -34,7 +34,7 @@ Running `npm test` uses three Vitest projects configured in `vitest.config.ts`:
 - `component` — jsdom env, matches `src/**/*.test.tsx`, setup at `vitest.component-setup.ts`
 - `storybook` — Playwright/chromium browser, runs `*.stories.tsx` as tests via `@storybook/addon-vitest`. Requires `npx playwright install chromium` locally; CI installs it explicitly.
 
-Perf lives in `perf/` (see `perf/README.md`) and never runs under `npm test` or coverage. PRs that touch `src/components` or `src/hooks` show the perf guard summary: `.github/workflows/perf.yml` runs the scenarios on React 19 and writes the count table (and report-only timings) to the job summary. A count over its budget in `perf/budgets.json` is a regression; a deliberate change is re-baselined with `npm run perf:baseline` in the same PR.
+Perf lives in `perf/` (see `perf/README.md`) and never runs under `npm test` or coverage. PRs that touch `src/components` or `src/hooks` show the perf guard summary: `.github/workflows/perf.yml` runs the scenarios on React 19 and writes the count table (and report-only timings) to the job summary. A count over its budget in `perf/budgets.json` fails `npm run perf:guard` locally, and will fail CI once count gates are enforced there (see `perf/README.md`); a deliberate change is re-baselined with `npm run perf:baseline` in the same PR.
 
 `npm run prepublishOnly` and `preversion` chain typecheck → test → build. `npm version` is gated by `scripts/check-changelog.cjs`, which requires a `## [<new-version>]` section in `CHANGELOG.md` between the last tag and HEAD.
 

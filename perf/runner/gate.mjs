@@ -84,6 +84,9 @@ const fmtMs = (xs) => {
  * Compares a guard result with budgets.
  *
  * - A count over budget fails, naming `<scenario key>.<metric>`.
+ * - Missing budget data fails: a measured scenario or count with no budget, a
+ *   budgeted count that was not measured, or a budgeted scenario that did not
+ *   run at a size that was run.
  * - A count more than 15% under budget gives a notice to re-baseline.
  * - A datasetSha mismatch gives the single failure `re-baseline required`.
  * - `reportOnly` turns every failure into a notice.
@@ -114,14 +117,23 @@ export function gate(result, budgets, { reportOnly }) {
   for (const [key, metrics] of groups) {
     const budget = table[key]
     if (gated && !budget) {
-      notices.push(`${key}: no budget recorded; run \`${REBASELINE}\` to add one`)
+      failures.push(`${key}: no budget recorded; run \`${REBASELINE}\` to add one`)
     }
     for (const name of COUNT_METRICS) {
       const values = metrics[name]
-      if (!values) continue
-      const value = Math.max(...values)
       const limit = budget?.[name]
+      if (!values) {
+        if (limit !== undefined) {
+          if (gated) failures.push(`${key}.${name}: not measured, but budgeted at ${limit}`)
+          countRows.push(`| ${key} | ${name} | – | ${limit} | not measured |`)
+        }
+        continue
+      }
+      const value = Math.max(...values)
       let status = 'no budget'
+      if (budget && limit === undefined && gated) {
+        failures.push(`${key}.${name}: no budget recorded; run \`${REBASELINE}\` to add one`)
+      }
       if (limit !== undefined) {
         status = 'ok'
         if (value > limit) {
@@ -147,6 +159,20 @@ export function gate(result, budgets, { reportOnly }) {
     for (const [name, values] of Object.entries(metrics)) {
       if (!name.endsWith('Ms')) continue
       msRows.push(`| ${key} | ${name} | ${fmtMs(values)} |`)
+    }
+  }
+
+  // A budgeted scenario that did not run is a failure, but only for the sizes
+  // that were run, so a local `--n 300` run is not held to the n = 3000 budgets.
+  const measuredNs = new Set(result.runs.map((r) => r.n))
+  for (const [key, entry] of Object.entries(table)) {
+    const n = Number(key.slice(key.lastIndexOf('@') + 1))
+    if (groups.has(key) || !measuredNs.has(n)) continue
+    if (gated) failures.push(`${key}: budgeted but not measured`)
+    for (const [name, limit] of Object.entries(entry)) {
+      if (COUNT_METRICS.includes(name)) {
+        countRows.push(`| ${key} | ${name} | – | ${limit} | not measured |`)
+      }
     }
   }
 

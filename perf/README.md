@@ -107,12 +107,13 @@ and baseline mode run `full` only.
   the listbox with options; `readyMs` is click until readiness.
 - **Per keystroke:** reset counters, press the key with a real CDP key event (Playwright
   `keyboard.press`), wait until the list has settled (as above, except that zero options is a
-  valid settled state), wait 500 ms, then snapshot. `keyMs` runs from the `keydown` to readiness,
-  so it includes the two quiet frames (about 33 ms). The counts cover the 500 ms after readiness
-  too: a keystroke can schedule one more commit that lands after the list looks settled without
-  changing the DOM (seen on about 1 key in 75), and the search announcer commits 300 ms after the
-  match count changes. Both belong to the keystroke, and reading counts any earlier made
-  `commits` differ between iterations.
+  valid settled state), then wait until the Profiler commit count has not changed for 350 ms
+  (bounded by the scenario timeout), then snapshot. `keyMs` runs from the `keydown` to
+  readiness, so it includes the two quiet frames (about 33 ms). The counts cover the commit-quiet
+  wait too: a keystroke can schedule one more commit that lands after the list looks settled
+  without changing the DOM (seen on about 1 key in 75), and the search announcer commits 300 ms
+  after the match count changes. Both belong to the keystroke, and reading counts at readiness
+  made `commits` differ between iterations.
 - **Typing metrics:** `keyMs` is the median over the keys and `maxKeyMs` the slowest key.
   `commits`, `rowRenders` and `actualMs` are summed over the keys; `mountedRows`, `domNodes` and
   `matchedRows` are read after the last key. Each run also carries a `keystrokes` array with

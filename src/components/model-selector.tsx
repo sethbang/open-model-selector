@@ -673,9 +673,11 @@ export const ModelSelector = React.forwardRef<HTMLDivElement, ModelSelectorProps
               ) : selectedModel ? (
                 <span className="oms-truncate oms-flex-row oms-items-center oms-gap-2">
                   <span className="oms-truncate">{selectedModel.name}</span>
-                  <span className="oms-muted oms-text-xxs oms-truncate">
-                    ({selectedModel.provider})
-                  </span>
+                  {selectedModel.provider ? (
+                    <span className="oms-muted oms-text-xxs oms-truncate">
+                      ({selectedModel.provider})
+                    </span>
+                  ) : null}
                 </span>
               ) : (
                 <span className="oms-muted">{placeholder}</span>

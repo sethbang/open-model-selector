@@ -654,7 +654,8 @@ describe('Per-provider shape assertions', () => {
       id: 'gpt-oss-120b',
       owned_by: 'Cerebras',
     })
-    expect(model.provider).toBe('Cerebras')
+    // Cerebras names itself as owner; the response's vendor wins over the family table.
+    expect(model.provider).toBe('cerebras')
     expect(model.context_length).toBeUndefined()
     expect(model.pricing.prompt).toBeUndefined()
     expect(model.is_favorite).toBe(false)
@@ -689,7 +690,8 @@ describe('Per-provider shape assertions', () => {
         completion: '0.00000059',
       },
     })
-    expect(model.provider).toBe('no-reply@sambanova.ai')
+    // An email is never a provider, and no family matches this id.
+    expect(model.provider).toBe('')
     expect(model.pricing.prompt).toBeCloseTo(2.2e-7)
     expect(model.pricing.completion).toBeCloseTo(5.9e-7)
   })
@@ -726,13 +728,12 @@ describe('Per-provider shape assertions', () => {
     expect(model.pricing.completion).toBeUndefined()
   })
 
-  it('Google AI: models/ prefix in id does not confuse provider extraction', () => {
+  it('Google AI: the models/ id prefix is not a provider', () => {
     const model = asText({
       id: 'models/gemini-2.5-flash',
       owned_by: 'google',
     })
-    // Slash-split wins: provider becomes 'models' — documented quirk.
-    expect(model.provider).toBe('models')
+    expect(model.provider).toBe('google')
     expect(model.id).toBe('models/gemini-2.5-flash')
   })
 })

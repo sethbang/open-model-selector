@@ -16,3 +16,18 @@ describe('helper behavior via entries', () => {
     expect(root.toBool(true)).toBe(true)
   })
 })
+
+describe.each([
+  ['root entry', root],
+  ['utils entry', utils],
+])('%s exports the provider family table', (_name, mod) => {
+  it('exposes PROVIDER_FAMILIES as a frozen table', () => {
+    expect(Array.isArray(mod.PROVIDER_FAMILIES)).toBe(true)
+    expect(Object.isFrozen(mod.PROVIDER_FAMILIES)).toBe(true)
+    expect(mod.PROVIDER_FAMILIES).toBe(utils.PROVIDER_FAMILIES)
+  })
+
+  it.each(['inferProviderFamily', 'explicitProvider'])('does not expose %s', (key) => {
+    expect(key in mod).toBe(false)
+  })
+})

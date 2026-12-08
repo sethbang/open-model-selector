@@ -122,6 +122,25 @@ describe('ModelItem', () => {
       expect(screen.getByText('test-provider')).toBeInTheDocument()
     })
 
+    it('a row with an empty provider and a context length starts with the context', () => {
+      const { container } = renderModelItem({
+        ...defaultProps,
+        model: { ...textModel, provider: '' },
+      })
+      const meta = container.querySelector('.oms-item-meta')!
+      expect(meta.firstElementChild).not.toHaveClass('oms-item-meta-separator')
+      expect(meta.firstElementChild).toHaveTextContent('128k')
+      expect(meta.querySelectorAll('.oms-item-meta-separator')).toHaveLength(0)
+    })
+
+    it('a row with an empty provider and no other details has no meta line', () => {
+      const { container } = renderModelItem({
+        ...defaultProps,
+        model: { ...imageModel, provider: '', pricing: {} },
+      })
+      expect(container.querySelector('.oms-item-meta')).toBeNull()
+    })
+
     it('rerank row shows the same context length and provider as the equivalent text model', () => {
       const rerankModel: RerankModel = { ...textModel, id: 'rerank-model', type: 'rerank' }
       const { container: textContainer } = renderModelItem({ ...defaultProps, model: textModel })

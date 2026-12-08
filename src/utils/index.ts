@@ -12,6 +12,7 @@ export {
   toStrArray,
   inferTypeFromId,
   MODEL_ID_TYPE_PATTERNS,
+  PROVIDER_FAMILIES,
   TYPE_ALIASES,
   normalizeTextModel,
   normalizeImageModel,

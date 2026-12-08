@@ -9,7 +9,7 @@ How to use this file: find each row of the summary table that matches your setup
 | Change                                        | Who is affected                | Effort          | Section                                                  |
 | --------------------------------------------- | ------------------------------ | --------------- | -------------------------------------------------------- |
 | Model types                                   | Apps that filter by model type | none / one line | [#model-types](#model-types)                             |
-| Provider names                                | Pending.                       | small           | [#provider](#provider)                                   |
+| Provider names                                | Apps that read `provider`      | small           | [#provider](#provider)                                   |
 | Display names and context length              | Pending.                       | none            | [#display-names-and-context](#display-names-and-context) |
 | Created dates and "Newest" sorting            | Pending.                       | one line        | [#created-dates](#created-dates)                         |
 | Deprecation dates                             | Pending.                       | none / one line | [#deprecation-dates](#deprecation-dates)                 |
@@ -125,15 +125,82 @@ export const normalizer: ModelNormalizer = (raw) => {
 
 ### What changed
 
-Pending.
+`provider` is now a lowercase slug, or `''` when the provider is unknown. It never holds an account id, an email or a placeholder.
+
+0.5.0 takes the first usable value of these, in order:
+
+1. The ID's prefix before the first `/`, with one leading `~` removed. `models/` is not a prefix.
+2. The `organization` field.
+3. The `owned_by` field.
+4. The model family, from the exported, read-only `PROVIDER_FAMILIES` table. The ID is matched with a leading `models/` removed.
+
+A value is not usable when it is empty, is `system`, `openai-internal` or `models`, starts with `user-`, `org-` or `acct_` (or `user_`, `org_`, `acct-`), or contains `@`. A usable value is lowercased, and runs of spaces and underscores become `-`.
+
+The family table names these providers:
+
+| ID starts with                                                                                                                                                 | `provider` |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| `gpt-`, `chatgpt-`, `o` and a number (`o1`, `o3-mini`), `dall-e-`, `whisper-`, `tts-1`, `text-embedding-3-`, `text-embedding-ada-`, `omni-moderation-`, `sora` | `openai`   |
+| `gemini-`, `gemma-`, `imagen-`, `veo-`, `lyria-`, `embedding-`, or the ID is `aqa`                                                                             | `google`   |
+
+Examples of the change:
+
+| Model                                                       | 0.4.x                                  | 0.5.0                  |
+| ----------------------------------------------------------- | -------------------------------------- | ---------------------- |
+| OpenAI `gpt-4o`, `owned_by: "system"`                       | `system`                               | `openai`               |
+| OpenAI `chat-latest`, `owned_by: "system"`                  | `system`                               | `''`                   |
+| OpenAI `ada:ft-…`, `owned_by: "user-…"`                     | `user-…`                               | `''`                   |
+| SambaNova `gpt-oss-120b`, `owned_by` is an email            | the email                              | `openai`               |
+| SambaNova `GLM-5.3`, `owned_by` is an email                 | the email                              | `''`                   |
+| Google AI `models/gemini-2.5-flash`, `owned_by: "google"`   | `models`                               | `google`               |
+| OpenRouter `~anthropic/claude-opus-latest`                  | `~anthropic`                           | `anthropic`            |
+| Cerebras `gpt-oss-120b`, `owned_by: "Cerebras"`             | `Cerebras`                             | `cerebras`             |
+| Groq `owned_by: "OpenAI"`, `owned_by: "SDAIA"`              | `OpenAI`, `SDAIA`                      | `openai`, `sdaia`      |
+| Together `Qwen/QwQ-32B`, `RunDiffusion/…`, `Rundiffusion/…` | `Qwen`, `RunDiffusion`, `Rundiffusion` | `qwen`, `rundiffusion` |
+| `owned_by: "Alibaba Cloud"`                                 | `Alibaba Cloud`                        | `alibaba-cloud`        |
+| No ID prefix, no `owned_by`, no family match                | `Unknown`                              | `''`                   |
+
+In the library's test catalog, 99 OpenAI models and 2 SambaNova models get their provider from the family table, and 7 models get `''`: 5 from OpenAI and 2 from SambaNova.
+
+`<ModelSelector>` shows nothing for an empty provider: the trigger drops the `()` after the model name, and the row starts with its next detail, such as the context length.
 
 ### Am I affected?
 
-Pending.
+You are affected when your code compares, groups or stores `provider`. Run this in your project:
+
+```sh
+grep -rnE '\.provider ===|\.provider ==|provider\]|groupBy.*provider|Unknown' src
+```
+
+If it prints nothing, only the displayed text changes.
 
 ### What to do
 
-Pending.
+1. Compare `provider` against lowercase slugs, such as `openai`, `meta-llama` and `alibaba-cloud`.
+2. Treat `''` as unknown. Replace every check for `'Unknown'` with a check for `''`.
+3. To name more families, pass this normalizer as the `normalizer` prop of `<ModelSelector>` or `useModels`. When `provider` is `''`, it matches your own rows against the ID.
+
+<!-- snippet: provider-families -->
+
+```ts
+import { defaultModelNormalizer } from 'open-model-selector/utils'
+import type { ModelNormalizer } from 'open-model-selector/utils'
+
+// Your own families: [pattern tested against the model ID, lowercase provider slug].
+const MY_FAMILIES: ReadonlyArray<readonly [RegExp, string]> = [
+  [/^glm-/i, 'z-ai'],
+  [/^minimax-/i, 'minimax'],
+]
+
+export const normalizer: ModelNormalizer = (raw) => {
+  const model = defaultModelNormalizer(raw)
+  if (model.provider !== '') return model
+  const row = MY_FAMILIES.find(([pattern]) => pattern.test(model.id))
+  return row ? { ...model, provider: row[1] } : model
+}
+```
+
+There is no way back to the 0.4.x values. They showed account ids, emails and `system` as provider names, and restoring them restores that bug.
 
 <a id="display-names-and-context"></a>
 

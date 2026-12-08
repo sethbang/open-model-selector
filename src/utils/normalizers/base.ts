@@ -1,4 +1,5 @@
 import type { BaseModel } from '../../types'
+import { inferProviderFamily } from './provider-families'
 
 /** Safely coerce an unknown value to a number. Returns undefined for non-numeric/NaN. */
 export function toNum(v: unknown): number | undefined {
@@ -32,7 +33,7 @@ export function extractBaseFields(raw: Record<string, unknown>): Omit<BaseModel,
   const id = (raw.id as string) || (raw.model_id as string) || ''
   if (!id) throw new Error('Model missing required id field')
 
-  const provider = id.includes('/') ? id.split('/')[0] : (raw.owned_by as string) || 'Unknown'
+  const provider = explicitProvider(raw) ?? inferProviderFamily(id) ?? ''
 
   return {
     id,
@@ -51,6 +52,33 @@ export function extractBaseFields(raw: Record<string, unknown>): Omit<BaseModel,
     // CLIENT-SIDE OVERLAY: is_favorite is never returned by any API.
     is_favorite: false,
   }
+}
+
+// Values that name an account, a host placeholder or a path segment, never a vendor.
+const NOT_A_PROVIDER = new Set(['system', 'openai-internal', 'models'])
+const ACCOUNT_ID = /^(user|org|acct)[-_]/
+
+/** A provider slug from one candidate value, or undefined when it is unusable: empty,
+ *  an account id, an email, or a placeholder such as `system`. Strips one leading `~`
+ *  (OpenRouter's alias marker), lowercases and joins words with `-`. */
+function toProviderSlug(v: unknown): string | undefined {
+  const s = toStr(v)?.trim().replace(/^~/, '')
+  if (!s) return undefined
+  const lower = s.toLowerCase()
+  if (NOT_A_PROVIDER.has(lower) || ACCOUNT_ID.test(lower) || lower.includes('@')) return undefined
+  return lower.replace(/[\s_]+/g, '-')
+}
+
+/** The vendor a response names for a model: the first usable value of the id's
+ *  `vendor/` prefix, `organization` and `owned_by`. Undefined when none is usable. */
+export function explicitProvider(raw: Record<string, unknown>): string | undefined {
+  const id = toStr(raw.id) || toStr(raw.model_id) || ''
+  const slash = id.indexOf('/')
+  return (
+    (slash > 0 ? toProviderSlug(id.slice(0, slash)) : undefined) ??
+    toProviderSlug(raw.organization) ??
+    toProviderSlug(raw.owned_by)
+  )
 }
 
 function toPrivacy(v: unknown): 'private' | 'anonymized' | undefined {

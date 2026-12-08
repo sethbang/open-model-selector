@@ -48,17 +48,23 @@ export function areModelItemPropsEqual(prev: ModelItemProps, next: ModelItemProp
 
 function renderInlineMeta(model: AnyModel): React.ReactNode {
   const parts: React.ReactNode[] = []
+  // A separator goes only between parts, so the meta never starts with one.
+  const separator = (key: string) => {
+    if (parts.length > 0) parts.push(<span key={key} className="oms-item-meta-separator" />)
+  }
 
-  // Provider is always shown
-  parts.push(
-    <span key="prov" className="oms-truncate">
-      {model.provider}
-    </span>,
-  )
+  // The provider is shown when known; '' means unknown.
+  if (model.provider) {
+    parts.push(
+      <span key="prov" className="oms-truncate">
+        {model.provider}
+      </span>,
+    )
+  }
 
   if (model.type === 'text' || model.type === 'rerank') {
     if (model.context_length != null && model.context_length > 0) {
-      parts.push(<span key="sep-ctx" className="oms-item-meta-separator" />)
+      separator('sep-ctx')
       parts.push(<span key="ctx">{formatContextLength(model.context_length)}</span>)
     }
     const caps = model.capabilities
@@ -85,12 +91,12 @@ function renderInlineMeta(model: AnyModel): React.ReactNode {
       )
   } else if (model.type === 'image') {
     if (model.pricing.generation != null) {
-      parts.push(<span key="sep-price" className="oms-item-meta-separator" />)
+      separator('sep-price')
       parts.push(<span key="price">{formatFlatPrice(model.pricing.generation)}</span>)
     }
   } else if (model.type === 'video') {
     if (model.constraints?.durations && model.constraints.durations.length > 0) {
-      parts.push(<span key="sep-dur" className="oms-item-meta-separator" />)
+      separator('sep-dur')
       parts.push(<span key="dur">{formatDuration(model.constraints.durations)}</span>)
     }
     if (model.constraints?.audio) {
@@ -103,22 +109,22 @@ function renderInlineMeta(model: AnyModel): React.ReactNode {
     }
   } else if (model.type === 'inpaint') {
     if (model.pricing.generation != null) {
-      parts.push(<span key="sep-price" className="oms-item-meta-separator" />)
+      separator('sep-price')
       parts.push(<span key="price">{formatFlatPrice(model.pricing.generation)}</span>)
     }
   } else if (model.type === 'tts') {
     if (model.voices && model.voices.length > 0) {
-      parts.push(<span key="sep-voices" className="oms-item-meta-separator" />)
+      separator('sep-voices')
       parts.push(<span key="voices">{model.voices.length} voices</span>)
     }
   } else if (model.type === 'asr') {
     if (model.pricing.per_audio_second != null) {
-      parts.push(<span key="sep-price" className="oms-item-meta-separator" />)
+      separator('sep-price')
       parts.push(<span key="price">{formatAudioPrice(model.pricing.per_audio_second)}</span>)
     }
   } else if (model.type === 'upscale') {
     if (model.pricing.generation != null) {
-      parts.push(<span key="sep-price" className="oms-item-meta-separator" />)
+      separator('sep-price')
       parts.push(<span key="price">{formatFlatPrice(model.pricing.generation)}</span>)
     }
   }

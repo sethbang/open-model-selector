@@ -9,6 +9,7 @@ import { createRequire } from 'node:module'
 import { describe, expect, it } from 'vitest'
 
 import * as utils from '../src/utils/index'
+import { explicitProvider } from '../src/utils/normalizers/base'
 import type { AnyModel } from '../src/types'
 
 const require = createRequire(import.meta.url)
@@ -239,5 +240,125 @@ describe('model-types', () => {
     expect(videos).toHaveLength(0)
     const detector = nvidia.find((raw) => raw.id === 'nvidia/ai-synthetic-video-detector')!
     expect(typeOf(defaultModelNormalizer, detector)).toBe('text')
+  })
+})
+
+describe('provider', () => {
+  const { defaultModelNormalizer, PROVIDER_FAMILIES } = utils
+  const providerOf = (raw: Record<string, unknown>) => defaultModelNormalizer(raw).provider
+
+  // The "Examples of the change" table: [raw, 0.5.0 provider].
+  const examples: Array<[Record<string, unknown>, string]> = [
+    [{ id: 'gpt-4o', owned_by: 'system' }, 'openai'],
+    [{ id: 'chat-latest', owned_by: 'system' }, ''],
+    [{ id: 'ada:ft-example-2023-07-15-02-24-22', owned_by: 'user-REDACTED' }, ''],
+    [{ id: 'gpt-oss-120b', owned_by: 'no-reply@sambanova.ai' }, 'openai'],
+    [{ id: 'GLM-5.3', owned_by: 'no-reply@sambanova.ai' }, ''],
+    [{ id: 'models/gemini-2.5-flash', owned_by: 'google' }, 'google'],
+    [{ id: '~anthropic/claude-opus-latest' }, 'anthropic'],
+    [{ id: 'gpt-oss-120b', owned_by: 'Cerebras' }, 'cerebras'],
+    [{ id: 'whisper-large-v3', owned_by: 'OpenAI' }, 'openai'],
+    [{ id: 'allam-2-7b', owned_by: 'SDAIA' }, 'sdaia'],
+    [{ id: 'Qwen/QwQ-32B' }, 'qwen'],
+    [{ id: 'RunDiffusion/a' }, 'rundiffusion'],
+    [{ id: 'Rundiffusion/b' }, 'rundiffusion'],
+    [{ id: 'm', owned_by: 'Alibaba Cloud' }, 'alibaba-cloud'],
+    [{ id: 'mystery-model' }, ''],
+  ]
+
+  it.each(examples)('%j has provider %j', (raw, provider) => {
+    expect(providerOf(raw)).toBe(provider)
+  })
+
+  it('takes the ID prefix, then organization, then owned_by, then the family', () => {
+    expect(providerOf({ id: 'acme/gpt-4o', organization: 'b', owned_by: 'c' })).toBe('acme')
+    expect(providerOf({ id: 'gpt-4o', organization: 'b', owned_by: 'c' })).toBe('b')
+    expect(providerOf({ id: 'gpt-4o', owned_by: 'c' })).toBe('c')
+    expect(providerOf({ id: 'gpt-4o' })).toBe('openai')
+    expect(providerOf({ id: 'models/x', organization: 'b' })).toBe('b')
+  })
+
+  it('never uses the values the section lists as not usable', () => {
+    for (const v of [
+      '',
+      '  ',
+      'system',
+      'openai-internal',
+      'models',
+      'user-1',
+      'user_1',
+      'org-1',
+      'org_1',
+      'acct_1',
+      'acct-1',
+      'a@b.c',
+    ]) {
+      expect(providerOf({ id: 'mystery-model', owned_by: v }), v).toBe('')
+      expect(providerOf({ id: 'mystery-model', organization: v }), v).toBe('')
+    }
+  })
+
+  it('the family table holds the rows the section lists', () => {
+    const familyOf = (id: string) => providerOf({ id })
+    for (const id of [
+      'gpt-x',
+      'chatgpt-x',
+      'o1',
+      'o3-mini',
+      'dall-e-3',
+      'whisper-1',
+      'tts-1',
+      'tts-1-hd',
+      'text-embedding-3-small',
+      'text-embedding-ada-002',
+      'omni-moderation-latest',
+      'sora',
+      'sora-2',
+    ]) {
+      expect(familyOf(id), id).toBe('openai')
+    }
+    for (const id of [
+      'gemini-x',
+      'gemma-x',
+      'imagen-x',
+      'veo-x',
+      'lyria-x',
+      'embedding-x',
+      'aqa',
+    ]) {
+      expect(familyOf(id), id).toBe('google')
+    }
+    expect(familyOf('models/gemini-x')).toBe('google')
+    expect(PROVIDER_FAMILIES).toHaveLength(16)
+    expect(new Set(PROVIDER_FAMILIES.map(([, slug]) => slug))).toEqual(
+      new Set(['openai', 'google']),
+    )
+  })
+
+  it('the catalog counts match the dataset', () => {
+    const fromFamily: Record<string, number> = {}
+    const blank: Record<string, number> = {}
+    const bump = (counts: Record<string, number>, key: string) => {
+      counts[key] = (counts[key] ?? 0) + 1
+    }
+    for (const { provider, data } of loadDataset()) {
+      for (const raw of data) {
+        if (providerOf(raw) === '') bump(blank, provider)
+        else if (explicitProvider(raw) === undefined) bump(fromFamily, provider)
+      }
+    }
+    expect(fromFamily).toEqual({ openai: 99, sambanova: 2 })
+    expect(blank).toEqual({ openai: 5, sambanova: 2 })
+  })
+
+  it('the "What to do" normalizer names more families only when provider is empty', () => {
+    const { normalizer } = loadSnippet('provider-families') as {
+      normalizer: (raw: Record<string, unknown>) => AnyModel
+    }
+    expect(normalizer({ id: 'GLM-5.3', owned_by: 'no-reply@sambanova.ai' }).provider).toBe('z-ai')
+    expect(normalizer({ id: 'MiniMax-M3.1-Flash' }).provider).toBe('minimax')
+    expect(normalizer({ id: 'glm-x', owned_by: 'acme' }).provider).toBe('acme')
+    expect(normalizer({ id: 'gpt-4o' }).provider).toBe('openai')
+    expect(normalizer({ id: 'mystery-model' }).provider).toBe('')
   })
 })

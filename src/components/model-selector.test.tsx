@@ -100,6 +100,15 @@ describe('ModelSelector', () => {
       expect(trigger).toHaveTextContent('openai')
     })
 
+    it('a selected model with an empty provider shows no empty parentheses in the trigger', () => {
+      const models = [{ ...mockModels[0], provider: '' }]
+      render(<ModelSelector models={models} value="gpt-4" onChange={vi.fn()} />)
+      const trigger = screen.getByRole('combobox')
+      expect(trigger).toHaveTextContent('GPT-4')
+      expect(trigger.textContent).not.toContain('(')
+      expect(trigger.textContent).not.toContain(')')
+    })
+
     it('displays "Use System Default" when value is system_default', () => {
       render(<ModelSelector models={mockModels} value={SYSTEM_DEFAULT_VALUE} onChange={vi.fn()} />)
       const trigger = screen.getByRole('combobox')

@@ -207,9 +207,9 @@ describe('extractBaseFields', () => {
     expect(result.provider).toBe('openai')
   })
 
-  it('defaults provider to "Unknown" when nothing available', () => {
-    const result = extractBaseFields({ id: 'gpt-4o' })
-    expect(result.provider).toBe('Unknown')
+  it('defaults provider to an empty string when nothing available', () => {
+    const result = extractBaseFields({ id: 'mystery-model' })
+    expect(result.provider).toBe('')
   })
 
   it('extracts Venice-specific fields from model_spec', () => {

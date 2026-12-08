@@ -17,7 +17,7 @@ describe('package.json public contract', () => {
     })
   })
 
-  it('keeps exports unchanged', () => {
+  it('pins the exports map', () => {
     expect(pkg.exports).toEqual({
       '.': {
         import: { types: './dist/index.d.ts', default: './dist/index.js' },
@@ -28,7 +28,14 @@ describe('package.json public contract', () => {
         require: { types: './dist/utils.d.cts', default: './dist/utils.cjs' },
       },
       './styles.css': './dist/styles.css',
+      './package.json': './package.json',
     })
+  })
+
+  it('pins the prepare script', () => {
+    expect(pkg.scripts.prepare).toBe(
+      'node -e "import(\'husky\').then((m) => { const r = m.default(); if (r) console.log(r) }, () => {})"',
+    )
   })
 
   it('keeps files and sideEffects unchanged', () => {

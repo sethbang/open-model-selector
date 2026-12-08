@@ -26,7 +26,8 @@
         "default": "./dist/utils.cjs"
       }
     },
-    "./styles.css": "./dist/styles.css"
+    "./styles.css": "./dist/styles.css",
+    "./package.json": "./package.json"
   },
   "files": [
     "dist",
@@ -61,7 +62,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "check:migration": "node scripts/check-migration-snippets.mjs MIGRATION.md",
-    "prepare": "husky",
+    "prepare": "node -e \"import('husky').then((m) => { const r = m.default(); if (r) console.log(r) }, () => {})\"",
     "perf:build": "node perf/harness/build.mjs",
     "perf:guard": "node perf/runner/run.mjs --mode guard",
     "perf:data": "node perf/data/make-dataset.mjs",

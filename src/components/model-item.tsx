@@ -22,6 +22,11 @@ interface ModelItemProps {
   onToggleFavorite: (id: string) => void
 }
 
+/** The context length of a model whose type has one (text, rerank, image, tts). */
+function contextLength(model: AnyModel): number | undefined {
+  return (model as { context_length?: number }).context_length
+}
+
 /**
  * Custom comparator for React.memo. Avoids unnecessary re-renders when model
  * objects are recreated via spread (e.g. `{ ...m, is_favorite: true }`) during
@@ -45,6 +50,7 @@ export function areModelItemPropsEqual(prev: ModelItemProps, next: ModelItemProp
     prev.model.provider === next.model.provider &&
     prev.model.type === next.model.type &&
     prev.model.description === next.model.description &&
+    contextLength(prev.model) === contextLength(next.model) &&
     prev.model.deprecation?.date === next.model.deprecation?.date
   )
 }

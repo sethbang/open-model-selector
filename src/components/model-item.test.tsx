@@ -407,6 +407,27 @@ describe('ModelItem', () => {
       expect(areModelItemPropsEqual(baseProps, next)).toBe(false)
     })
 
+    it('returns false when model reference changes and context_length differs', () => {
+      const next = { ...baseProps, model: { ...textModel, context_length: 64000 } }
+      expect(areModelItemPropsEqual(baseProps, next)).toBe(false)
+      const image = { ...baseProps, model: { ...imageModel, context_length: 1000 } }
+      const imageNext = { ...baseProps, model: { ...imageModel, context_length: 2000 } }
+      expect(areModelItemPropsEqual(image, imageNext)).toBe(false)
+    })
+
+    it('rerendering with only context_length changed updates the row', () => {
+      const { rerender } = renderModelItem({ ...defaultProps, model: textModel })
+      expect(screen.getByText('128k')).toBeInTheDocument()
+      rerender(
+        <CommandPrimitive>
+          <CommandPrimitive.List>
+            <ModelItem {...defaultProps} model={{ ...textModel, context_length: 64000 }} />
+          </CommandPrimitive.List>
+        </CommandPrimitive>,
+      )
+      expect(screen.getByText('64k')).toBeInTheDocument()
+    })
+
     it('returns false when model reference changes and id differs', () => {
       const next = {
         ...baseProps,

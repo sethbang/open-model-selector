@@ -1,22 +1,22 @@
 {
   "index.cjs": {
-    "gzip": 18011,
-    "brotli": 15433
+    "gzip": 18629,
+    "brotli": 15981
   },
   "index.js": {
-    "gzip": 16626,
-    "brotli": 14400
+    "gzip": 17209,
+    "brotli": 14914
   },
   "styles.css": {
     "gzip": 3727,
     "brotli": 3136
   },
   "utils.cjs": {
-    "gzip": 6189,
-    "brotli": 5394
+    "gzip": 6807,
+    "brotli": 5946
   },
   "utils.js": {
-    "gzip": 5231,
-    "brotli": 4629
+    "gzip": 5816,
+    "brotli": 5155
   }
 }

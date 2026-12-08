@@ -120,7 +120,7 @@ describe('checkStructure', () => {
   it('reports a summary link to a missing anchor', () => {
     const md = doc(section('model-types', REQUIRED)).replace(
       '| Everyone. | none | [model-types](#model-types) |',
-      '| Everyone. | none | [model-types](#no-such-section) |',
+      '| Everyone. | none | [model-types](#model-types) [extra](#no-such-section) |',
     )
     const problems = checkStructure(md)
     expect(problems).toHaveLength(1)
@@ -146,5 +146,47 @@ describe('checkStructure', () => {
     const md =
       doc(section('colors', REQUIRED)) + '\n```sh\n## not a heading\n<a id="colors"></a>\n```\n'
     expect(checkStructure(md)).toEqual([])
+  })
+  it('rejects a fence tagged "typescript" and an untagged fence', () => {
+    const md =
+      doc(section('colors', REQUIRED)) + '\n```typescript\nconst a = 1\n```\n\n```\nplain\n```\n'
+    const problems = checkStructure(md)
+    expect(problems).toHaveLength(2)
+    expect(problems[0]).toMatch(/"typescript" is not checked/)
+    expect(problems[1]).toMatch(/untagged/)
+  })
+
+  it('treats fence tags as case-sensitive and rejects text after the language', () => {
+    const upper = doc(section('colors', REQUIRED)) + '\n```TS\nconst a = 1\n```\n'
+    expect(checkStructure(upper).join('\n')).toMatch(/"TS" is not checked/)
+    const titled = doc(section('colors', REQUIRED)) + '\n```ts title="a.ts"\nconst a = 1\n```\n'
+    expect(checkStructure(titled).join('\n')).toMatch(/"ts title=\\"a.ts\\"" is not checked/)
+  })
+
+  it('accepts every allowlisted fence tag', () => {
+    const tags = ['ts', 'tsx', 'sh', 'css', 'html', 'json', 'diff', 'text']
+    const md =
+      doc(section('colors', REQUIRED)) + tags.map((t) => `\n\`\`\`${t}\nx\n\`\`\`\n`).join('')
+    expect(checkStructure(md)).toEqual([])
+  })
+
+  it('checks a fence nested deep inside a list', () => {
+    const md =
+      doc(section('colors', REQUIRED)) + '\n- a\n  - b\n\n        ```jsx\n        x\n        ```\n'
+    expect(checkStructure(md).join('\n')).toMatch(/"jsx" is not checked/)
+    expect(extractSnippets('- a\n\n      ```ts\n      const a = 1\n      ```\n')).toHaveLength(1)
+  })
+
+  it('reports an anchored section with no summary row and a section with no anchor', () => {
+    const orphan = doc(section('colors', REQUIRED)) + '\n' + section('orphan', REQUIRED)
+    expect(checkStructure(orphan).join('\n')).toMatch(/#orphan has no row in the summary table/)
+    const bare = doc(section('colors', REQUIRED)) + '\n## Unanchored\n\nText.\n'
+    expect(checkStructure(bare).join('\n')).toMatch(/"## Unanchored" has no <a id> anchor/)
+  })
+
+  it('reports duplicate snippet names', () => {
+    const fence = '\n<!-- snippet: same -->\n\n```ts\nconst a = 1\n```\n'
+    const problems = checkStructure(doc(section('colors', REQUIRED)) + fence + fence)
+    expect(problems.join('\n')).toMatch(/duplicate snippet name "same"/)
   })
 })

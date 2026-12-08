@@ -4,10 +4,15 @@
 // "Directly above" and "immediately followed by" skip blank lines, because
 // Prettier puts a blank line between an HTML line and the block after it.
 
-const FENCE_OPEN = /^ {0,3}(`{3,}|~{3,})\s*([^`\s]*)?.*$/
+const FENCE_OPEN = /^(\s*)(`{3,}|~{3,})(.*)$/
 const ANCHOR = /<a id="([^"]+)"><\/a>/
 const SNIPPET_NAME = /^\s*<!--\s*snippet:\s*([\w.-]+)\s*-->\s*$/
 const BANNED_WORDS = /\b(may|consider)\b/gi
+
+// Every fence declares one of these languages, exactly as written here. Only
+// `ts` and `tsx` are typechecked; anything else (`typescript`, `TS`, `jsx`,
+// `ts title=...`, an untagged fence) would silently skip the typecheck.
+const FENCE_TAGS = ['ts', 'tsx', 'sh', 'css', 'html', 'json', 'diff', 'text']
 
 const REQUIRED_HEADINGS = ['What changed', 'Am I affected?', 'What to do']
 const OPTIONAL_LAST_HEADING = 'Keep the old behaviour'
@@ -15,7 +20,7 @@ const ORDER = [...REQUIRED_HEADINGS, OPTIONAL_LAST_HEADING]
 
 /**
  * Splits the document into lines and finds every fenced code block.
- * @returns {{ lines: string[], fences: Array<{ start: number, end: number, info: string }> }}
+ * @returns {{ lines: string[], fences: Array<{ start: number, end: number, info: string, indent: string }> }}
  *   `start` and `end` are 0-based indexes of the opening and closing fence lines
  *   (`end` is `lines.length` for a fence left open at the end of the file).
  */
@@ -25,12 +30,12 @@ function scan(markdown) {
   for (let i = 0; i < lines.length; i++) {
     const open = FENCE_OPEN.exec(lines[i])
     if (!open) continue
-    const marker = open[1]
-    const info = lines[i].trim().slice(marker.length).trim()
-    const close = new RegExp(`^ {0,3}${marker[0]}{${marker.length},}\\s*$`)
+    const [, indent, marker, rest] = open
+    const info = rest.trim()
+    const close = new RegExp(`^\\s*${marker[0]}{${marker.length},}\\s*$`)
     let end = i + 1
     while (end < lines.length && !close.test(lines[end])) end++
-    fences.push({ start: i, end, info })
+    fences.push({ start: i, end, info, indent })
     i = end
   }
   return { lines, fences }
@@ -64,9 +69,11 @@ function nextNonBlank(lines, index) {
 function extractSnippets(markdown) {
   const { lines, fences } = scan(markdown)
   const snippets = []
-  for (const { start, end, info } of fences) {
+  for (const { start, end, info, indent } of fences) {
     if (info !== 'ts' && info !== 'tsx') continue
-    const body = lines.slice(start + 1, end)
+    const body = lines
+      .slice(start + 1, end)
+      .map((l) => (l.startsWith(indent) ? l.slice(indent.length) : l.trimStart()))
     const snippet = {
       lang: info,
       code: body.length ? body.join('\n') + '\n' : '',
@@ -109,6 +116,29 @@ function checkStructure(markdown) {
     sections.push({ id, heading: next })
   })
 
+  // Summary table: every anchored section has a row that links to it.
+  const firstAnchor = lines.findIndex((text) => ANCHOR.test(text))
+  const summaryEnd = firstAnchor < 0 ? lines.length : firstAnchor
+  const rowTargets = new Set()
+  for (let i = 0; i < summaryEnd; i++) {
+    if (!lines[i].startsWith('|')) continue
+    for (const match of lines[i].matchAll(/\]\(#([^)\s]+)\)/g)) rowTargets.add(match[1])
+  }
+  for (const [id, i] of anchors) {
+    if (!rowTargets.has(id)) {
+      problems.push(`line ${i + 1}: section #${id} has no row in the summary table`)
+    }
+  }
+
+  // After the summary, every `## ` heading belongs to an anchored section.
+  for (let i = summaryEnd; i < lines.length; i++) {
+    if (!lines[i].startsWith('## ')) continue
+    const above = previousNonBlank(lines, i)
+    if (above < 0 || !ANCHOR.test(lines[above])) {
+      problems.push(`line ${i + 1}: "${lines[i].trim()}" has no <a id> anchor above it`)
+    }
+  }
+
   // Sections: the fixed `### ` headings, in order.
   for (const { id, heading } of sections) {
     const found = []
@@ -144,10 +174,33 @@ function checkStructure(markdown) {
     const prose = text.replace(/`[^`]*`/g, '')
     for (const match of prose.matchAll(BANNED_WORDS)) {
       problems.push(
-        `line ${i + 1}: avoid the word "${match[1].toLowerCase()}"; say what to do instead`,
+        `line ${i + 1}: avoid the word "${match[1].toLowerCase()}"; say what to do instead ` +
+          `(write dates as ISO, e.g. 2026-05-01)`,
       )
     }
   })
+
+  // Fences: every block declares an allowlisted language.
+  for (const { start, info } of scan(markdown).fences) {
+    if (FENCE_TAGS.includes(info)) continue
+    const tag = info === '' ? 'an untagged code fence' : `code fence tagged ${JSON.stringify(info)}`
+    problems.push(
+      `line ${start + 1}: ${tag} is not checked; tag TypeScript as ts or tsx, ` +
+        `or use ${FENCE_TAGS.filter((t) => t !== 'ts' && t !== 'tsx').join('/')}`,
+    )
+  }
+
+  // Snippet names: unique, so a name finds exactly one block.
+  const names = new Map()
+  for (const snippet of extractSnippets(markdown)) {
+    if (!snippet.name) continue
+    if (names.has(snippet.name)) {
+      problems.push(
+        `line ${snippet.line}: duplicate snippet name "${snippet.name}" ` +
+          `(first at line ${names.get(snippet.name)})`,
+      )
+    } else names.set(snippet.name, snippet.line)
+  }
 
   return problems
 }

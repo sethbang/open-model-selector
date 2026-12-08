@@ -509,7 +509,7 @@ const myNormalizer: ModelNormalizer = (raw): AnyModel => ({
   name: raw.display_name as string,
   provider: raw.org as string,
   type: "text",
-  created: Date.now() / 1000,
+  created: Number(raw.released_at) || 0, // 0 means unknown
   is_favorite: false,
   context_length: Number(raw.max_tokens) || 128000,
   pricing: {

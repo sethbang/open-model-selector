@@ -34,3 +34,6 @@ test-fixtures/providers/
 *storybook.log
 storybook-static
 plans/multi-type-model-support.md
+
+# Perf harness builds and results
+perf/results/

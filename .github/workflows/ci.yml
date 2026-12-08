@@ -50,6 +50,18 @@ jobs:
       - name: Build
         run: npm run build
 
+      - name: Bundle size
+        if: matrix.node-version == '24' && matrix.react-version == 19
+        run: npm run perf:size
+
+      - name: Perf gate tests
+        if: matrix.node-version == '24' && matrix.react-version == 19
+        run: node --test perf/runner/gate.test.mjs
+
+      - name: Perf harness typecheck
+        if: matrix.node-version == '24' && matrix.react-version == 19
+        run: npx tsc -p perf --noEmit
+
   # Proves the widened peer floor (react >=19.0.0) actually works.
   react-floor:
     runs-on: ubuntu-24.04 # pinned for reproducibility; revisit ubuntu-latest

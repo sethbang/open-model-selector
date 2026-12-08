@@ -56,10 +56,15 @@
     "postversion": "git push && git push --tags",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build",
-    "lint": "eslint src scripts .storybook",
+    "lint": "eslint src scripts .storybook perf",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "prepare": "husky"
+    "prepare": "husky",
+    "perf:build": "node perf/harness/build.mjs",
+    "perf:guard": "node perf/runner/run.mjs --mode guard",
+    "perf:data": "node perf/data/make-dataset.mjs",
+    "perf:baseline": "node perf/runner/run.mjs --mode baseline",
+    "perf:size": "node scripts/check-size.cjs"
   },
   "lint-staged": {
     "src/**/*.{ts,tsx}": [
@@ -67,6 +72,10 @@
       "prettier --write"
     ],
     "scripts/**/*.cjs": [
+      "eslint --max-warnings=0",
+      "prettier --write"
+    ],
+    "perf/**/*.{mjs,ts,tsx}": [
       "eslint --max-warnings=0",
       "prettier --write"
     ],
@@ -147,6 +156,7 @@
     "tsup": "^9.0.0",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.58.2",
+    "vite": "^8.4.1",
     "vitest": "^5.1.2"
   },
   "engines": {

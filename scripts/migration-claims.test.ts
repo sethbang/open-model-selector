@@ -172,36 +172,151 @@ describe('model-types', () => {
     }
   })
 
-  it('a model that leaves text loses its per-token price and context length', () => {
+  it('a dataset model that leaves text keeps the context length and per-token prices the text wrapper reads', () => {
     const { normalizer } = loadSnippet('model-types-keep') as {
       normalizer: (raw: Record<string, unknown>) => AnyModel
     }
     const dataset = loadDataset()
     const row = (provider: string, id: string) =>
       dataset.find((d) => d.provider === provider)!.data.find((raw) => raw.id === id)!
-    // [raw, fields the 0.4.x text row showed]
-    const cases: Array<[Record<string, unknown>, Array<'price' | 'context'>]> = [
-      [row('groq', 'canopylabs/orpheus-v1-english'), ['price', 'context']],
-      [row('openrouter', 'google/gemini-3-pro-image'), ['price', 'context']],
-      [row('vercel', 'google/gemini-3-pro-image'), ['context']],
-    ]
-    const fields = (model: AnyModel) => {
-      const m = model as unknown as {
-        context_length?: number
-        pricing?: { prompt?: number }
-      }
-      return { price: m.pricing?.prompt, context: m.context_length }
+    type Fields = {
+      context_length?: number
+      pricing: { prompt?: number; completion?: number; cache_input?: number; input?: number }
     }
-    for (const [raw, shown] of cases) {
-      const now = defaultModelNormalizer(raw)
-      const old = normalizer(raw)
+    // [raw, fields the moved model keeps with the same value as the text wrapper]
+    const cases: Array<[Record<string, unknown>, string[]]> = [
+      [row('groq', 'canopylabs/orpheus-v1-english'), ['context_length']],
+      [
+        row('openrouter', 'google/gemini-3-pro-image'),
+        ['context_length', 'prompt', 'completion', 'cache_input'],
+      ],
+      [row('vercel', 'google/gemini-3-pro-image'), ['context_length', 'cache_input']],
+    ]
+    const get = (m: Fields, field: string) =>
+      field === 'context_length' ? m.context_length : m.pricing[field as keyof Fields['pricing']]
+    for (const [raw, kept] of cases) {
+      const now = defaultModelNormalizer(raw) as unknown as Fields & { type: string }
+      const old = normalizer(raw) as unknown as Fields & { type: string }
       expect(now.type).not.toBe('text')
       expect(old.type).toBe('text')
-      for (const field of shown) {
-        expect(typeof fields(old)[field], `${raw.id} ${field}`).toBe('number')
-        expect(fields(now)[field], `${raw.id} ${field}`).toBeUndefined()
+      for (const field of kept) {
+        expect(typeof get(now, field), `${String(raw.id)} ${field}`).toBe('number')
+        expect(get(now, field), `${String(raw.id)} ${field}`).toBe(get(old, field))
       }
     }
+    // Groq's per-character prompt and cache price are not TTS prices.
+    const orpheus = defaultModelNormalizer(row('groq', 'canopylabs/orpheus-v1-english'))
+    expect((orpheus as unknown as Fields).pricing.input).toBeUndefined()
+    expect((orpheus as unknown as Fields).pricing.cache_input).toBeUndefined()
+  })
+
+  it('a synthetic OpenRouter text+image model with an -image id keeps its per-token prices and context length as an image model', () => {
+    const raw = {
+      id: 'acme/foo-image',
+      context_length: 32768,
+      architecture: { output_modalities: ['image', 'text'] },
+      pricing: {
+        prompt: '0.000002',
+        completion: '0.00001',
+        input_cache_read: '0.0000002',
+        input_cache_write: '0.0000004',
+      },
+    }
+    const model = defaultModelNormalizer(raw)
+    expect(model.type).toBe('image')
+    if (model.type !== 'image') return
+    expect(model.context_length).toBe(32768)
+    expect(model.pricing).toMatchObject({
+      prompt: 0.000002,
+      completion: 0.00001,
+      cache_input: 0.0000002,
+      cache_write: 0.0000004,
+    })
+  })
+
+  it('a synthetic Vercel text+image model with an image id keeps its context length and cache price, and its input/output are not read', () => {
+    const raw = {
+      id: 'acme/foo-image',
+      type: 'language',
+      context_window: 65536,
+      modalities: { input: ['text'], output: ['text', 'image'] },
+      pricing: { input: '0.000002', output: '0.000012', input_cache_read: '0.0000002' },
+    }
+    const model = defaultModelNormalizer(raw)
+    expect(model.type).toBe('image')
+    if (model.type !== 'image') return
+    expect(model.context_length).toBe(65536)
+    expect(model.pricing.cache_input).toBe(0.0000002)
+    expect(model.pricing.prompt).toBeUndefined()
+    expect(model.pricing.completion).toBeUndefined()
+  })
+
+  it('a synthetic Groq speech model keeps its context length, and its per-character prompt and cache price are not read', () => {
+    const raw = {
+      id: 'acme/speech-v1',
+      context_length: 4000,
+      output_modalities: ['speech'],
+      pricing: { prompt: '0.000022', input_cache_read: '0.000011' },
+    }
+    const model = defaultModelNormalizer(raw)
+    expect(model.type).toBe('tts')
+    if (model.type !== 'tts') return
+    expect(model.context_length).toBe(4000)
+    expect(model.pricing.cache_input).toBeUndefined()
+    expect(model.pricing.input).toBeUndefined()
+  })
+
+  it('a moved model reads its new fields from the top-level pricing object only, and the text wrapper reads metadata.pricing', () => {
+    const { normalizer } = loadSnippet('model-types-keep') as {
+      normalizer: (raw: Record<string, unknown>) => AnyModel
+    }
+    const raw = {
+      id: 'acme/foo-image',
+      architecture: { output_modalities: ['image', 'text'] },
+      metadata: { pricing: { prompt: '0.000002', completion: '0.00001' } },
+    }
+    const now = defaultModelNormalizer(raw)
+    expect(now.type).toBe('image')
+    if (now.type !== 'image') return
+    expect(now.pricing.prompt).toBeUndefined()
+    expect(now.pricing.completion).toBeUndefined()
+    const old = normalizer(raw)
+    expect(old.type).toBe('text')
+    if (old.type !== 'text') return
+    expect(old.pricing.prompt).toBe(0.000002)
+    expect(old.pricing.completion).toBe(0.00001)
+  })
+
+  it('an image model without per-token prices or a context length leaves the new fields undefined', () => {
+    const model = defaultModelNormalizer({
+      id: 'acme-image',
+      type: 'image',
+      model_spec: { pricing: { generation: { usd: 0.04 } } },
+    })
+    expect(model.type).toBe('image')
+    if (model.type !== 'image') return
+    expect(model.context_length).toBeUndefined()
+    expect(model.pricing.prompt).toBeUndefined()
+    expect(model.pricing.completion).toBeUndefined()
+    expect(model.pricing.cache_input).toBeUndefined()
+    expect(model.pricing.cache_write).toBeUndefined()
+    expect(model.pricing.generation).toBe(0.04)
+  })
+
+  it('the contextLength snippet in "Am I affected?" reads the context length of a moved image model', () => {
+    const { contextLength } = loadSnippet('model-types-context-length') as {
+      contextLength: (model: AnyModel) => number | undefined
+    }
+    const moved = defaultModelNormalizer({
+      id: 'acme/foo-image',
+      context_length: 32768,
+      architecture: { output_modalities: ['image', 'text'] },
+    })
+    expect(moved.type).toBe('image')
+    expect(contextLength(moved)).toBe(32768)
+    expect(
+      contextLength(defaultModelNormalizer({ id: 'acme/plain-chat', context_length: 1000 })),
+    ).toBe(1000)
   })
 
   it('the wrapper shows no price for speech and transcription models priced per character or per second, as 0.4.x', () => {
@@ -662,6 +777,39 @@ describe('prices', () => {
     expect(
       pricing({ id: 'acme/rerank-1', type: 'reranking', pricing: { input: '0.00000002' } }).prompt,
     ).toBe(2e-8)
+    expect(
+      pricing({
+        id: 'acme/image-1',
+        type: 'image',
+        pricing: {
+          input: '0.000001',
+          output: '0.000002',
+          input_cache_read: '0.0000001',
+          input_cache_write: '0.0000003',
+        },
+      }),
+    ).toEqual({ cache_input: 1e-7, cache_write: 3e-7 })
+    expect(
+      pricing({
+        id: 'acme/tts-2',
+        type: 'speech',
+        pricing: {
+          input: '0.0000005',
+          input_cache_read: '0.0000001',
+          input_cache_write: '0.0000003',
+        },
+      }),
+    ).toEqual({ input: 5e-7, cache_input: 1e-7 })
+  })
+
+  it('image models read prompt/completion pricing as text models do, and inputPrice returns it', () => {
+    const raw = {
+      id: 'acme/image-2',
+      type: 'image',
+      pricing: { prompt: '0.000002', completion: '0.00001', cache_input: '0.0000002' },
+    }
+    expect(pricing(raw)).toEqual({ prompt: 2e-6, completion: 1e-5, cache_input: 2e-7 })
+    expect(price(raw)).toBe(2e-6)
   })
 
   it('the unit follows the keys, not the value type', () => {

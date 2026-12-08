@@ -701,6 +701,55 @@ describe('ModelTooltip', () => {
       // No web search
       expect(screen.queryByText('Web Search')).not.toBeInTheDocument()
     })
+    it('shows per-token prices and the context length when an image model has them', async () => {
+      const tokenImage: ImageModel = {
+        ...baseFields,
+        id: 'acme/foo-image',
+        name: 'Token Image Model',
+        type: 'image',
+        context_length: 32768,
+        pricing: {
+          prompt: 0.000002,
+          completion: 0.00001,
+          cache_input: 0.0000002,
+          cache_write: 0.0000004,
+        },
+      }
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+      render(
+        <ModelTooltip model={tokenImage} deprecatedPast={false}>
+          <span data-testid="tooltip-trigger">trigger</span>
+        </ModelTooltip>,
+      )
+
+      await showTooltip(user)
+
+      expect(screen.getByText('33k Context')).toBeVisible()
+      expect(screen.getByText('Input:')).toBeVisible()
+      expect(screen.getByText('$2.00 / 1M')).toBeVisible()
+      expect(screen.getByText('Output:')).toBeVisible()
+      expect(screen.getByText('$10.00 / 1M')).toBeVisible()
+      expect(screen.getByText('Cache input:')).toBeVisible()
+      expect(screen.getByText('$0.20 / 1M')).toBeVisible()
+      expect(screen.getByText('Cache write:')).toBeVisible()
+      expect(screen.getByText('$0.40 / 1M')).toBeVisible()
+    })
+
+    it('shows no per-token price lines or context pill when an image model has none', async () => {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+      render(
+        <ModelTooltip model={imageModelFlat} deprecatedPast={false}>
+          <span data-testid="tooltip-trigger">trigger</span>
+        </ModelTooltip>,
+      )
+
+      await showTooltip(user)
+
+      expect(screen.queryByText('Input:')).not.toBeInTheDocument()
+      expect(screen.queryByText('Output:')).not.toBeInTheDocument()
+      expect(screen.queryByText('Cache input:')).not.toBeInTheDocument()
+      expect(screen.queryByText(/Context/)).not.toBeInTheDocument()
+    })
   })
 
   // ----------------------------------------------------------------
@@ -819,6 +868,30 @@ describe('ModelTooltip', () => {
   // ----------------------------------------------------------------
 
   describe('TTS model content', () => {
+    it('shows the cache price and context length when a TTS model has them', async () => {
+      const tokenTts: TtsModel = {
+        ...baseFields,
+        id: 'acme/speech-v1',
+        name: 'Speech Model',
+        type: 'tts',
+        context_length: 4000,
+        pricing: { cache_input: 0.000011 },
+      }
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+      render(
+        <ModelTooltip model={tokenTts} deprecatedPast={false}>
+          <span data-testid="tooltip-trigger">trigger</span>
+        </ModelTooltip>,
+      )
+
+      await showTooltip(user)
+
+      expect(screen.getByText('4k Context')).toBeVisible()
+      expect(screen.getByText('Cache input:')).toBeVisible()
+      expect(screen.getByText('$11.00 / 1M')).toBeVisible()
+      expect(screen.queryByText('Price:')).not.toBeInTheDocument()
+    })
+
     it('renders pricing and voice count', async () => {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
       render(

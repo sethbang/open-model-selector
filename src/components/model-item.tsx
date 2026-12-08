@@ -22,6 +22,11 @@ interface ModelItemProps {
   onToggleFavorite: (id: string) => void
 }
 
+/** The context length of a model whose type has one (text, rerank, image, tts). */
+function contextLength(model: AnyModel): number | undefined {
+  return (model as { context_length?: number }).context_length
+}
+
 /**
  * Custom comparator for React.memo. Avoids unnecessary re-renders when model
  * objects are recreated via spread (e.g. `{ ...m, is_favorite: true }`) during
@@ -45,6 +50,7 @@ export function areModelItemPropsEqual(prev: ModelItemProps, next: ModelItemProp
     prev.model.provider === next.model.provider &&
     prev.model.type === next.model.type &&
     prev.model.description === next.model.description &&
+    contextLength(prev.model) === contextLength(next.model) &&
     prev.model.deprecation?.date === next.model.deprecation?.date
   )
 }
@@ -93,6 +99,10 @@ function renderInlineMeta(model: AnyModel): React.ReactNode {
         </span>,
       )
   } else if (model.type === 'image') {
+    if (model.context_length != null && model.context_length > 0) {
+      separator('sep-ctx')
+      parts.push(<span key="ctx">{formatContextLength(model.context_length)}</span>)
+    }
     if (model.pricing.generation != null) {
       separator('sep-price')
       parts.push(<span key="price">{formatFlatPrice(model.pricing.generation)}</span>)
@@ -116,6 +126,10 @@ function renderInlineMeta(model: AnyModel): React.ReactNode {
       parts.push(<span key="price">{formatFlatPrice(model.pricing.generation)}</span>)
     }
   } else if (model.type === 'tts') {
+    if (model.context_length != null && model.context_length > 0) {
+      separator('sep-ctx')
+      parts.push(<span key="ctx">{formatContextLength(model.context_length)}</span>)
+    }
     if (model.voices && model.voices.length > 0) {
       separator('sep-voices')
       parts.push(<span key="voices">{model.voices.length} voices</span>)

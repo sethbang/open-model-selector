@@ -1,4 +1,4 @@
-import { toStr } from './base'
+import { toNum, toStr } from './base'
 
 /** A price value as a finite number: a finite number, or a numeric string that is not blank.
  *  Undefined for anything else, including `Infinity`, `"1e400"`, `"  "`, booleans and arrays. */
@@ -96,4 +96,51 @@ export function readInputOutputPricing(
     cache_input: read(p.cached_input ?? p.input_cache_read),
     cache_write: read(p.input_cache_write),
   }
+}
+
+/** Read prompt/completion pricing (OpenRouter, OpenAI and most OpenAI-compatible APIs) as
+ *  per-token prices. The values are per token already.
+ *
+ *  Returns undefined when `raw.pricing` is not an object or has a per-character, per-second
+ *  or per-minute unit key (see `hasNonTokenUnit`). OpenRouter names the cache prices
+ *  `input_cache_read` / `input_cache_write`; other providers use `cache_input` / `cache_write`.
+ *  Both are accepted. A negative, blank or non-finite value is undefined (see `toPrice`). */
+export function readPromptCompletionPricing(
+  raw: Record<string, unknown>,
+): InputOutputPricing | undefined {
+  const pricing = raw.pricing
+  if (pricing === null || typeof pricing !== 'object' || Array.isArray(pricing)) return undefined
+  const p = pricing as Record<string, unknown>
+  if (hasNonTokenUnit(p)) return undefined
+  return {
+    prompt: toPrice(p.prompt),
+    completion: toPrice(p.completion),
+    cache_input: toPrice(p.cache_input) ?? toPrice(p.input_cache_read),
+    cache_write: toPrice(p.cache_write) ?? toPrice(p.input_cache_write),
+  }
+}
+
+/** Per-token prices for an image or TTS model, read in the text normalizer's order for a
+ *  top-level `pricing`: an `input`/`output` object first, else the prompt/completion shape.
+ *  An `input`/`output` object keeps only its cache prices, with the same unit and all-zero
+ *  rules as for text: its `input`/`output` are never read as `prompt`/`completion` here. */
+export function readNonTextTokenPricing(
+  raw: Record<string, unknown>,
+): InputOutputPricing | undefined {
+  const io = readInputOutputPricing(raw)
+  if (io) return { cache_input: io.cache_input, cache_write: io.cache_write }
+  return readPromptCompletionPricing(raw)
+}
+
+/** The context window in tokens: the first numeric value of `context_length`,
+ *  `context_window`, `max_context_length` and Venice `model_spec.availableContextTokens`.
+ *  Undefined when none is set. */
+export function readContextLength(raw: Record<string, unknown>): number | undefined {
+  const spec = raw.model_spec as Record<string, unknown> | undefined
+  return (
+    toNum(raw.context_length) ??
+    toNum(raw.context_window) ??
+    toNum(raw.max_context_length) ??
+    toNum(spec?.availableContextTokens)
+  )
 }

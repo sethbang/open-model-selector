@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { defaultModelNormalizer } from './index'
+import { normalizeTextModel } from './text'
 import type { EmbeddingModel, RerankModel, TextModel, TtsModel } from '../../types'
 
 const asText = (raw: Record<string, unknown>) => {
@@ -216,6 +217,36 @@ describe('input/output pricing (Vercel AI Gateway, Together AI)', () => {
     }) as TtsModel
     expect(togetherTts.type).toBe('tts')
     expect(togetherTts.pricing.input).toBeUndefined()
+  })
+
+  it('input next to a per-character or per-second unit key gives no per-token price', () => {
+    const cases: Array<Record<string, unknown>> = [
+      { input: '0.00008', speech_input_character_cost: '0.00008' },
+      { input: '0.00008', output: '0.0001', speech_output_cost_per_second: '0.0025' },
+      { input: '0.00001', transcription_duration_cost_per_second: '0.00005' },
+      { input: '0.00008', input_cache_read: '0.00001', speech_input_character_cost: '0.00008' },
+      together({ input: 0.5, output: 0.5, transcribe: { price_per_minute: 0.0015 } }),
+    ]
+    for (const pricing of cases) {
+      // Read as text, as a wrapper that turns speech or transcription models back into text does.
+      const m = normalizeTextModel({ id: 'acme/unit-1', pricing })
+      expect(m.pricing, JSON.stringify(pricing)).toEqual({
+        prompt: undefined,
+        completion: undefined,
+        cache_input: undefined,
+        cache_write: undefined,
+      })
+    }
+    // A realtime session cost is charged on top of token prices, so the token prices stay.
+    const realtime = normalizeTextModel({
+      id: 'acme/realtime-1',
+      pricing: {
+        input: '0.0000018',
+        output: '0.000009',
+        realtime_session_duration_cost_per_second: '0.0013',
+      },
+    })
+    expect(realtime.pricing.prompt).toBe(1.8e-6)
   })
 
   it('Vercel token-priced TTS is read', () => {

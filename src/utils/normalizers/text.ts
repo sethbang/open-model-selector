@@ -1,6 +1,6 @@
 import type { TextModel } from '../../types'
 import { extractBaseFields, toNum, toBool, toStr } from './base'
-import { readInputOutputPricing, toPrice } from './pricing'
+import { hasNonTokenUnit, readInputOutputPricing, toPrice } from './pricing'
 
 /** Normalize a raw API response object into a TextModel. */
 export function normalizeTextModel(raw: Record<string, unknown>): TextModel {
@@ -23,6 +23,7 @@ export function normalizeTextModel(raw: Record<string, unknown>): TextModel {
   // 5. spec.pricing (Venice format — per-million-token, needs division by 1,000,000)
   // 6. fallback to empty
   // A negative price (OpenRouter's -1 for "unknown or variable") is unknown.
+  // A pricing object priced per character, second or minute gives no per-token price.
   const rawPricing = raw.pricing as Record<string, unknown> | undefined
   const metaPricing = (raw.metadata as Record<string, unknown> | undefined)?.pricing as
     Record<string, unknown> | undefined
@@ -36,7 +37,7 @@ export function normalizeTextModel(raw: Record<string, unknown>): TextModel {
 
   if (ioPricing) {
     ;({ prompt, completion, cache_input, cache_write } = ioPricing)
-  } else if (rawPricing) {
+  } else if (rawPricing && !hasNonTokenUnit(rawPricing)) {
     // OpenRouter/OpenAI format — values are per-token already.
     // OpenRouter names cache fields `input_cache_read` / `input_cache_write`;
     // some providers use `cache_input` / `cache_write`. Accept both.

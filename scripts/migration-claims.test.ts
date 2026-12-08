@@ -204,6 +204,38 @@ describe('model-types', () => {
     }
   })
 
+  it('the wrapper shows no price for speech and transcription models priced per character or per second, as 0.4.x', () => {
+    const { normalizer } = loadSnippet('model-types-keep') as {
+      normalizer: (raw: Record<string, unknown>) => AnyModel
+    }
+    const UNIT_KEYS = [
+      'speech_input_character_cost',
+      'speech_output_cost_per_second',
+      'transcription_duration_cost_per_second',
+    ]
+    const priced: string[] = []
+    let checked = 0
+    for (const { provider, data } of loadDataset()) {
+      for (const raw of data) {
+        const p = raw.pricing as Record<string, unknown> | undefined
+        if (!p || typeof p !== 'object') continue
+        const perMinute =
+          typeof p.transcribe === 'object' &&
+          p.transcribe !== null &&
+          'price_per_minute' in p.transcribe
+        if (!perMinute && !UNIT_KEYS.some((k) => k in p)) continue
+        const m = normalizer(raw) as unknown as { type: string; pricing?: Record<string, unknown> }
+        if (m.type !== 'text') continue
+        checked++
+        if (Object.values(m.pricing ?? {}).some((v) => typeof v === 'number')) {
+          priced.push(`${provider}: ${String(raw.id)}`)
+        }
+      }
+    }
+    expect(checked).toBeGreaterThan(0)
+    expect(priced).toEqual([])
+  })
+
   // The table's counts, checked against the committed provider dataset.
   const counts: Record<string, Record<string, number>> = {
     vercel: { 'text->asr': 18, 'text->tts': 20, 'text->image': 5 },
@@ -683,6 +715,11 @@ describe('prices', () => {
     expect(router.prompt).toBeUndefined()
     expect(router.completion).toBeUndefined()
     expect(formatPrice(-1)).toBe('—')
+    expect(price({ id: 'acme/m-1', metadata: { pricing: { prompt: -1 } } })).toBeUndefined()
+    expect(price({ id: 'acme/c-1', cost: { prompt: '-1' } })).toBeUndefined()
+    expect(
+      price({ id: 'acme/io-1', type: 'language', pricing: { input: '-1', output: '0.000001' } }),
+    ).toBeUndefined()
     expect(price({ id: 'acme/model', pricing: { prompt: '0', completion: '0' } })).toBe(0)
   })
 

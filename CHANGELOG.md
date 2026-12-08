@@ -9,7 +9,7 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
-- **Vercel AI Gateway and Together AI prices are read.** A `pricing` object with `input`/`output` and no `prompt`/`completion` now fills `pricing.prompt`/`completion` (text and rerank), `pricing.input`/`output` (embedding) and `pricing.input` (TTS priced per token), plus the cache prices `cached_input`/`input_cache_read` and `input_cache_write`. Together AI's object (it has `hourly` or `finetune`) is per million tokens and is divided by 1,000,000; Vercel's is per token. Tiered, regional and `fast` prices are ignored. See [MIGRATION.md](MIGRATION.md#prices).
+- **Vercel AI Gateway and Together AI prices are read.** A `pricing` object with `input`/`output` and no `prompt`/`completion` now fills `pricing.prompt`/`completion` (text and rerank), `pricing.input`/`output` (embedding) and `pricing.input` (TTS priced per token), plus the cache prices `cached_input`/`input_cache_read` and `input_cache_write`. Together AI's object (it has `hourly` or `finetune`) is per million tokens and is divided by 1,000,000; Vercel's is per token. Tiered, regional and `fast` prices are ignored, and an object with a per-character, per-second or per-minute key gives no per-token price. See [MIGRATION.md](MIGRATION.md#prices).
 
   Still not priced, so those models keep `undefined` prices:
 
@@ -20,7 +20,7 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   - Together AI image prices (`example_price`), transcription prices (`transcribe.price_per_minute`) and audio `input`, whose unit is unknown.
   - Groq Orpheus speech `prompt`, which is per character.
 - **An all-zero `input`/`output` price is unknown, not free.** Every price field of that model is `undefined` and shows "—", unless the ID marks the model free (`-free` or `:free`).
-- **A negative price is unknown.** OpenRouter's `-1` for routers whose price varies now gives `undefined` instead of `-1`.
+- **A negative price is unknown.** A negative value in a top-level `pricing` object, `metadata.pricing` or `cost`, such as OpenRouter's `-1` for routers whose price varies, now gives `undefined` instead of `-1`. Venice `model_spec.pricing` values are unchanged.
 
 ## [0.4.0] — 2026-12-08
 

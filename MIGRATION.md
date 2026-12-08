@@ -406,7 +406,7 @@ export function normalizer(raw: Record<string, unknown>): AnyModel {
 
 0.4.x read prices only from `pricing.prompt` and `pricing.completion` (OpenRouter and similar) and from Venice `model_spec.pricing`. Vercel AI Gateway and Together AI send `pricing.input` and `pricing.output`, so their models had no price. 0.5.0 reads them.
 
-A `pricing` object is read as input/output when it has `input` or `output` and has neither `prompt` nor `completion`. The fields map like this:
+A `pricing` object is read as input/output when it has `input` or `output`, has neither `prompt` nor `completion`, and has no per-character, per-second or per-minute key (`speech_input_character_cost`, `speech_output_cost_per_second`, `transcription_duration_cost_per_second` or `transcribe.price_per_minute`). An object with one of those keys gives no per-token price at all, so a wrapper that turns speech or transcription models back into text models shows no price for them, as in 0.4.x. The fields map like this:
 
 | Sent                                 | Text and rerank models | Embedding models | TTS models      |
 | ------------------------------------ | ---------------------- | ---------------- | --------------- |
@@ -427,7 +427,7 @@ Three rules decide when a price is unknown:
 
 1. When every `input` and `output` that is present is `0`, the price is unknown, not free. Every price field of that model, cache prices included, is `undefined`, and the tooltip shows "—" instead of "Free". Together AI sends `0` for models it does not price per token.
 2. An ID that marks the model free keeps its `0` prices and shows "Free". The ID marks it free when it contains `-free` or `:free` at the end or before `-`, `/`, `.` or `:`, as in `acme/model-free` or `acme/model:free`.
-3. A negative price is `undefined`. OpenRouter sends `-1` for routers whose price varies. 0.4.x gave `pricing.prompt` and `pricing.completion` `-1`. 0.5.0 gives `undefined`. The tooltip showed "—" for them before and still does.
+3. A negative price in a top-level `pricing` object (both shapes), `metadata.pricing` or `cost` is `undefined`. OpenRouter sends `-1` for routers whose price varies. Venice `model_spec.pricing` values are read as in 0.4.x. 0.4.x gave `pricing.prompt` and `pricing.completion` `-1`. 0.5.0 gives `undefined`. The tooltip showed "—" for them before and still does.
 
 `pricing.prompt` and `pricing.completion` objects are read as in 0.4.x, and `0` there still means free.
 

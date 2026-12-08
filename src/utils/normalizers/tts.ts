@@ -10,7 +10,6 @@ function readPerTokenTtsInput(raw: Record<string, unknown>): number | undefined 
   if (pricing === null || typeof pricing !== 'object' || Array.isArray(pricing)) return undefined
   const p = pricing as Record<string, unknown>
   if (isPerMillionPricing(p)) return undefined
-  if ('speech_input_character_cost' in p || 'speech_output_cost_per_second' in p) return undefined
   return readInputOutputPricing(raw)?.prompt
 }
 

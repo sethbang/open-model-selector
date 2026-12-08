@@ -5,7 +5,7 @@ import {
   perMillionUsd,
   readContextLength,
   readInputOutputPricing,
-  readPromptCompletionPricing,
+  readNonTextTokenPricing,
 } from './pricing'
 
 /** Read a top-level `pricing.input` only when it is per token (Vercel AI Gateway).
@@ -35,7 +35,7 @@ export function normalizeTtsModel(raw: Record<string, unknown>): TtsModel {
     context_length: readContextLength(raw),
     pricing: {
       input: specPricing ? perMillionUsd(specPricing.input) : readPerTokenTtsInput(raw),
-      cache_input: readPromptCompletionPricing(raw)?.cache_input,
+      cache_input: readNonTextTokenPricing(raw)?.cache_input,
     },
     voices: toStrArray(spec?.voices),
   }

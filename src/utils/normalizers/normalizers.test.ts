@@ -1540,6 +1540,20 @@ describe('normalizeImageModel: per-token prices and context length', () => {
     expect(m.context_length).toBe(65536)
   })
 
+  it('reads a Together AI cache price per million tokens and drops cache prices next to all-zero input/output', () => {
+    const together = normalizeImageModel({
+      id: 'acme/foo-image',
+      pricing: { input: 1, output: 2, input_cache_read: 0.5, hourly: 0, finetune: 0 },
+    })
+    expect(together.pricing.prompt).toBeUndefined()
+    expect(together.pricing.cache_input).toBeCloseTo(0.5 / 1_000_000)
+    const allZero = normalizeImageModel({
+      id: 'acme/foo-image',
+      pricing: { input: 0, output: 0, input_cache_read: '0.0000002' },
+    })
+    expect(allZero.pricing.cache_input).toBeUndefined()
+  })
+
   it('reads no per-token price from a pricing object priced per character or second', () => {
     const m = normalizeImageModel({
       id: 'a-image',
@@ -1574,6 +1588,15 @@ describe('normalizeTtsModel: cache price and context length', () => {
     expect(
       normalizeTtsModel({ id: 's', pricing: { input_cache_read: 0 } }).pricing.cache_input,
     ).toBe(0)
+  })
+
+  it('reads a Together AI cache price per million tokens', () => {
+    const m = normalizeTtsModel({
+      id: 'acme/speech',
+      pricing: { input: 65, output: 0, input_cache_read: 5, hourly: 0, finetune: 0 },
+    })
+    expect(m.pricing.input).toBeUndefined()
+    expect(m.pricing.cache_input).toBeCloseTo(5 / 1_000_000)
   })
 
   it('falls back to max_context_length', () => {

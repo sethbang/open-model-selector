@@ -120,6 +120,18 @@ export function readPromptCompletionPricing(
   }
 }
 
+/** Per-token prices for an image or TTS model, read in the text normalizer's order for a
+ *  top-level `pricing`: an `input`/`output` object first, else the prompt/completion shape.
+ *  An `input`/`output` object keeps only its cache prices, with the same unit and all-zero
+ *  rules as for text: its `input`/`output` are never read as `prompt`/`completion` here. */
+export function readNonTextTokenPricing(
+  raw: Record<string, unknown>,
+): InputOutputPricing | undefined {
+  const io = readInputOutputPricing(raw)
+  if (io) return { cache_input: io.cache_input, cache_write: io.cache_write }
+  return readPromptCompletionPricing(raw)
+}
+
 /** The context window in tokens: the first numeric value of `context_length`,
  *  `context_window`, `max_context_length` and Venice `model_spec.availableContextTokens`.
  *  Undefined when none is set. */

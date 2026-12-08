@@ -4,8 +4,12 @@
  * These tests verify that defaultModelNormalizer correctly classifies models
  * from real-world OpenAI-compatible provider API responses.
  *
- * Each test uses actual model objects captured from provider /models endpoints
- * (stored in test-fixtures/providers/).
+ * Each test uses small HAND-WRITTEN specimens: individual model objects modelled
+ * on real provider /models entries, inlined in this file. They do not read
+ * test-fixtures/providers/ (raw, gitignored captures).
+ *
+ * For whole-response coverage see fixture-dataset.test.ts, which runs the
+ * normalizer over the committed, scrubbed dataset in test-fixtures/dataset/.
  *
  * The tests are grouped by failure mode:
  *   1. Provider uses different type vocabulary (Together AI, Vercel, Mistral)

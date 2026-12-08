@@ -820,13 +820,15 @@ describe('ModelSelector', () => {
       await user.keyboard('{ArrowDown}')
       await user.keyboard('{Enter}')
 
-      // onChange should have been called with a model id
+      // cmdk pre-highlights the first row ("Use System Default"), so one ArrowDown
+      // moves to the first model in name order: Claude 3 Opus.
       await waitFor(() => {
-        expect(onChange).toHaveBeenCalledWith(
-          expect.any(String),
-          expect.objectContaining({ id: expect.any(String) }),
-        )
+        expect(onChange).toHaveBeenCalledTimes(1)
       })
+      expect(onChange).toHaveBeenCalledWith(
+        'claude-3-opus',
+        expect.objectContaining({ id: 'claude-3-opus' }),
+      )
     })
   })
 

@@ -1,0 +1,293 @@
+/**
+ * Characterization tests: pin the current behaviour of the selector so
+ * later changes show up in review. Tests tagged `[known bug]` assert the
+ * current (buggy) behaviour; a fix flips the assertion so the change is
+ * visible in review. No network: all fetches are mocks.
+ */
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { render, screen, waitFor, cleanup, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { ModelSelector } from './model-selector'
+import { defaultModelNormalizer } from '../utils/normalizers'
+import type { AnyModel, TextModel } from '../types'
+import openrouter from '../../test-fixtures/dataset/openrouter.json'
+
+// --- Fixtures ---
+
+function textModel(id: string, name: string, extra: Partial<TextModel> = {}): TextModel {
+  return {
+    id,
+    name,
+    provider: 'acme',
+    created: 1700000000,
+    type: 'text',
+    is_favorite: false,
+    pricing: {},
+    ...extra,
+  }
+}
+
+// Deliberately NOT in name order, so name-sorting is observable.
+const FIVE_MODELS: TextModel[] = [
+  textModel('m-echo', 'Echo', { created: 1700000001 }),
+  textModel('m-alpha', 'Alpha', { created: 1700000005 }),
+  textModel('m-delta', 'Delta', { created: 1700000002 }),
+  textModel('m-bravo', 'Bravo', { created: 1700000004 }),
+  textModel('m-charlie', 'Charlie', { created: 1700000003 }),
+]
+
+/** 50 real OpenRouter models (a fixed window that includes the gpt-4o family). */
+const OPENROUTER_50: AnyModel[] = (openrouter.data as Record<string, unknown>[])
+  .slice(200, 250)
+  .map((raw) => defaultModelNormalizer(raw))
+
+const optionValues = () => screen.getAllByRole('option').map((o) => o.getAttribute('data-value'))
+
+async function open(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole('combobox'))
+  await screen.findByPlaceholderText('Search models...')
+}
+
+describe('ModelSelector characterization', () => {
+  beforeEach(() => {
+    localStorage.clear()
+  })
+  afterEach(() => {
+    cleanup()
+    vi.restoreAllMocks()
+  })
+
+  describe('keyboard', () => {
+    it('keyboard: ArrowDown×3 then Enter selects the 4th row (first row is pre-highlighted)', async () => {
+      const onChange = vi.fn()
+      const user = userEvent.setup()
+      render(<ModelSelector models={FIVE_MODELS} showSystemDefault={false} onChange={onChange} />)
+      await open(user)
+
+      const sorted = [...FIVE_MODELS].sort((a, b) => a.name.localeCompare(b.name))
+      expect(optionValues()).toEqual(sorted.map((m) => m.id))
+
+      // Same cmdk pre-highlight behaviour as the `[known bug] opening with value set` test below.
+      expect(screen.getAllByRole('option')[0]).toHaveAttribute('aria-selected', 'true')
+
+      await user.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}{Enter}')
+
+      expect(onChange).toHaveBeenCalledTimes(1)
+      // cmdk pre-highlights the FIRST item on open, so three ArrowDowns land on the
+      // 4th row (index 3), not the 3rd. Pinned as-is; see the `[known bug] opening with value set` test below.
+      expect(onChange.mock.calls[0][0]).toBe(sorted[3].id)
+    })
+  })
+
+  describe('search', () => {
+    it('search order for "gpt-4o" (pinned; gpt-4o ranks 5th)', async () => {
+      const user = userEvent.setup()
+      render(<ModelSelector models={OPENROUTER_50} showSystemDefault={false} onChange={vi.fn()} />)
+      await open(user)
+      await user.type(screen.getByPlaceholderText('Search models...'), 'gpt-4o')
+
+      expect(optionValues().slice(0, 5)).toMatchInlineSnapshot(`
+        [
+          "openai/gpt-4.1",
+          "openai/gpt-4.1:batch",
+          "openai/gpt-4.1-mini",
+          "openai/gpt-4.1-mini:batch",
+          "openai/gpt-4o",
+        ]
+      `)
+    })
+
+    it('search matches on description text', async () => {
+      const user = userEvent.setup()
+      render(<ModelSelector models={OPENROUTER_50} showSystemDefault={false} onChange={vi.fn()} />)
+      await open(user)
+
+      const target = OPENROUTER_50.find((m) => m.id === 'openai/gpt-4o-2024-11-20')!
+      // "readability" appears only in this model's description, not in any id/name/provider.
+      expect(target.description).toMatch(/readability/i)
+      expect(
+        OPENROUTER_50.filter((m) =>
+          `${m.id} ${m.name} ${m.provider} ${m.type}`.toLowerCase().includes('readability'),
+        ),
+      ).toHaveLength(0)
+
+      await user.type(screen.getByPlaceholderText('Search models...'), 'readability')
+
+      expect(optionValues()).toContain(target.id)
+    })
+  })
+
+  describe('favorites', () => {
+    it('favorites: toggling off removes id from localStorage', async () => {
+      localStorage.setItem('open-model-selector-favorites', JSON.stringify(['m-alpha', 'm-bravo']))
+      const user = userEvent.setup()
+      render(<ModelSelector models={FIVE_MODELS} onChange={vi.fn()} />)
+      await open(user)
+
+      const alphaRow = screen
+        .getAllByRole('option')
+        .find((o) => o.getAttribute('data-value') === 'm-alpha')!
+      await user.click(within(alphaRow).getByRole('button', { name: 'Remove from favorites' }))
+
+      expect(JSON.parse(localStorage.getItem('open-model-selector-favorites')!)).toEqual([
+        'm-bravo',
+      ])
+    })
+
+    it("favorites: changing storageKey loads the new key's list", async () => {
+      localStorage.setItem('fav-a', JSON.stringify(['m-alpha']))
+      localStorage.setItem('fav-b', JSON.stringify(['m-echo']))
+      const user = userEvent.setup()
+      const { rerender } = render(
+        <ModelSelector models={FIVE_MODELS} storageKey="fav-a" onChange={vi.fn()} />,
+      )
+      await open(user)
+      expect(screen.getAllByRole('button', { name: 'Remove from favorites' })).toHaveLength(1)
+      const favRow = () =>
+        screen
+          .getAllByRole('option')
+          .find((o) => within(o).queryByLabelText('Remove from favorites'))
+      expect(favRow()?.getAttribute('data-value')).toBe('m-alpha')
+
+      rerender(<ModelSelector models={FIVE_MODELS} storageKey="fav-b" onChange={vi.fn()} />)
+
+      await waitFor(() => expect(favRow()?.getAttribute('data-value')).toBe('m-echo'))
+      expect(screen.getAllByRole('button', { name: 'Remove from favorites' })).toHaveLength(1)
+    })
+  })
+
+  describe('type routing', () => {
+    it('[known bug] type="image" with static models still lists text models', async () => {
+      const user = userEvent.setup()
+      render(
+        <ModelSelector
+          type="image"
+          models={FIVE_MODELS}
+          showSystemDefault={false}
+          onChange={vi.fn()}
+        />,
+      )
+      await open(user)
+
+      // Currently `type` only affects fetched models; static models are not filtered.
+      // The fix should make this list empty (flip to toEqual([])).
+      expect(optionValues()).toHaveLength(5)
+      expect(FIVE_MODELS.every((m) => m.type === 'text')).toBe(true)
+    })
+
+    it('custom type from normalizer: row renders with raw type badge and is absent from filter menu', async () => {
+      const fetcher = vi.fn(async () => {
+        return new Response(
+          JSON.stringify({
+            data: [
+              { id: 'txt-1', kind: 'text' },
+              { id: 'img-1', kind: 'image' },
+              { id: 'hologram-1', kind: 'hologram' },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        )
+      })
+      const normalizer = (raw: Record<string, unknown>) =>
+        ({
+          id: raw.id as string,
+          name: raw.id as string,
+          provider: 'acme',
+          created: 1700000000,
+          type: raw.kind as string,
+          pricing: {},
+          is_favorite: false,
+        }) as unknown as AnyModel
+
+      const user = userEvent.setup()
+      render(
+        <ModelSelector
+          baseUrl="https://api.example.com/v1"
+          fetcher={fetcher}
+          normalizer={normalizer}
+          showSystemDefault={false}
+          onChange={vi.fn()}
+        />,
+      )
+      await open(user)
+      await waitFor(() => expect(screen.getAllByRole('option')).toHaveLength(3))
+
+      const row = screen
+        .getAllByRole('option')
+        .find((o) => o.getAttribute('data-value') === 'hologram-1')!
+      expect(row.querySelector('.oms-badge-type')?.textContent).toBe('hologram')
+
+      await user.click(screen.getByRole('button', { name: 'Filter: All types' }))
+      const menu = screen.getByRole('menu', { name: 'Filter models by type' })
+      expect(
+        within(menu)
+          .getAllByRole('menuitemradio')
+          .map((i) => i.textContent),
+      ).toEqual(['All types', 'Text', 'Image'])
+    })
+  })
+
+  describe('sort / selection', () => {
+    it('[known bug] onSortChange without sortOrder: clicking sort does not change order', async () => {
+      const onSortChange = vi.fn()
+      const user = userEvent.setup()
+      render(
+        <ModelSelector
+          models={FIVE_MODELS}
+          showSystemDefault={false}
+          onSortChange={onSortChange}
+          onChange={vi.fn()}
+        />,
+      )
+      await open(user)
+      const before = optionValues()
+      expect(before).toEqual(['m-alpha', 'm-bravo', 'm-charlie', 'm-delta', 'm-echo'])
+
+      await user.click(screen.getByRole('button', { name: 'Sort: name (A–Z)' }))
+
+      expect(onSortChange).toHaveBeenCalledWith('created')
+      // Currently the callback doubles as the mode switch: internal state is never updated.
+      expect(optionValues()).toEqual(before)
+      expect(screen.getByRole('button', { name: 'Sort: name (A–Z)' })).toBeInTheDocument()
+    })
+
+    it('[known bug] opening with value set does not mark that option aria-selected', async () => {
+      const user = userEvent.setup()
+      render(
+        <ModelSelector
+          models={FIVE_MODELS}
+          value="m-delta"
+          showSystemDefault={false}
+          onChange={vi.fn()}
+        />,
+      )
+      await open(user)
+
+      const byValue = (v: string) =>
+        screen.getAllByRole('option').find((o) => o.getAttribute('data-value') === v)!
+      // Currently cmdk highlights the FIRST item, not the current value.
+      expect(byValue('m-delta')).toHaveAttribute('aria-selected', 'false')
+      expect(byValue('m-alpha')).toHaveAttribute('aria-selected', 'true')
+    })
+  })
+
+  describe('loading', () => {
+    it('loading state: shows role="status" spinner while fetch is pending', async () => {
+      const fetcher = vi.fn(() => new Promise<Response>(() => {}))
+      const user = userEvent.setup()
+      render(
+        <ModelSelector baseUrl="https://api.example.com/v1" fetcher={fetcher} onChange={vi.fn()} />,
+      )
+      await open(user)
+
+      const loading = screen
+        .getAllByRole('status')
+        .find((el) => el.classList.contains('oms-loading-state'))!
+      expect(loading).toBeDefined()
+      expect(loading).toHaveAttribute('aria-live', 'polite')
+      expect(loading.textContent?.trim()).toBe('Loading...')
+      expect(loading.querySelector('svg.oms-spin')).not.toBeNull()
+      expect(fetcher).toHaveBeenCalledTimes(1)
+    })
+  })
+})

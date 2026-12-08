@@ -57,7 +57,9 @@ The public-facing flow is `fetch /models` → `responseExtractor` → `normalize
 
 ### Provider compatibility tests
 
-`src/utils/normalizers/provider-compat.test.ts` runs `defaultModelNormalizer` against real captured `/models` responses stored in `test-fixtures/providers/*.json`. Each provider also has a `*.specimen.json` with hand-picked edge-case entries. To refresh fixtures against live APIs, put keys in `.env` (see `.env.example`) and run the capture script. When adding a new provider, add both a full snapshot and a specimen, then extend `TYPE_ALIASES` or `MODEL_ID_TYPE_PATTERNS` as needed rather than branching inside the normalizer.
+`src/utils/normalizers/provider-compat.test.ts` runs `defaultModelNormalizer` against small hand-written specimens modelled on real provider `/models` entries. Whole-response coverage comes from `src/utils/normalizers/fixture-dataset.test.ts`, which normalizes the **committed, scrubbed dataset** in `test-fixtures/dataset/<provider>.json` and snapshots type distribution and pricing/context/created/provider summaries. Those snapshots deliberately pin today's behaviour (including known bugs), so fixes show up as reviewed snapshot diffs.
+
+The raw captures in `test-fixtures/providers/` are gitignored and never committed. Refresh flow: put keys in `.env` (see `.env.example`), run `node scripts/capture-provider-snapshots.cjs`, then `npm run build && node scripts/build-fixture-dataset.cjs` (scrubs account identifiers, fails closed on emails/tokens/`org-`/`user-` ids) and commit the regenerated dataset. A refresh invalidates every snapshot and perf baseline, so do it as its own reviewed PR. `node scripts/build-fixture-dataset.cjs --check` verifies the dataset is up to date. When adding a new provider, capture it, regenerate the dataset, then extend `TYPE_ALIASES` or `MODEL_ID_TYPE_PATTERNS` as needed rather than branching inside the normalizer.
 
 ### Storybook as testing harness
 

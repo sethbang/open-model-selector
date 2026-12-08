@@ -4,6 +4,7 @@ import * as React from 'react'
 import { Command as CommandPrimitive, useCommandState } from 'cmdk'
 import * as PopoverPrimitive from '@radix-ui/react-popover'
 import type { AnyModel, ModelType, ModelTypeFilter } from '../types'
+import { buildSearchIndex, createModelFilter } from './model-search'
 import { useModels, type UseModelsProps } from '../hooks/use-models'
 import { cn } from '../utils/helpers'
 import { ModelItem } from './model-item'
@@ -573,6 +574,13 @@ export const ModelSelector = React.forwardRef<HTMLDivElement, ModelSelectorProps
       [preFilterModels, value],
     )
 
+    // The description-inclusive index is rebuilt only when the catalog changes;
+    // the filter keeps a stable identity across keystrokes.
+    const modelFilter = React.useMemo(
+      () => createModelFilter(buildSearchIndex(preFilterModels)),
+      [preFilterModels],
+    )
+
     const { favorites, otherModels } = React.useMemo(
       () => ({
         favorites: allModels.filter((m) => m.is_favorite),
@@ -651,7 +659,7 @@ export const ModelSelector = React.forwardRef<HTMLDivElement, ModelSelectorProps
               side={side}
               sideOffset={4}
             >
-              <CommandPrimitive className="oms-command">
+              <CommandPrimitive className="oms-command" filter={modelFilter}>
                 <div className="oms-search-container">
                   <Search className="oms-icon oms-muted oms-search-icon" />
                   {/* Combobox pattern focuses the search field when the popover

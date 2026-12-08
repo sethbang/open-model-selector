@@ -92,7 +92,7 @@ describe('ModelSelector characterization', () => {
   })
 
   describe('search', () => {
-    it('search order for "gpt-4o" (pinned; gpt-4o ranks 5th)', async () => {
+    it('search "gpt-4o" ranks openai/gpt-4o first', async () => {
       const user = userEvent.setup()
       render(<ModelSelector models={OPENROUTER_50} showSystemDefault={false} onChange={vi.fn()} />)
       await open(user)
@@ -100,13 +100,28 @@ describe('ModelSelector characterization', () => {
 
       expect(optionValues().slice(0, 5)).toMatchInlineSnapshot(`
         [
-          "openai/gpt-4.1",
-          "openai/gpt-4.1:batch",
-          "openai/gpt-4.1-mini",
-          "openai/gpt-4.1-mini:batch",
           "openai/gpt-4o",
+          "openai/gpt-4o-2024-05-13",
+          "openai/gpt-4o-2024-08-06",
+          "openai/gpt-4o-2024-11-20",
+          "openai/gpt-4o:batch",
         ]
       `)
+    })
+
+    it('search keeps the system-default row searchable and leaves list order for a blank search', async () => {
+      const user = userEvent.setup()
+      render(<ModelSelector models={FIVE_MODELS} onChange={vi.fn()} />)
+      await open(user)
+      const before = optionValues()
+      const input = screen.getByPlaceholderText('Search models...')
+
+      await user.type(input, '   ')
+      expect(optionValues()).toEqual(before)
+
+      await user.clear(input)
+      await user.type(input, 'system')
+      expect(optionValues()).toContain('system_default')
     })
 
     it('search matches on description text', async () => {

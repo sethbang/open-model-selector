@@ -7,6 +7,26 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.1] — 2026-12-07
+
+### Fixed
+
+- **Venice inpaint pricing** — inpaint models now read their price from `model_spec.pricing.inpaint.usd` (falling back to `pricing.generation.usd`). Previously every Venice inpaint model rendered with no price. A numeric-string `usd` value is now coerced to a number via `toNum`.
+- **`toBool`, `toStr`, `toStrArray` are now exported** from both `"open-model-selector"` and `"open-model-selector/utils"`. The 0.3.0 changelog promised these exports but they were missing from the entry points.
+
+### Changed
+
+- **React / React DOM peer range widened to `^18.0.0 || ^19.0.0`** (was `^18.0.0 || ^19.2.5`). CI now tests React 19.0.0 explicitly, so the floor is verified rather than assumed.
+
+### Internal
+
+- CI runs on Node 22 and 24 (Node 20 is EOL) across a React 18/19 matrix, plus `react-floor` (React 19.0.0) and `latest-peers` jobs. Prettier is enforced in CI; Dependabot and a weekly scheduled CI run were added.
+- Publish workflow fixed: runs on Node 24 with `npm@11` for trusted publishing (npm 12 requires Node >=22.22).
+- Component tests pass on Node >=25 (Node's webstorage global was shadowing jsdom's `localStorage`).
+- Tests are hermetic: no network calls, and live-provider stories are excluded from `npm test`.
+- Storybook dev proxy injects provider API keys server-side instead of baking them into the bundle.
+- `npm audit fix` (dev dependencies only).
+
 ## [0.3.0] — 2026-04-20
 
 ### Added
@@ -116,6 +136,8 @@ Initial release of `open-model-selector`.
   - **Normalizer**: `ModelNormalizer`, `ResponseExtractor`
 - **Dual CJS/ESM output** — built with tsup, sourcemaps and `.d.ts` included
 
-[Unreleased]: https://github.com/sethbang/open-model-selector/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/sethbang/open-model-selector/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/sethbang/open-model-selector/compare/v0.3.0...v0.3.1
+[0.3.0]: https://github.com/sethbang/open-model-selector/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/sethbang/open-model-selector/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/sethbang/open-model-selector/releases/tag/v0.1.0

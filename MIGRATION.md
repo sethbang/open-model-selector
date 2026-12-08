@@ -10,7 +10,7 @@ How to use this file: find each row of the summary table that matches your setup
 | --------------------------------------------- | ------------------------------ | --------------- | -------------------------------------------------------- |
 | Model types                                   | Apps that filter by model type | none / one line | [#model-types](#model-types)                             |
 | Provider names                                | Apps that read `provider`      | small           | [#provider](#provider)                                   |
-| Display names and context length              | Pending.                       | none            | [#display-names-and-context](#display-names-and-context) |
+| Display names and context length              | Apps that sort or search names | none            | [#display-names-and-context](#display-names-and-context) |
 | Created dates and "Newest" sorting            | Pending.                       | one line        | [#created-dates](#created-dates)                         |
 | Deprecation dates                             | Pending.                       | none / one line | [#deprecation-dates](#deprecation-dates)                 |
 | Prices for Vercel AI Gateway and Together AI  | Pending.                       | none            | [#prices](#prices)                                       |
@@ -210,15 +210,38 @@ There is no way back to the 0.4.x values. They showed account ids, emails and `s
 
 ### What changed
 
-Pending.
+0.5.0 reads two more fields that some providers send.
+
+- `name` now uses `display_name` when the response has no `name`. The order is `model_spec.name`, then `name`, then `display_name`, then the model ID. An empty `display_name` is skipped.
+- `context_length` now uses `max_context_length` when the response has no `context_length` or `context_window`. The order is `context_length`, then `context_window`, then `max_context_length`, then `model_spec.availableContextTokens`.
+
+In the library's test catalog as shipped with 0.5.0:
+
+| Provider  | Field                | Before              | After                    |
+| --------- | -------------------- | ------------------- | ------------------------ |
+| Google AI | `display_name`       | `name` was the ID   | `name` is `display_name` |
+| Together  | `display_name`       | `name` was the ID   | `name` is `display_name` |
+| Mistral   | `max_context_length` | no `context_length` | `context_length` is set  |
+
+Example: Google AI sends `{ "id": "models/gemini-2.5-pro", "display_name": "Gemini 2.5 Pro" }`. 0.4.x gave `name: "models/gemini-2.5-pro"`. 0.5.0 gives `name: "Gemini 2.5 Pro"`.
+
+The search box matches the new names, and the "Name" sort orders by them.
 
 ### Am I affected?
 
-Pending.
+You are affected when your code reads `name` or `context_length` from models of Google AI, Together or Mistral, or from any provider that sends `display_name` or `max_context_length`. Search for it:
+
+```sh
+grep -rnE "\.name\b|context_length" src
+```
+
+If you only display `name` and `context_length`, no code change is needed. The text on screen gets better.
 
 ### What to do
 
-Pending.
+1. Stop matching `name` against model IDs. When you need the ID, use `id`.
+2. Treat a missing `context_length` as unknown. Mistral models now have one, so a check for `undefined` takes the other branch.
+3. Update snapshot tests that contain `name` or `context_length` for these providers.
 
 <a id="created-dates"></a>
 

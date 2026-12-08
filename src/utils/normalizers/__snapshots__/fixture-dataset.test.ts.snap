@@ -53,7 +53,7 @@ exports[`fixture dataset > google-ai > google-ai: pricing/context/name/created/p
   "createdFuture": 0,
   "createdZero": 0,
   "headlinePriceRange": null,
-  "nameNotId": 0,
+  "nameNotId": 67,
   "providerValues": [
     "google",
   ],
@@ -152,7 +152,7 @@ exports[`fixture dataset > mistral > mistral: pricing/context/name/created/provi
   "providerValues": [
     "mistralai",
   ],
-  "withContext": 0,
+  "withContext": 36,
   "withDeprecation": 0,
   "withHeadlinePrice": 0,
 }
@@ -349,7 +349,7 @@ exports[`fixture dataset > together > together: pricing/context/name/created/pro
   "createdFuture": 0,
   "createdZero": 26,
   "headlinePriceRange": null,
-  "nameNotId": 0,
+  "nameNotId": 262,
   "providerValues": [
     "agentica-org",
     "alibaba",

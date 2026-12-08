@@ -589,19 +589,60 @@ describe('Per-provider shape assertions', () => {
     expect(model.created).toBe(1686588896)
   })
 
-  it('Mistral: top-level name/description/type, max_context_length ignored (uses context_length/window)', () => {
+  it('Mistral: max_context_length is read as context_length', () => {
     const model = asText({
       id: 'mistral-medium-2505',
       type: 'base',
       owned_by: 'mistralai',
       name: 'mistral-medium-2505',
       description: 'Our frontier-class multimodal model released May 2025.',
+      max_context_length: 131072,
     })
+    expect(model.context_length).toBe(131072)
     expect(model.id).toBe('mistral-medium-2505')
     expect(model.name).toBe('mistral-medium-2505')
     expect(model.description).toBe('Our frontier-class multimodal model released May 2025.')
     expect(model.provider).toBe('mistralai')
     expect(model.is_favorite).toBe(false)
+  })
+
+  it('display_name is used when name is absent', () => {
+    expect(
+      defaultModelNormalizer({ id: 'models/gemini-2.5-pro', display_name: 'Gemini 2.5 Pro' }).name,
+    ).toBe('Gemini 2.5 Pro')
+    expect(
+      defaultModelNormalizer({
+        id: 'meta-llama/Llama-3.3-70B-Instruct-Turbo',
+        type: 'chat',
+        display_name: 'Llama 3.3 70B Instruct Turbo',
+      }).name,
+    ).toBe('Llama 3.3 70B Instruct Turbo')
+  })
+
+  it('name wins over display_name', () => {
+    expect(
+      defaultModelNormalizer({ id: 'x-1', name: 'Real Name', display_name: 'Other' }).name,
+    ).toBe('Real Name')
+  })
+
+  it('an empty display_name falls back to the id', () => {
+    expect(
+      defaultModelNormalizer({ id: 'acme/Model-1', type: 'video', display_name: '' }).name,
+    ).toBe('acme/Model-1')
+  })
+
+  it('Mistral max_context_length becomes context_length', () => {
+    expect(asText({ id: 'mistral-large-latest', max_context_length: 256000 }).context_length).toBe(
+      256000,
+    )
+  })
+
+  it('context_length wins over context_window and max_context_length', () => {
+    expect(
+      asText({ id: 'x-1', context_length: 1, context_window: 2, max_context_length: 3 })
+        .context_length,
+    ).toBe(1)
+    expect(asText({ id: 'x-1', context_window: 2, max_context_length: 3 }).context_length).toBe(2)
   })
 
   it('Together: provider extracted from slash-prefixed id', () => {

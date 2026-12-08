@@ -37,7 +37,7 @@ export function extractBaseFields(raw: Record<string, unknown>): Omit<BaseModel,
 
   return {
     id,
-    name: toStr(spec?.name) || toStr(raw.name) || id,
+    name: toStr(spec?.name) || toStr(raw.name) || toStr(raw.display_name) || id,
     provider,
     created: toNum(raw.created) ?? Math.floor(Date.now() / 1000),
     description: toStr(spec?.description) || toStr(raw.description) || undefined,

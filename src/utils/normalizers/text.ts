@@ -9,7 +9,10 @@ export function normalizeTextModel(raw: Record<string, unknown>): TextModel {
 
   // Context length: try multiple locations; undefined if none apply.
   const context_length =
-    toNum(raw.context_length) ?? toNum(raw.context_window) ?? toNum(spec?.availableContextTokens)
+    toNum(raw.context_length) ??
+    toNum(raw.context_window) ??
+    toNum(raw.max_context_length) ??
+    toNum(spec?.availableContextTokens)
 
   // Pricing resolution: check multiple locations and shapes
   // 1. raw.pricing (OpenRouter format — already per-token)

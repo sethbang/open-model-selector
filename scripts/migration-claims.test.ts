@@ -357,3 +357,48 @@ describe('provider', () => {
     expect(normalizer({ id: 'mystery-model' }).provider).toBe('')
   })
 })
+
+describe('display-names-and-context', () => {
+  const { defaultModelNormalizer } = utils
+  const nameOf = (raw: Record<string, unknown>) => defaultModelNormalizer(raw).name
+  const contextOf = (raw: Record<string, unknown>) => {
+    const model = defaultModelNormalizer(raw)
+    return 'context_length' in model ? model.context_length : undefined
+  }
+
+  it('the example gives the display name', () => {
+    expect(nameOf({ id: 'models/gemini-2.5-pro', display_name: 'Gemini 2.5 Pro' })).toBe(
+      'Gemini 2.5 Pro',
+    )
+  })
+
+  it('name takes model_spec.name, then name, then display_name, then the ID', () => {
+    const raw = { id: 'acme-1', model_spec: { name: 'a' }, name: 'b', display_name: 'c' }
+    expect(nameOf(raw)).toBe('a')
+    expect(nameOf({ ...raw, model_spec: {} })).toBe('b')
+    expect(nameOf({ id: 'acme-1', display_name: 'c' })).toBe('c')
+    expect(nameOf({ id: 'acme-1' })).toBe('acme-1')
+  })
+
+  it('an empty display_name is skipped', () => {
+    expect(nameOf({ id: 'acme-1', display_name: '' })).toBe('acme-1')
+  })
+
+  it('context_length takes the four fields in the listed order', () => {
+    const spec = { availableContextTokens: 4 }
+    expect(
+      contextOf({
+        id: 'acme-1',
+        context_length: 1,
+        context_window: 2,
+        max_context_length: 3,
+        model_spec: spec,
+      }),
+    ).toBe(1)
+    expect(
+      contextOf({ id: 'acme-1', context_window: 2, max_context_length: 3, model_spec: spec }),
+    ).toBe(2)
+    expect(contextOf({ id: 'acme-1', max_context_length: 3, model_spec: spec })).toBe(3)
+    expect(contextOf({ id: 'acme-1', model_spec: spec })).toBe(4)
+  })
+})

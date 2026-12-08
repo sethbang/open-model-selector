@@ -32,7 +32,8 @@
     "dist",
     "README.md",
     "LICENSE",
-    "CHANGELOG.md"
+    "CHANGELOG.md",
+    "MIGRATION.md"
   ],
   "repository": {
     "type": "git",
@@ -59,6 +60,7 @@
     "lint": "eslint src scripts .storybook perf",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
+    "check:migration": "node scripts/check-migration-snippets.mjs MIGRATION.md",
     "prepare": "husky",
     "perf:build": "node perf/harness/build.mjs",
     "perf:guard": "node perf/runner/run.mjs --mode guard",

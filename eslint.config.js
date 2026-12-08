@@ -168,8 +168,8 @@ export default [
     },
   },
   {
-    // Perf dataset generator and harness build script (Node ESM).
-    files: ['perf/data/**/*.mjs', 'perf/harness/**/*.mjs'],
+    // Perf dataset generator, harness build script and Node ESM scripts.
+    files: ['perf/data/**/*.mjs', 'perf/harness/**/*.mjs', 'scripts/**/*.mjs'],
     languageOptions: {
       sourceType: 'module',
       globals: { process: 'readonly', console: 'readonly' },

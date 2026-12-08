@@ -1,6 +1,6 @@
 import type { ImageModel } from '../../types'
 import { extractBaseFields, toBool, toNum, toStr, toStrArray } from './base'
-import { toFiniteNum } from './pricing'
+import { readContextLength, readPromptCompletionPricing, toFiniteNum } from './pricing'
 
 /** Normalize a raw API response object into an ImageModel. */
 export function normalizeImageModel(raw: Record<string, unknown>): ImageModel {
@@ -31,14 +31,25 @@ export function normalizeImageModel(raw: Record<string, unknown>): ImageModel {
     }
   }
 
+  // Per-token prices and context length, read as the text normalizer reads them, for models
+  // that also produce text (OpenRouter `-image` models). Only the prompt/completion shape is
+  // read: an `input`/`output` object (Vercel AI Gateway, Together AI) gives no prompt or
+  // completion price on an image model, but its cache price is kept.
+  const tokenPricing = readPromptCompletionPricing(raw)
+
   return {
     ...base,
     type: 'image',
+    context_length: readContextLength(raw),
     pricing: {
       generation: toFiniteNum(generation?.usd),
       upscale_2x: toFiniteNum(upscale?.['2x']?.usd),
       upscale_4x: toFiniteNum(upscale?.['4x']?.usd),
       resolutions: normalizedResolutions,
+      prompt: tokenPricing?.prompt,
+      completion: tokenPricing?.completion,
+      cache_input: tokenPricing?.cache_input,
+      cache_write: tokenPricing?.cache_write,
     },
     constraints: constraints
       ? {

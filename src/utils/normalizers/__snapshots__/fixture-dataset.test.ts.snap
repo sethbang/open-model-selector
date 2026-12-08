@@ -91,7 +91,7 @@ exports[`fixture dataset > groq > groq: pricing/context/name/created/provider su
     "qwen",
     "sdaia",
   ],
-  "withContext": 7,
+  "withContext": 9,
   "withDeprecation": 0,
   "withHeadlinePrice": 6,
 }
@@ -152,7 +152,7 @@ exports[`fixture dataset > mistral > mistral: pricing/context/name/created/provi
   "providerValues": [
     "mistralai",
   ],
-  "withContext": 36,
+  "withContext": 40,
   "withDeprecation": 0,
   "withHeadlinePrice": 0,
 }
@@ -301,7 +301,7 @@ exports[`fixture dataset > openrouter > openrouter: pricing/context/name/created
     "xiaomi",
     "z-ai",
   ],
-  "withContext": 460,
+  "withContext": 469,
   "withDeprecation": 20,
   "withHeadlinePrice": 451,
 }
@@ -405,7 +405,7 @@ exports[`fixture dataset > together > together: pricing/context/name/created/pro
     "wan-ai",
     "zai-org",
   ],
-  "withContext": 196,
+  "withContext": 205,
   "withDeprecation": 0,
   "withHeadlinePrice": 87,
 }
@@ -530,7 +530,7 @@ exports[`fixture dataset > vercel > vercel: pricing/context/name/created/provide
     "xiaomi",
     "zai",
   ],
-  "withContext": 359,
+  "withContext": 368,
   "withDeprecation": 7,
   "withHeadlinePrice": 388,
 }

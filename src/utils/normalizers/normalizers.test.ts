@@ -1441,3 +1441,170 @@ describe('malformed items', () => {
     expect(defaultModelNormalizer({ id: 'acme-model', type: 'toString' }).type).toBe('text')
   })
 })
+
+// ═══════════════════════════════════════════════════════════════════════════
+// Per-token prices and context length on image and TTS models
+// ═══════════════════════════════════════════════════════════════════════════
+
+describe('normalizeImageModel: per-token prices and context length', () => {
+  const openRouterImage = {
+    id: 'acme/foo-image',
+    context_length: 32768,
+    architecture: { output_modalities: ['image', 'text'] },
+    pricing: {
+      prompt: '0.000002',
+      completion: '0.00001',
+      input_cache_read: '0.0000002',
+      input_cache_write: '0.000000375',
+    },
+  }
+
+  it('keeps prompt, completion, cache prices and context length when the provider sends them', () => {
+    const m = normalizeImageModel(openRouterImage)
+    expect(m.context_length).toBe(32768)
+    expect(m.pricing.prompt).toBe(0.000002)
+    expect(m.pricing.completion).toBe(0.00001)
+    expect(m.pricing.cache_input).toBe(0.0000002)
+    expect(m.pricing.cache_write).toBe(0.000000375)
+  })
+
+  it('reads the same values as the text normalizer for the same raw item', () => {
+    const items: Record<string, unknown>[] = [
+      openRouterImage,
+      { id: 'a-image', pricing: { prompt: '-1', completion: -1 }, context_window: '4096' },
+      { id: 'a-image', pricing: { prompt: 0, completion: '0' }, max_context_length: 2048 },
+      { id: 'a-image', pricing: { prompt: 'Infinity', completion: '  ', cache_input: '1e400' } },
+      { id: 'a-image', pricing: { cache_input: '0.1', cache_write: 0.2 } },
+    ]
+    for (const raw of items) {
+      const image = normalizeImageModel(raw)
+      const text = normalizeTextModel(raw)
+      expect(image.context_length).toBe(text.context_length)
+      expect(image.pricing.prompt).toBe(text.pricing.prompt)
+      expect(image.pricing.completion).toBe(text.pricing.completion)
+      expect(image.pricing.cache_input).toBe(text.pricing.cache_input)
+      expect(image.pricing.cache_write).toBe(text.pricing.cache_write)
+    }
+  })
+
+  it('coerces numeric strings and drops negative prices', () => {
+    const m = normalizeImageModel({
+      id: 'a-image',
+      context_length: '8192',
+      pricing: { prompt: '-1', completion: '0.00003' },
+    })
+    expect(m.context_length).toBe(8192)
+    expect(m.pricing.prompt).toBeUndefined()
+    expect(m.pricing.completion).toBe(0.00003)
+  })
+
+  it('keeps zero prices as zero', () => {
+    const m = normalizeImageModel({ id: 'a-image', pricing: { prompt: '0', completion: 0 } })
+    expect(m.pricing.prompt).toBe(0)
+    expect(m.pricing.completion).toBe(0)
+  })
+
+  it('falls back to max_context_length', () => {
+    expect(normalizeImageModel({ id: 'a-image', max_context_length: 4096 }).context_length).toBe(
+      4096,
+    )
+  })
+
+  it('leaves the fields undefined when the provider does not send them', () => {
+    const m = normalizeImageModel({
+      id: 'flux-dev',
+      model_spec: { pricing: { generation: { usd: 0.04 } } },
+    })
+    expect(m.context_length).toBeUndefined()
+    expect(m.pricing).toEqual({
+      generation: 0.04,
+      upscale_2x: undefined,
+      upscale_4x: undefined,
+      resolutions: undefined,
+      prompt: undefined,
+      completion: undefined,
+      cache_input: undefined,
+      cache_write: undefined,
+    })
+  })
+
+  it('does not read input/output as prompt/completion, but keeps the cache price next to them', () => {
+    const m = normalizeImageModel({
+      id: 'acme/foo-image',
+      context_window: 65536,
+      pricing: { input: '0.000002', output: '0.000012', input_cache_read: '0.0000002' },
+    })
+    expect(m.pricing.prompt).toBeUndefined()
+    expect(m.pricing.completion).toBeUndefined()
+    expect(m.pricing.cache_input).toBe(0.0000002)
+    expect(m.context_length).toBe(65536)
+  })
+
+  it('reads no per-token price from a pricing object priced per character or second', () => {
+    const m = normalizeImageModel({
+      id: 'a-image',
+      pricing: { prompt: '0.1', speech_output_cost_per_second: '0.01' },
+    })
+    expect(m.pricing.prompt).toBeUndefined()
+  })
+})
+
+describe('normalizeTtsModel: cache price and context length', () => {
+  const groqSpeech = {
+    id: 'acme/speech-v1',
+    context_length: 4000,
+    output_modalities: ['speech'],
+    pricing: { prompt: '0.000022', input_cache_read: '0.000011' },
+  }
+
+  it('keeps the cache price and context length when the provider sends them', () => {
+    const m = normalizeTtsModel(groqSpeech)
+    expect(m.context_length).toBe(4000)
+    expect(m.pricing.cache_input).toBe(0.000011)
+  })
+
+  it('still reads no input price from a top-level prompt', () => {
+    expect(normalizeTtsModel(groqSpeech).pricing.input).toBeUndefined()
+  })
+
+  it('coerces strings, drops negative cache prices and keeps zero', () => {
+    expect(
+      normalizeTtsModel({ id: 's', context_window: '448', pricing: { cache_input: '-1' } }),
+    ).toMatchObject({ context_length: 448, pricing: { cache_input: undefined } })
+    expect(
+      normalizeTtsModel({ id: 's', pricing: { input_cache_read: 0 } }).pricing.cache_input,
+    ).toBe(0)
+  })
+
+  it('falls back to max_context_length', () => {
+    expect(normalizeTtsModel({ id: 's', max_context_length: 4096 }).context_length).toBe(4096)
+  })
+
+  it('leaves the fields undefined when the provider does not send them', () => {
+    const m = normalizeTtsModel({
+      id: 'tts-1',
+      model_spec: { pricing: { input: { usd: 15 } }, voices: ['alloy'] },
+    })
+    expect(m.context_length).toBeUndefined()
+    expect(m.pricing).toEqual({ input: 15 / 1_000_000, cache_input: undefined })
+  })
+
+  it('keeps the per-token input/output rule: Vercel input is read, Together and per-character are not', () => {
+    expect(normalizeTtsModel({ id: 'v', pricing: { input: '0.000015' } }).pricing.input).toBe(
+      0.000015,
+    )
+    expect(
+      normalizeTtsModel({ id: 't', pricing: { input: 65, output: 0, hourly: 0 } }).pricing.input,
+    ).toBeUndefined()
+    const perChar = normalizeTtsModel({
+      id: 'c',
+      pricing: {
+        input: '0.00003',
+        input_cache_read: '0.1',
+        speech_input_character_cost: '0.00003',
+      },
+    })
+    expect(perChar.pricing.input).toBeUndefined()
+    expect(perChar.pricing.cache_input).toBeUndefined()
+  })
+})

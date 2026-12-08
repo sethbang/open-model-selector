@@ -1,6 +1,12 @@
 import type { TextModel } from '../../types'
-import { extractBaseFields, toNum, toBool, toStr } from './base'
-import { hasNonTokenUnit, perMillionUsd, readInputOutputPricing, toPrice } from './pricing'
+import { extractBaseFields, toBool, toStr } from './base'
+import {
+  perMillionUsd,
+  readContextLength,
+  readInputOutputPricing,
+  readPromptCompletionPricing,
+  toPrice,
+} from './pricing'
 
 /** Normalize a raw API response object into a TextModel. */
 export function normalizeTextModel(raw: Record<string, unknown>): TextModel {
@@ -9,11 +15,7 @@ export function normalizeTextModel(raw: Record<string, unknown>): TextModel {
   const specPricing = spec?.pricing as Record<string, unknown> | undefined
 
   // Context length: try multiple locations; undefined if none apply.
-  const context_length =
-    toNum(raw.context_length) ??
-    toNum(raw.context_window) ??
-    toNum(raw.max_context_length) ??
-    toNum(spec?.availableContextTokens)
+  const context_length = readContextLength(raw)
 
   // Pricing resolution: check multiple locations and shapes
   // 1. raw.pricing with input/output (Vercel AI Gateway per-token, Together AI per-million)
@@ -25,10 +27,7 @@ export function normalizeTextModel(raw: Record<string, unknown>): TextModel {
   // A negative price (OpenRouter's -1 for "unknown or variable") is unknown.
   // A pricing object priced per character, second or minute gives no per-token price.
   // A `pricing` that is not an object (a string, number or array) is ignored.
-  const rawPricing =
-    raw.pricing !== null && typeof raw.pricing === 'object' && !Array.isArray(raw.pricing)
-      ? (raw.pricing as Record<string, unknown>)
-      : undefined
+  const pcPricing = readPromptCompletionPricing(raw)
   const metaPricing = (raw.metadata as Record<string, unknown> | undefined)?.pricing as
     Record<string, unknown> | undefined
   const costPricing = raw.cost as Record<string, unknown> | undefined
@@ -41,14 +40,9 @@ export function normalizeTextModel(raw: Record<string, unknown>): TextModel {
 
   if (ioPricing) {
     ;({ prompt, completion, cache_input, cache_write } = ioPricing)
-  } else if (rawPricing && !hasNonTokenUnit(rawPricing)) {
+  } else if (pcPricing) {
     // OpenRouter/OpenAI format — values are per-token already.
-    // OpenRouter names cache fields `input_cache_read` / `input_cache_write`;
-    // some providers use `cache_input` / `cache_write`. Accept both.
-    prompt = toPrice(rawPricing.prompt)
-    completion = toPrice(rawPricing.completion)
-    cache_input = toPrice(rawPricing.cache_input) ?? toPrice(rawPricing.input_cache_read)
-    cache_write = toPrice(rawPricing.cache_write) ?? toPrice(rawPricing.input_cache_write)
+    ;({ prompt, completion, cache_input, cache_write } = pcPricing)
   } else if (metaPricing) {
     prompt = toPrice(metaPricing.prompt)
     completion = toPrice(metaPricing.completion)

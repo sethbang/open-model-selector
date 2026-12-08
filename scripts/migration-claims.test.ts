@@ -266,6 +266,27 @@ describe('model-types', () => {
     expect(model.pricing.input).toBeUndefined()
   })
 
+  it('a moved model reads its new fields from the top-level pricing object only, and the text wrapper reads metadata.pricing', () => {
+    const { normalizer } = loadSnippet('model-types-keep') as {
+      normalizer: (raw: Record<string, unknown>) => AnyModel
+    }
+    const raw = {
+      id: 'acme/foo-image',
+      architecture: { output_modalities: ['image', 'text'] },
+      metadata: { pricing: { prompt: '0.000002', completion: '0.00001' } },
+    }
+    const now = defaultModelNormalizer(raw)
+    expect(now.type).toBe('image')
+    if (now.type !== 'image') return
+    expect(now.pricing.prompt).toBeUndefined()
+    expect(now.pricing.completion).toBeUndefined()
+    const old = normalizer(raw)
+    expect(old.type).toBe('text')
+    if (old.type !== 'text') return
+    expect(old.pricing.prompt).toBe(0.000002)
+    expect(old.pricing.completion).toBe(0.00001)
+  })
+
   it('an image model without per-token prices or a context length leaves the new fields undefined', () => {
     const model = defaultModelNormalizer({
       id: 'acme-image',

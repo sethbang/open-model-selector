@@ -2,8 +2,8 @@ import type { BaseModel } from './base'
 
 export interface TtsPricing {
   input?: number // per-input-token USD
-  /** Cached-input price, as the provider sends it in `pricing.cache_input` or
-   *  `pricing.input_cache_read`. Same unit as the provider's prompt price. */
+  /** Cached-input price in USD per token, from `cached_input` or `input_cache_read`. Read only
+   *  when the same top-level `pricing` object gives a per-token `input`; otherwise undefined. */
   cache_input?: number
 }
 

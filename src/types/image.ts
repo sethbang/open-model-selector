@@ -5,8 +5,9 @@ export interface ImagePricing {
   upscale_2x?: number
   upscale_4x?: number
   resolutions?: Record<string, number> // normalized USD values, e.g. { "1K": 0.18, "2K": 0.24 }
-  /** Per-token prices, filled only when the provider sends them in the shape
-   *  `TextModel` reads (`pricing.prompt`, `pricing.completion` and the cache prices). */
+  /** Per-token prices from the top-level `pricing` object only: `prompt`, `completion` and the
+   *  cache prices. Cache prices are also read next to `input`/`output` (Vercel AI Gateway,
+   *  Together AI), whose `input`/`output` are never read here. Undefined when not sent. */
   prompt?: number // per-token USD
   completion?: number // per-token USD
   cache_input?: number // per-token USD (cached prompt)

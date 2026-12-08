@@ -8,7 +8,7 @@
   <img src="https://raw.githubusercontent.com/sethbang/open-model-selector/main/screenshots/main.png" alt="open-model-selector screenshot showing auto-discovery, code snippet, and the model selector popover" width="50%" />
 </p>
 
-> Drop it into your app to let users search, filter, and pick from Venice's frontier model catalog (GPT-5.2, Claude Opus 4.6, Gemini 3 Pro, GLM 4.7, Qwen 3 Coder 480B, and more) or any other `/v1/models` endpoint.
+> Drop it into your app to let users search, filter, and pick from Venice's frontier model catalog (GPT-6.2 Sol, Claude Opus 5.5, Gemini 4 Neon, GLM 5.3, Qwen 4 Max, and more) or any other `/v1/models` endpoint.
 > <br />
 
 ## Table of Contents
@@ -26,7 +26,7 @@
 
 ## Features
 
-- **First-class [Venice.ai](https://venice.ai) support** — full normalizer for Venice's rich `model_spec` format including capabilities, privacy levels, traits, and per-type pricing across 60+ models
+- **First-class [Venice.ai](https://venice.ai) support** — full normalizer for Venice's rich `model_spec` format including capabilities, privacy levels, traits, and per-type pricing across hundreds of models
 - **Any OpenAI-compatible endpoint** — also works out of the box with OpenAI, OpenRouter, and more
 - **Accessible combobox** built on [cmdk](https://cmdk.paco.me/) + [Radix Popover](https://www.radix-ui.com/primitives/docs/components/popover)
 - **Managed or controlled mode** — auto-fetch models from an API, or pass them in directly
@@ -145,41 +145,41 @@ import 'open-model-selector/styles.css'
 
 const models: TextModel[] = [
   {
-    id: 'zai-org-glm-4.7',
-    name: 'GLM 4.7',
+    id: 'z-ai-glm-5-3',
+    name: 'GLM 5.3',
     provider: 'venice.ai',
     type: 'text',
-    created: 1766534400,
+    created: 1787011200,
     is_favorite: false,
-    context_length: 198000,
+    context_length: 1000000,
     capabilities: {
       supportsFunctionCalling: true,
       supportsReasoning: true,
       supportsWebSearch: true,
     },
-    pricing: { prompt: 0.00000055, completion: 0.00000265 },
+    pricing: { prompt: 0.00000175, completion: 0.0000055 },
   },
   {
-    id: 'qwen3-coder-480b-a35b-instruct',
-    name: 'Qwen 3 Coder 480B',
+    id: 'deepseek-v4-pro-0813',
+    name: 'DeepSeek V4 Pro 0813',
     provider: 'venice.ai',
     type: 'text',
-    created: 1745903059,
+    created: 1786665600,
     is_favorite: false,
-    context_length: 256000,
+    context_length: 1000000,
     capabilities: {
       optimizedForCode: true,
       supportsFunctionCalling: true,
       supportsWebSearch: true,
     },
-    pricing: { prompt: 0.00000075, completion: 0.000003 },
+    pricing: { prompt: 0.00000165, completion: 0.00000495 },
   },
   {
-    id: 'claude-opus-4-6',
-    name: 'Claude Opus 4.6',
+    id: 'claude-opus-5-5',
+    name: 'Claude Opus 5.5',
     provider: 'venice.ai',
     type: 'text',
-    created: 1770249600,
+    created: 1789689600,
     is_favorite: false,
     context_length: 1000000,
     capabilities: {
@@ -188,12 +188,12 @@ const models: TextModel[] = [
       supportsReasoning: true,
       supportsVision: true,
     },
-    pricing: { prompt: 0.000006, completion: 0.00003 },
+    pricing: { prompt: 0.000004, completion: 0.00002 },
   },
 ]
 
 function App() {
-  const [modelId, setModelId] = useState<string>('zai-org-glm-4.7')
+  const [modelId, setModelId] = useState<string>('z-ai-glm-5-3')
 
   return (
     <ModelSelector
@@ -206,7 +206,7 @@ function App() {
 }
 ```
 
-> When a non-empty `models` array is provided, the internal API fetch is disabled. Venice.ai offers 60+ models across text, image, video, embedding, TTS, ASR, and more — all accessible via a single API key at [venice.ai](https://venice.ai).
+> When a non-empty `models` array is provided, the internal API fetch is disabled. Venice.ai offers hundreds of models across text, image, video, embedding, TTS, ASR, and more — all accessible via a single API key at [venice.ai](https://venice.ai).
 
 ### Specialized Selectors
 
@@ -356,7 +356,7 @@ The `queryParams` prop is appended to the `/models` endpoint URL as query string
 />
 ```
 
-> Venice supports `type` values: `"text"`, `"image"`, `"video"`, `"embedding"`, `"tts"`, `"asr"`, `"upscale"`, `"inpaint"`, and `"all"`.
+> Venice returns models with `type` values `"text"`, `"image"`, `"video"`, `"inpaint"`, `"embedding"`, `"tts"`, `"asr"`, `"upscale"`, `"music"`, and `"decision"`; pass `type: "all"` to get every type. The library has no `music` or `decision` model type: those models are normalized as `"text"`, except music-typed IDs containing `tts` (e.g. `elevenlabs-tts-v4`), which the ID heuristic classifies as `"tts"`.
 
 **Other APIs:** Pass whatever query parameters your endpoint expects, or omit `queryParams` entirely if none are needed.
 
@@ -728,11 +728,11 @@ import { TYPE_ALIASES } from 'open-model-selector/utils'
 ```ts
 import { inferTypeFromId, MODEL_ID_TYPE_PATTERNS } from 'open-model-selector/utils'
 
-inferTypeFromId('dall-e-3') // "image"
-inferTypeFromId('gpt-image-1') // "image"
-inferTypeFromId('whisper-large-v3') // "asr"
-inferTypeFromId('BAAI/bge-reranker-v2-m3') // "rerank"
-inferTypeFromId('gpt-4o') // undefined (no match → caller defaults to "text")
+inferTypeFromId('text-embedding-3-large') // "embedding"
+inferTypeFromId('gpt-image-2.6-flare') // "image"
+inferTypeFromId('whisper-large-v3-turbo') // "asr"
+inferTypeFromId('mixedbread-ai/mxbai-rerank-large-v2') // "rerank"
+inferTypeFromId('gpt-6.2-sol') // undefined (no match → caller defaults to "text")
 ```
 
 `MODEL_ID_TYPE_PATTERNS` is the `Array<[RegExp, ModelType]>` used internally. It's exported so you can inspect the built-in rules or extend them for custom providers.

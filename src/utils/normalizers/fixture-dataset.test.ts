@@ -67,6 +67,51 @@ function countBy(models: Array<Record<string, unknown>>, key: string): Record<st
   return Object.fromEntries(Object.entries(out).sort(([a], [b]) => a.localeCompare(b)))
 }
 
+const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
+
+// True when the model carries a number in one of its headline price fields.
+// Cache prices never count, and video has no headline price.
+function hasHeadlinePrice(m: Record<string, any>): boolean {
+  const p = m.pricing
+  if (!p) return false
+  switch (m.type) {
+    case 'text':
+    case 'rerank':
+      return isNum(p.prompt) || isNum(p.completion)
+    case 'embedding':
+      return isNum(p.input) || isNum(p.output)
+    case 'tts':
+      return isNum(p.input)
+    case 'asr':
+      return isNum(p.per_audio_second)
+    case 'image':
+      return (
+        isNum(p.generation) ||
+        (p.resolutions != null && Object.values(p.resolutions).some((v) => isNum(v)))
+      )
+    case 'inpaint':
+    case 'upscale':
+      return isNum(p.generation)
+    default:
+      return false
+  }
+}
+
+// Min and max per-token input price over text, rerank and embedding models,
+// rounded to 3 significant figures. A unit error shows up as a range that is
+// orders of magnitude off, which a count cannot reveal.
+function headlinePriceRange(models: Array<Record<string, any>>): [number, number] | null {
+  const values: number[] = []
+  for (const m of models) {
+    const v = m.type === 'embedding' ? m.pricing?.input : m.pricing?.prompt
+    if ((m.type === 'text' || m.type === 'rerank' || m.type === 'embedding') && isNum(v)) {
+      values.push(v)
+    }
+  }
+  if (values.length === 0) return null
+  return [Number(Math.min(...values).toPrecision(3)), Number(Math.max(...values).toPrecision(3))]
+}
+
 describe('fixture dataset', () => {
   // Normalizers stamp models without a `created` field with Date.now(). Pin the
   // clock to the capture date so those stamps don't count as "future" once the
@@ -104,12 +149,17 @@ describe('fixture dataset', () => {
         expect(countBy(models, 'type')).toMatchSnapshot()
       })
 
-      it(`${ds.provider}: pricing/context/created summary`, () => {
+      it(`${ds.provider}: pricing/context/name/created/provider summary`, () => {
         const summary = {
-          withPrice: models.filter((m) => m.pricing && Object.keys(m.pricing).length > 0).length,
+          withHeadlinePrice: models.filter(hasHeadlinePrice).length,
+          headlinePriceRange: headlinePriceRange(models),
           withContext: models.filter((m) => (m.context_length ?? 0) > 0).length,
+          nameNotId: models.filter((m) => m.name !== m.id).length,
+          withDeprecation: models.filter((m) => m.deprecation != null).length,
           createdZero: models.filter((m) => !m.created).length,
           createdFuture: models.filter((m) => m.created > REFERENCE_SEC + 86400).length,
+          createdDistinct: new Set(models.map((m) => m.created)).size,
+          blankProvider: models.filter((m) => m.provider === '').length,
           providerValues: [...new Set(models.map((m) => String(m.provider)))].sort(),
         }
         expect(summary).toMatchSnapshot()

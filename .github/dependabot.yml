@@ -40,6 +40,15 @@ updates:
         update-types: ['version-update:semver-major']
       - dependency-name: cmdk
         update-types: ['version-update:semver-major']
+      # ESLint 10: eslint-plugin-react 7.37.5 and eslint-plugin-jsx-a11y
+      # 6.10.2 (their latest releases) still peer on eslint ^9.
+      - dependency-name: eslint
+        update-types: ['version-update:semver-major']
+      - dependency-name: '@eslint/js'
+        update-types: ['version-update:semver-major']
+      # TypeScript 7: typescript-eslint 8.x peers on typescript <6.1.0.
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major']
 
   - package-ecosystem: github-actions
     directory: /

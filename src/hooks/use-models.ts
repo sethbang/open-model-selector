@@ -9,6 +9,7 @@ import {
   type ModelNormalizer,
   type ResponseExtractor,
 } from '../utils/normalizers/index'
+import { toId } from '../utils/normalizers/base'
 import { rethrowUnlessMissingProcess } from '../utils/env'
 
 /** A fetch-compatible function signature. Used for SSR, testing, or proxy scenarios. */
@@ -37,14 +38,6 @@ export interface UseModelsResult {
   models: AnyModel[]
   loading: boolean
   error: Error | null
-}
-
-/** The id of a normalized model as a string: a non-blank string as is, or a finite
- *  number converted with `String`. Undefined for anything else, which marks the item failed. */
-function usableId(id: unknown): string | undefined {
-  if (typeof id === 'string') return id.trim() ? id : undefined
-  if (typeof id === 'number' && Number.isFinite(id)) return String(id)
-  return undefined
 }
 
 /**
@@ -156,7 +149,7 @@ export function useModels(props: UseModelsProps): UseModelsResult {
         }
 
         // An item fails when it is not an object, when the normalizer throws, or when the
-        // result has no usable id (see usableId). Failed items are skipped and counted.
+        // result has no usable id (see toId). Failed items are skipped and counted.
         const normalizer = normalizerRef.current ?? defaultModelNormalizer
         const normalized: AnyModel[] = []
         let failed = 0
@@ -167,7 +160,7 @@ export function useModels(props: UseModelsProps): UseModelsResult {
               throw new Error('Model item is not an object')
             }
             const model = normalizer(raw as Record<string, unknown>)
-            const id = usableId(model?.id)
+            const id = toId(model?.id)
             if (id === undefined) throw new Error('Model missing required id field')
             normalized.push(id === model.id ? model : { ...model, id })
           } catch (itemError) {

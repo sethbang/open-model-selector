@@ -1,9 +1,19 @@
-import { toNum, toStr } from './base'
+import { toStr } from './base'
 
-/** A price as a number, or undefined when it is missing, not numeric or negative.
+/** A price value as a finite number: a finite number, or a numeric string that is not blank.
+ *  Undefined for anything else, including `Infinity`, `"1e400"`, `"  "`, booleans and arrays. */
+export function toFiniteNum(v: unknown): number | undefined {
+  let n: number
+  if (typeof v === 'number') n = v
+  else if (typeof v === 'string' && v.trim() !== '') n = Number(v)
+  else return undefined
+  return Number.isFinite(n) ? n : undefined
+}
+
+/** A price as a number, or undefined when it is missing, not a finite number or negative.
  *  OpenRouter sends `-1` to mean "unknown or variable", so no negative value is a price. */
 export function toPrice(v: unknown): number | undefined {
-  const n = toNum(v)
+  const n = toFiniteNum(v)
   return n === undefined || n < 0 ? undefined : n
 }
 
@@ -11,7 +21,7 @@ export function toPrice(v: unknown): number | undefined {
  *  price, or undefined when the entry or its `usd` is missing or not numeric. */
 export function perMillionUsd(entry: unknown): number | undefined {
   const usd =
-    entry && typeof entry === 'object' ? toNum((entry as { usd?: unknown }).usd) : undefined
+    entry && typeof entry === 'object' ? toFiniteNum((entry as { usd?: unknown }).usd) : undefined
   return usd === undefined ? undefined : usd / 1_000_000
 }
 
@@ -70,7 +80,7 @@ export function readInputOutputPricing(
   if ('prompt' in p || 'completion' in p) return undefined
   if (hasNonTokenUnit(p)) return undefined
 
-  const present = [toNum(p.input), toNum(p.output)].filter((v) => v !== undefined)
+  const present = [toFiniteNum(p.input), toFiniteNum(p.output)].filter((v) => v !== undefined)
   if (present.length > 0 && present.every((v) => v === 0) && !FREE_ID.test(toStr(raw.id) ?? '')) {
     return {}
   }

@@ -875,9 +875,28 @@ describe('malformed-responses', () => {
     ).toEqual({ '4K': 0.3 })
   })
 
-  it('counts id and model_id only when they are strings', () => {
-    expect(() => defaultModelNormalizer({ id: 42 })).toThrow('Model missing required id field')
-    expect(defaultModelNormalizer({ id: 42, model_id: 'acme-chat-1' }).id).toBe('acme-chat-1')
+  it('keeps a finite numeric id as a string and treats NaN, Infinity and blank ids as missing', () => {
+    expect(defaultModelNormalizer({ id: 42 }).id).toBe('42')
+    expect(defaultModelNormalizer({ id: NaN, model_id: 'acme-chat-1' }).id).toBe('acme-chat-1')
+    for (const id of [NaN, Infinity, '   ', { name: 'acme' }]) {
+      expect(() => defaultModelNormalizer({ id })).toThrow('Model missing required id field')
+    }
+  })
+
+  it('gives no price for an infinite or blank usd', () => {
+    for (const usd of ['Infinity', '1e400', '   ']) {
+      expect(
+        pricing({
+          id: 'acme-image-3',
+          type: 'image',
+          model_spec: { pricing: { generation: { usd } } },
+        }).generation,
+      ).toBeUndefined()
+      expect(
+        pricing({ id: 'acme-chat-2', type: 'text', model_spec: { pricing: { input: { usd } } } })
+          .prompt,
+      ).toBeUndefined()
+    }
   })
 
   it('gives an empty provider for an object owned_by or organization', () => {
@@ -889,11 +908,11 @@ describe('malformed-responses', () => {
     ).toBe('')
   })
 
-  it('the extractor snippet sets a string id from name or a numeric id', () => {
+  it('the extractor snippet sets id from name when id is missing', () => {
     const items = responseExtractor({
       models: [{ name: 'acme-chat-1' }, { id: 7 }, { id: 'acme-chat-2', name: 'Chat 2' }],
     })
-    expect(items.map((item) => item.id)).toEqual(['acme-chat-1', '7', 'acme-chat-2'])
+    expect(items.map((item) => item.id)).toEqual(['acme-chat-1', 7, 'acme-chat-2'])
     expect(items.map((raw) => defaultModelNormalizer(raw).id)).toEqual([
       'acme-chat-1',
       '7',

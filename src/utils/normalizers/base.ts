@@ -19,6 +19,14 @@ export function toStr(v: unknown): string | undefined {
   return typeof v === 'string' ? v : undefined
 }
 
+/** A model id: a non-blank string as is, or a finite number converted with `String`.
+ *  Undefined for anything else (missing, blank, NaN, Infinity, objects, booleans). */
+export function toId(v: unknown): string | undefined {
+  if (typeof v === 'string') return v.trim() ? v : undefined
+  if (typeof v === 'number' && Number.isFinite(v)) return String(v)
+  return undefined
+}
+
 /** Strict string-array guard. Returns the array when every element is a string, undefined otherwise. */
 export function toStrArray(v: unknown): string[] | undefined {
   if (!Array.isArray(v)) return undefined
@@ -30,7 +38,7 @@ export function toStrArray(v: unknown): string[] | undefined {
  *  This helper checks both locations with model_spec taking priority for Venice-specific fields. */
 export function extractBaseFields(raw: Record<string, unknown>): Omit<BaseModel, 'type'> {
   const spec = raw.model_spec as Record<string, unknown> | undefined
-  const id = toStr(raw.id) || toStr(raw.model_id) || ''
+  const id = toId(raw.id) ?? toId(raw.model_id) ?? ''
   if (!id) throw new Error('Model missing required id field')
 
   const provider = explicitProvider(raw) ?? inferProviderFamily(id) ?? ''
@@ -81,7 +89,7 @@ function toProviderSlug(v: unknown): string | undefined {
 /** The vendor a response names for a model: the first usable value of the id's
  *  `vendor/` prefix, `organization` and `owned_by`. Undefined when none is usable. */
 export function explicitProvider(raw: Record<string, unknown>): string | undefined {
-  const id = toStr(raw.id) || toStr(raw.model_id) || ''
+  const id = toId(raw.id) ?? toId(raw.model_id) ?? ''
   const slash = id.indexOf('/')
   return (
     (slash > 0 ? toProviderSlug(id.slice(0, slash)) : undefined) ??

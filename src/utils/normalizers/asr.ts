@@ -1,5 +1,6 @@
 import type { AsrModel } from '../../types'
-import { extractBaseFields, toNum } from './base'
+import { extractBaseFields } from './base'
+import { toFiniteNum } from './pricing'
 
 /** Normalize a raw API response object into an AsrModel. */
 export function normalizeAsrModel(raw: Record<string, unknown>): AsrModel {
@@ -14,7 +15,7 @@ export function normalizeAsrModel(raw: Record<string, unknown>): AsrModel {
     ...base,
     type: 'asr',
     pricing: {
-      per_audio_second: toNum(perAudioSecond?.usd),
+      per_audio_second: toFiniteNum(perAudioSecond?.usd),
     },
   }
 }

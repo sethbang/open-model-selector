@@ -9,7 +9,7 @@ import { normalizeTtsModel } from './tts'
 import { normalizeAsrModel } from './asr'
 import { normalizeUpscaleModel } from './upscale'
 import { normalizeRerankModel } from './rerank'
-import { toStr } from './base'
+import { toId, toStr } from './base'
 
 // ---- Types ----
 
@@ -72,7 +72,7 @@ export const TYPE_ALIASES: Record<string, ModelType> = {
   // image, video, embedding already match VALID_TYPES directly
 }
 
-const rawId = (raw: Record<string, unknown>): string => toStr(raw.id) || toStr(raw.model_id) || ''
+const rawId = (raw: Record<string, unknown>): string => toId(raw.id) ?? toId(raw.model_id) ?? ''
 
 /** Returns the first output-modality array found on a raw model:
  *  1. `architecture.output_modalities` (OpenRouter)

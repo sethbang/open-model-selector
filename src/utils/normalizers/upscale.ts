@@ -1,5 +1,6 @@
 import type { UpscaleModel } from '../../types'
-import { extractBaseFields, toNum } from './base'
+import { extractBaseFields } from './base'
+import { toFiniteNum } from './pricing'
 
 /** Normalize a raw API response object into an UpscaleModel. */
 export function normalizeUpscaleModel(raw: Record<string, unknown>): UpscaleModel {
@@ -13,7 +14,7 @@ export function normalizeUpscaleModel(raw: Record<string, unknown>): UpscaleMode
     ...base,
     type: 'upscale',
     pricing: {
-      generation: toNum(generation?.usd),
+      generation: toFiniteNum(generation?.usd),
     },
   }
 }

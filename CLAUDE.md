@@ -67,6 +67,18 @@ The public-facing flow is `fetch /models` → `responseExtractor` → `normalize
 
 `is_favorite` is a **client-side overlay**, never returned by any API. All normalizers must default it to `false`; `<ModelSelector>` hydrates the real value from `localStorage` at render (or delegates to the caller via the controlled `onToggleFavorite` prop).
 
+### Provider names
+
+`provider` is a lowercase slug, or `''` when unknown. `extractBaseFields` takes the first usable value of the id's `vendor/` prefix, `organization` and `owned_by` (`explicitProvider` in `base.ts`), then falls back to the model-family table `PROVIDER_FAMILIES` in `src/utils/normalizers/provider-families.ts`. Account ids (`user-`/`org-`/`acct_`), emails, `system`, `openai-internal` and a `models/` prefix are never used.
+
+How to add a provider family:
+
+1. Add a `[RegExp, slug]` row to `PROVIDER_FAMILIES`. Anchor it at the start of the id and end it on `-` or `$`; write the slug in lowercase.
+2. Run `npx vitest run --project unit src/utils/normalizers scripts/migration-claims.test.ts`. These are the tests CI runs against the table. `provider-families.test.ts` fails if the row disagrees with a vendor the dataset already reports; the MIGRATION claims check behaviour, not the table's size.
+3. If the dataset snapshot changes, review the `blankProvider` / `providerValues` diff, then update it with `-u` on `src/utils/normalizers/fixture-dataset.test.ts`.
+
+The table is maintainer-owned, frozen, and never mutated at runtime.
+
 ### Provider compatibility tests
 
 `src/utils/normalizers/provider-compat.test.ts` runs `defaultModelNormalizer` against small hand-written specimens modelled on real provider `/models` entries. Whole-response coverage comes from `src/utils/normalizers/fixture-dataset.test.ts`, which normalizes the **committed, scrubbed dataset** in `test-fixtures/dataset/<provider>.json` and snapshots type distribution and pricing/context/created/provider summaries. Those snapshots deliberately pin today's behaviour (including known bugs), so fixes show up as reviewed snapshot diffs.

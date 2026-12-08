@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi, afterEach } from 'vitest'
 import {
   defaultModelNormalizer,
   defaultResponseExtractor,
@@ -15,7 +15,7 @@ import {
   inferTypeFromId,
   MODEL_ID_TYPE_PATTERNS,
 } from './index'
-import { toNum, extractBaseFields, toBool, toStr } from './index'
+import { toNum, extractBaseFields, toBool, toStr, clearSharedCreated } from './index'
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
@@ -207,9 +207,9 @@ describe('extractBaseFields', () => {
     expect(result.provider).toBe('openai')
   })
 
-  it('defaults provider to "Unknown" when nothing available', () => {
-    const result = extractBaseFields({ id: 'gpt-4o' })
-    expect(result.provider).toBe('Unknown')
+  it('defaults provider to an empty string when nothing available', () => {
+    const result = extractBaseFields({ id: 'mystery-model' })
+    expect(result.provider).toBe('')
   })
 
   it('extracts Venice-specific fields from model_spec', () => {
@@ -266,6 +266,73 @@ describe('extractBaseFields', () => {
       model_spec: { deprecation: { date: 12345 as unknown as string } },
     })
     expect(result.deprecation).toBeUndefined()
+  })
+
+  it('shutdown_date, expiration_date and epoch-ms deprecated_at become deprecation dates', () => {
+    expect(extractBaseFields({ id: 'x', shutdown_date: '2027-01-14' }).deprecation).toEqual({
+      date: '2027-01-14',
+    })
+    expect(extractBaseFields({ id: 'x', expiration_date: '2026-12-15' }).deprecation).toEqual({
+      date: '2026-12-15',
+    })
+    expect(extractBaseFields({ id: 'x', deprecated_at: 1798675200000 }).deprecation).toEqual({
+      date: '2026-12-31T00:00:00.000Z',
+    })
+    expect(extractBaseFields({ id: 'x', deprecation: '2027-03-01' }).deprecation).toEqual({
+      date: '2027-03-01',
+    })
+    expect(extractBaseFields({ id: 'x', deprecation: { date: '2027-03-01' } }).deprecation).toEqual(
+      { date: '2027-03-01' },
+    )
+  })
+
+  it('deprecation takes model_spec, shutdown_date, expiration_date, deprecated_at, deprecation in order', () => {
+    const raw = {
+      id: 'x',
+      model_spec: { deprecation: { date: 'a' } },
+      shutdown_date: 'b',
+      expiration_date: 'c',
+      deprecated_at: 1798675200000,
+      deprecation: 'e',
+    }
+    const dateOf = (r: Record<string, unknown>) => extractBaseFields(r).deprecation?.date
+    expect(dateOf(raw)).toBe('a')
+    expect(dateOf({ ...raw, model_spec: {} })).toBe('b')
+    expect(dateOf({ ...raw, model_spec: {}, shutdown_date: null })).toBe('c')
+    expect(dateOf({ ...raw, model_spec: {}, shutdown_date: null, expiration_date: null })).toBe(
+      '2026-12-31T00:00:00.000Z',
+    )
+    expect(dateOf({ id: 'x', shutdown_date: null, expiration_date: null, deprecation: 'e' })).toBe(
+      'e',
+    )
+  })
+
+  it('keeps deprecation strings as sent, even unparseable ones', () => {
+    expect(extractBaseFields({ id: 'x', shutdown_date: 'soon' }).deprecation).toEqual({
+      date: 'soon',
+    })
+  })
+
+  it('ignores null, empty, non-positive and out-of-range deprecation values', () => {
+    for (const raw of [
+      { shutdown_date: null, expiration_date: null, deprecation: null },
+      { shutdown_date: '' },
+      { expiration_date: 1798675200 },
+      { deprecated_at: 0 },
+      { deprecated_at: -1 },
+      { deprecated_at: Number.NaN },
+      { deprecated_at: Number.POSITIVE_INFINITY },
+      { deprecated_at: 9e15 },
+      { deprecated_at: '1798675200000' },
+      { deprecation: { date: 5 } },
+      { model_spec: { deprecation: { date: '' } } },
+      { model_spec: { deprecation: { date: '  ' } } },
+    ]) {
+      expect(
+        extractBaseFields({ id: 'x', ...raw }).deprecation,
+        JSON.stringify(raw),
+      ).toBeUndefined()
+    }
   })
 })
 
@@ -1115,5 +1182,61 @@ describe('rerank type', () => {
 
   it('keeps an explicit canonical type over the id heuristic', () => {
     expect(defaultModelNormalizer({ id: 'foo-reranker', type: 'text' }).type).toBe('text')
+  })
+})
+
+describe('created', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('a missing created is 0, never the current time', () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.UTC(2030, 0, 1) })
+    expect(defaultModelNormalizer({ id: 'acme-1' }).created).toBe(0)
+    expect(extractBaseFields({ id: 'acme-1', created: null }).created).toBe(0)
+  })
+
+  it('released wins over created', () => {
+    expect(
+      defaultModelNormalizer({ id: 'a/b', released: 1745798400, created: 1755815280 }).created,
+    ).toBe(1745798400)
+  })
+
+  it('a null released falls back to created', () => {
+    expect(defaultModelNormalizer({ id: 'a/b', released: null, created: 1755815280 }).created).toBe(
+      1755815280,
+    )
+  })
+})
+
+describe('clearSharedCreated', () => {
+  const models = (count: number, created: (i: number) => number) =>
+    Array.from({ length: count }, (_, i) => ({ id: `m-${i}`, created: created(i) }))
+
+  it('clearSharedCreated zeroes a list of 10+ that all share one date', () => {
+    const input = models(10, () => 42)
+    const out = clearSharedCreated(input)
+    expect(out).not.toBe(input)
+    expect(out.map((m) => m.created)).toEqual(Array(10).fill(0))
+    expect(out.map((m) => m.id)).toEqual(input.map((m) => m.id))
+    // The input is not mutated.
+    expect(input.every((m) => m.created === 42)).toBe(true)
+  })
+
+  it('clearSharedCreated returns the same array for 9 models, an already-zero shared value, or mixed values', () => {
+    const nine = models(9, () => 42)
+    expect(clearSharedCreated(nine)).toBe(nine)
+    const zero = models(12, () => 0)
+    expect(clearSharedCreated(zero)).toBe(zero)
+    const mixed = models(12, (i) => (i === 0 ? 7 : 42))
+    expect(clearSharedCreated(mixed)).toBe(mixed)
+    const empty: Array<{ created: number }> = []
+    expect(clearSharedCreated(empty, 0)).toBe(empty)
+  })
+
+  it('clearSharedCreated honours a custom minCount', () => {
+    const three = models(3, () => 42)
+    expect(clearSharedCreated(three, 3).map((m) => m.created)).toEqual([0, 0, 0])
+    expect(clearSharedCreated(three, 4)).toBe(three)
   })
 })

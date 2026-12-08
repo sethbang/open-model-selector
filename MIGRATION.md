@@ -9,10 +9,10 @@ How to use this file: find each row of the summary table that matches your setup
 | Change                                        | Who is affected                | Effort          | Section                                                  |
 | --------------------------------------------- | ------------------------------ | --------------- | -------------------------------------------------------- |
 | Model types                                   | Apps that filter by model type | none / one line | [#model-types](#model-types)                             |
-| Provider names                                | Pending.                       | small           | [#provider](#provider)                                   |
-| Display names and context length              | Pending.                       | none            | [#display-names-and-context](#display-names-and-context) |
-| Created dates and "Newest" sorting            | Pending.                       | one line        | [#created-dates](#created-dates)                         |
-| Deprecation dates                             | Pending.                       | none / one line | [#deprecation-dates](#deprecation-dates)                 |
+| Provider names                                | Apps that read `provider`      | small           | [#provider](#provider)                                   |
+| Display names and context length              | Apps that sort or search names | none            | [#display-names-and-context](#display-names-and-context) |
+| Created dates and "Newest" sorting            | Apps that read `created`       | one line        | [#created-dates](#created-dates)                         |
+| Deprecation dates                             | Apps that hide deprecated rows | none / one line | [#deprecation-dates](#deprecation-dates)                 |
 | Prices for Vercel AI Gateway and Together AI  | Pending.                       | none            | [#prices](#prices)                                       |
 | Responses whose items can't be normalized     | Pending.                       | small           | [#malformed-responses](#malformed-responses)             |
 | Keyboard keys on the sort and filter controls | Tests only                     | none            | [#toolbar-keyboard](#toolbar-keyboard)                   |
@@ -125,15 +125,84 @@ export const normalizer: ModelNormalizer = (raw) => {
 
 ### What changed
 
-Pending.
+`provider` is now a lowercase slug, or `''` when the provider is unknown. It never holds an account id, an email or a placeholder.
+
+0.5.0 takes the first usable value of these, in order:
+
+1. The ID's prefix before the first `/`, with one leading `~` removed. `models/` is not a prefix.
+2. The `organization` field.
+3. The `owned_by` field.
+4. The model family, from the exported, read-only `PROVIDER_FAMILIES` table. The ID is matched with a leading `models/` removed.
+
+A value is not usable when it is empty, is `system`, `openai-internal` or `models`, starts with `user-`, `org-` or `acct_` (or `user_`, `org_`, `acct-`, in any case), or contains `@`. A usable value is lowercased, and runs of spaces and underscores become `-`.
+
+In 0.5.0 the family table names these providers. Later releases add rows; read `PROVIDER_FAMILIES` for the current list.
+
+| ID starts with                                                                                                                                                 | `provider` |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| `gpt-`, `chatgpt-`, `o` and a number (`o1`, `o3-mini`), `dall-e-`, `whisper-`, `tts-1`, `text-embedding-3-`, `text-embedding-ada-`, `omni-moderation-`, `sora` | `openai`   |
+| `gemini-`, `gemma-`, `imagen-`, `veo-`, `lyria-`, `embedding-`, or the ID is `aqa`                                                                             | `google`   |
+
+Examples of the change, with model IDs from the 0.5.0 test catalog:
+
+| Model                                                          | 0.4.x                                  | 0.5.0                  |
+| -------------------------------------------------------------- | -------------------------------------- | ---------------------- |
+| OpenAI `gpt-4o`, `owned_by: "system"`                          | `system`                               | `openai`               |
+| OpenAI, no family match (`chat-latest`), `owned_by: "system"`  | `system`                               | `''`                   |
+| OpenAI `ada:ft-…`, `owned_by: "user-…"`                        | `user-…`                               | `''`                   |
+| SambaNova `gpt-oss-120b`, `owned_by` is an email               | the email                              | `openai`               |
+| SambaNova, no family match (`GLM-5.3`), `owned_by` is an email | the email                              | `''`                   |
+| Google AI `models/gemini-2.5-flash`, `owned_by: "google"`      | `models`                               | `google`               |
+| OpenRouter `~anthropic/claude-opus-latest`                     | `~anthropic`                           | `anthropic`            |
+| Cerebras `gpt-oss-120b`, `owned_by: "Cerebras"`                | `Cerebras`                             | `cerebras`             |
+| Groq `owned_by: "OpenAI"`, `owned_by: "SDAIA"`                 | `OpenAI`, `SDAIA`                      | `openai`, `sdaia`      |
+| Together `Qwen/QwQ-32B`, `RunDiffusion/…`, `Rundiffusion/…`    | `Qwen`, `RunDiffusion`, `Rundiffusion` | `qwen`, `rundiffusion` |
+| `owned_by: "Alibaba Cloud"`                                    | `Alibaba Cloud`                        | `alibaba-cloud`        |
+| No ID prefix, no `owned_by`, no family match                   | `Unknown`                              | `''`                   |
+
+In the library's test catalog as shipped with 0.5.0, the family table names the provider of 99 OpenAI models and 2 SambaNova models, and 7 models get `''`: 5 from OpenAI and 2 from SambaNova.
+
+`<ModelSelector>` shows nothing for an empty provider: the trigger drops the `()` after the model name, the row starts with its next detail, such as the context length, and the tooltip has no provider badge.
 
 ### Am I affected?
 
-Pending.
+You are affected when your code compares, groups or stores `provider`. Run this in your project:
+
+```sh
+grep -rnE "\.provider !?==|switch \(.*provider|provider\]|groupBy.*provider|'Unknown'|\"Unknown\"" src
+```
+
+If it prints nothing, only the displayed text changes.
 
 ### What to do
 
-Pending.
+1. Compare `provider` against lowercase slugs, such as `openai`, `meta-llama` and `alibaba-cloud`.
+2. Treat `''` as unknown. Replace every check for `'Unknown'` with a check for `''`.
+3. To name more families, pass this normalizer as the `normalizer` prop of `<ModelSelector>` or `useModels`. When `provider` is `''`, it matches your own rows against the ID.
+
+<!-- snippet: provider-families -->
+
+```ts
+import { defaultModelNormalizer } from 'open-model-selector/utils'
+import type { ModelNormalizer } from 'open-model-selector/utils'
+
+// Your own families: [pattern tested against the model ID without a leading models/,
+// lowercase provider slug]. Replace these example rows with your own.
+const MY_FAMILIES: ReadonlyArray<readonly [RegExp, string]> = [
+  [/^acme-/i, 'acme'],
+  [/^example-labs-/i, 'example-labs'],
+]
+
+export const normalizer: ModelNormalizer = (raw) => {
+  const model = defaultModelNormalizer(raw)
+  if (model.provider !== '') return model
+  const id = model.id.replace(/^models\//, '')
+  const row = MY_FAMILIES.find(([pattern]) => pattern.test(id))
+  return row ? { ...model, provider: row[1] } : model
+}
+```
+
+There is no way back to the 0.4.x values. They showed account ids, emails and `system` as provider names, and restoring them restores that bug.
 
 <a id="display-names-and-context"></a>
 
@@ -141,15 +210,38 @@ Pending.
 
 ### What changed
 
-Pending.
+0.5.0 reads two more fields that some providers send.
+
+- `name` now uses `display_name` when the response has no `name`. The order is `model_spec.name`, then `name`, then `display_name`, then the model ID. An empty `display_name` is skipped.
+- `context_length` now uses `max_context_length` when the response has no `context_length` or `context_window`. The order is `context_length`, then `context_window`, then `max_context_length`, then `model_spec.availableContextTokens`.
+
+In the library's test catalog as shipped with 0.5.0:
+
+| Provider  | Field                | Before              | After                    |
+| --------- | -------------------- | ------------------- | ------------------------ |
+| Google AI | `display_name`       | `name` was the ID   | `name` is `display_name` |
+| Together  | `display_name`       | `name` was the ID   | `name` is `display_name` |
+| Mistral   | `max_context_length` | no `context_length` | `context_length` is set  |
+
+Example: Google AI sends `{ "id": "models/gemini-2.5-pro", "display_name": "Gemini 2.5 Pro" }`. 0.4.x gave `name: "models/gemini-2.5-pro"`. 0.5.0 gives `name: "Gemini 2.5 Pro"`.
+
+The search box matches the new names, and the "Name" sort orders by them.
 
 ### Am I affected?
 
-Pending.
+You are affected when your code reads `name` or `context_length` from models of Google AI, Together or Mistral, or from any provider that sends `display_name` or `max_context_length`. Search for it:
+
+```sh
+grep -rnE "\.name\b|context_length" src
+```
+
+If you only display `name` and `context_length`, no code change is needed. The text on screen gets better.
 
 ### What to do
 
-Pending.
+1. Stop matching `name` against model IDs. When you need the ID, use `id`.
+2. Treat a missing `context_length` as unknown. Mistral models now have one, so a check for `undefined` takes the other branch.
+3. Update snapshot tests that contain `name` or `context_length` for these providers.
 
 <a id="created-dates"></a>
 
@@ -157,15 +249,67 @@ Pending.
 
 ### What changed
 
-Pending.
+`created` is a Unix timestamp in seconds, and `0` now means unknown.
+
+- `created` takes `released`, then `created`. When the response has neither, `created` is `0`. 0.4.x set it to the current time, so a model with no date showed up as the newest model.
+- `useModels`, and `<ModelSelector>` when it fetches from `baseUrl`, clear a placeholder date. When a response has 10 or more models and every model has the same non-zero `created`, each model gets `created: 0`. The exported `clearSharedCreated` does this. It leaves the static `models` prop and direct normalizer calls alone.
+- The "Newest" sort (`sortOrder="created"`) lists known dates first, newest to oldest, then models with `created: 0` by name.
+
+In the library's test catalog as shipped with 0.5.0:
+
+| Provider                       | What the response sends                   | 0.4.x `created`  | 0.5.0 `created` |
+| ------------------------------ | ----------------------------------------- | ---------------- | --------------- |
+| Vercel AI Gateway              | `released` and `created`                  | `created`        | `released`      |
+| DeepSeek, Google AI, SambaNova | no `created`                              | the current time | `0`             |
+| Mistral, NVIDIA                | one `created` value shared by every model | the shared value | `0`             |
+
+Example: `{ "id": "acme/chat-1", "released": 1745798400, "created": 1755815280 }` gave `created: 1755815280` in 0.4.x and gives `created: 1745798400` in 0.5.0.
 
 ### Am I affected?
 
-Pending.
+You are affected when your code reads `created` or sorts by it. Run this in your project:
+
+```sh
+grep -rnE 'sortOrder="created"|\.created\b' src
+```
+
+If it prints nothing, only the order of the "Newest" list changes.
 
 ### What to do
 
-Pending.
+1. Treat `created === 0` as unknown. Never format it as a date: `new Date(0)` is 1970-01-01.
+2. When you normalize a `/models` response yourself instead of through `useModels`, pass the normalized list through `clearSharedCreated`:
+
+<!-- snippet: created-dates-normalize -->
+
+```ts
+import { clearSharedCreated, defaultModelNormalizer } from 'open-model-selector/utils'
+import type { AnyModel } from 'open-model-selector/utils'
+
+export function normalizeResponse(items: Record<string, unknown>[]): AnyModel[] {
+  const models = clearSharedCreated(items.map((raw) => defaultModelNormalizer(raw)))
+  return models
+}
+```
+
+3. When you sort by `created` yourself, put unknown dates last:
+
+<!-- snippet: created-dates-sort -->
+
+```ts
+import type { AnyModel } from 'open-model-selector/utils'
+
+export function newestFirst(a: AnyModel, b: AnyModel): number {
+  if (a.created === 0 && b.created === 0) return (a.name || a.id).localeCompare(b.name || b.id)
+  if (a.created === 0) return 1
+  if (b.created === 0) return -1
+  return b.created - a.created
+}
+```
+
+4. Update snapshot tests that contain `created` for these providers.
+
+There is no way back to the 0.4.x values. The current time and a shared placeholder are not release dates, and restoring them restores that bug.
 
 <a id="deprecation-dates"></a>
 
@@ -173,15 +317,86 @@ Pending.
 
 ### What changed
 
-Pending.
+0.5.0 reads deprecation dates from more providers. `deprecation` is `{ date }`, taken from the first of these fields:
+
+1. `model_spec.deprecation.date` (Venice, as in 0.4.x)
+2. `shutdown_date` (OpenAI)
+3. `expiration_date` (OpenRouter)
+4. `deprecated_at`, a positive number of milliseconds since the epoch (Vercel AI Gateway). It becomes an ISO string, so `1798675200000` gives `"2026-12-31T00:00:00.000Z"`.
+5. `deprecation`, as a string or as `{ date }` (Mistral)
+
+Strings are kept as sent. Null and empty values are skipped.
+
+An empty `model_spec.deprecation.date` gave `{ date: '' }` and an empty "Deprecating" badge in 0.4.x. 0.5.0 skips it, so `deprecation` is absent.
+
+In the library's test catalog as shipped with 0.5.0, a deprecation badge now appears on 74 more rows:
+
+| Provider          | Field             | Rows with a date |
+| ----------------- | ----------------- | ---------------- |
+| OpenAI            | `shutdown_date`   | 47               |
+| OpenRouter        | `expiration_date` | 20               |
+| Vercel AI Gateway | `deprecated_at`   | 7                |
+
+At the catalog's capture, 2026-12-08 00:00 UTC, none of these dates was past. The earliest are OpenRouter 2026-12-08 and OpenAI 2026-12-11.
+
+A date is past when it is before the current time. A date-only string such as `2026-12-08` means 00:00 UTC on that day, so it is not past at `2026-12-08T00:00:00Z` and is past one millisecond later. `<ModelSelector>` reads the clock once, when it mounts. The `showDeprecated={false}` filter, the deprecated-last order, the row badge, the row's screen-reader text and the tooltip all use that one reading, so they always agree.
+
+An unparseable date is never past. 0.4.x hid a model with an unparseable date under `showDeprecated={false}`. 0.5.0 keeps it in the list with a "Deprecating" badge.
+
+`isDeprecated` takes an optional second argument, `now`, in milliseconds since the epoch. It defaults to `Date.now()`.
 
 ### Am I affected?
 
-Pending.
+Run this in your project:
+
+```sh
+grep -rnE 'showDeprecated=\{false\}|\.deprecation\b|isDeprecated' src
+```
+
+- With `showDeprecated={false}`, OpenAI, OpenRouter and Vercel AI Gateway models disappear from the list once their date passes.
+- Code that reads `deprecation` now gets a date for these providers.
+
+If it prints nothing, only the badges change.
 
 ### What to do
 
-Pending.
+1. With `showDeprecated={false}`, expect models of these providers to leave the list on their date. To keep them listed, remove the prop: the default `true` moves past models to the end of the list with a "Deprecated" badge.
+2. When you check dates yourself, take the time once and pass it to `isDeprecated` for every model, so every row agrees:
+
+<!-- snippet: deprecation-dates-past -->
+
+```ts
+import { isDeprecated } from 'open-model-selector/utils'
+import type { AnyModel } from 'open-model-selector/utils'
+
+export function pastIds(models: AnyModel[], now: number = Date.now()): Set<string> {
+  const ids = new Set<string>()
+  for (const m of models) {
+    if (m.deprecation && isDeprecated(m.deprecation.date, now)) ids.add(m.id)
+  }
+  return ids
+}
+```
+
+3. Update snapshot tests that contain `deprecation` for these providers.
+
+### Keep the old behaviour
+
+Pass this normalizer as the `normalizer` prop of `<ModelSelector>` or `useModels`. It deletes `deprecation` unless the response sent `model_spec.deprecation`, so only Venice models keep a date, as in 0.4.x. It does not hide unparseable dates again.
+
+<!-- snippet: deprecation-dates-keep -->
+
+```ts
+import { defaultModelNormalizer } from 'open-model-selector/utils'
+import type { AnyModel } from 'open-model-selector/utils'
+
+export function normalizer(raw: Record<string, unknown>): AnyModel {
+  const model = { ...defaultModelNormalizer(raw) }
+  const spec = raw.model_spec as { deprecation?: unknown } | undefined
+  if (!spec?.deprecation) delete model.deprecation
+  return model
+}
+```
 
 <a id="prices"></a>
 

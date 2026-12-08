@@ -16,6 +16,7 @@ export interface Deprecation {
 export interface BaseModel {
   id: string
   name: string
+  /** Lowercase vendor slug, such as `openai` or `meta-llama`, or `''` when unknown. */
   provider: string
   created: number
   type: ModelType

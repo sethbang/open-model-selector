@@ -100,6 +100,15 @@ describe('ModelSelector', () => {
       expect(trigger).toHaveTextContent('openai')
     })
 
+    it('a selected model with an empty provider shows no empty parentheses in the trigger', () => {
+      const models = [{ ...mockModels[0], provider: '' }]
+      render(<ModelSelector models={models} value="gpt-4" onChange={vi.fn()} />)
+      const trigger = screen.getByRole('combobox')
+      expect(trigger).toHaveTextContent('GPT-4')
+      expect(trigger.textContent).not.toContain('(')
+      expect(trigger.textContent).not.toContain(')')
+    })
+
     it('displays "Use System Default" when value is system_default', () => {
       render(<ModelSelector models={mockModels} value={SYSTEM_DEFAULT_VALUE} onChange={vi.fn()} />)
       const trigger = screen.getByRole('combobox')
@@ -436,6 +445,20 @@ describe('ModelSelector', () => {
       sortButton = screen.getByLabelText('Sort: newest first')
       expect(sortButton).toHaveAttribute('aria-pressed', 'true')
     })
+
+    it('"Newest" lists models with an unknown created date last, in name order', async () => {
+      const user = userEvent.setup()
+      const byName = (name: string) => mockModels.find((m) => m.name === name)!
+      const models = [
+        { ...byName('GPT-4'), created: 0 },
+        { ...byName('Claude 3 Opus'), created: 0 },
+        byName('Llama 3 70B'),
+      ]
+      render(<ModelSelector models={models} onChange={vi.fn()} sortOrder="created" />)
+      await user.click(screen.getByRole('combobox'))
+
+      expect(optionNames()).toEqual(['Llama 3 70B', 'Claude 3 Opus', 'GPT-4'])
+    })
   })
 
   describe('Search', () => {
@@ -665,6 +688,30 @@ describe('ModelSelector', () => {
       expect(modelNames[2]).toHaveTextContent('Old Model')
     })
 
+    it('an unparseable deprecation date is neither hidden by showDeprecated={false} nor flagged', async () => {
+      const user = userEvent.setup()
+      const unparseable: TextModel = {
+        ...futureDeprecatedModel,
+        id: 'unparseable',
+        name: 'Unparseable Date',
+        deprecation: { date: 'soon' },
+      }
+      render(
+        <ModelSelector
+          models={[unparseable, activeModel, deprecatedModel]}
+          showDeprecated={false}
+          onChange={vi.fn()}
+        />,
+      )
+
+      await user.click(screen.getByRole('combobox'))
+
+      const option = screen.getByRole('option', { name: /Unparseable Date/ })
+      expect(option).toHaveClass('oms-deprecating')
+      expect(option).not.toHaveClass('oms-deprecated')
+      expect(screen.queryByText('Old Model')).not.toBeInTheDocument()
+    })
+
     it('deprecation boundary is captured once at mount (no flicker on re-open)', async () => {
       // Regression guard: previously the component refreshed its `now` reference
       // every time the popover opened (useEffect on `open`). That caused models
@@ -705,6 +752,10 @@ describe('ModelSelector', () => {
         // If `now` were refreshed on open, the future-deprecated model would
         // now be past-deprecated and filtered out. Stable `now` keeps it visible.
         expect(screen.getByText('Future Deprecated')).toBeInTheDocument()
+        // The row reads the selector's clock too, so it still says "Deprecating".
+        const option = screen.getByRole('option', { name: /Future Deprecated/ })
+        expect(option).toHaveClass('oms-deprecating')
+        expect(option).not.toHaveClass('oms-deprecated')
       } finally {
         globalThis.Date = RealDate
       }

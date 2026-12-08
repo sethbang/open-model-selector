@@ -20,6 +20,7 @@
 import { describe, it, expect } from 'vitest'
 import type { TextModel } from '../../types'
 import { defaultModelNormalizer, defaultResponseExtractor } from './index'
+import { inferProviderFamily } from './provider-families'
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
@@ -588,19 +589,60 @@ describe('Per-provider shape assertions', () => {
     expect(model.created).toBe(1686588896)
   })
 
-  it('Mistral: top-level name/description/type, max_context_length ignored (uses context_length/window)', () => {
+  it('Mistral: max_context_length is read as context_length', () => {
     const model = asText({
       id: 'mistral-medium-2505',
       type: 'base',
       owned_by: 'mistralai',
       name: 'mistral-medium-2505',
       description: 'Our frontier-class multimodal model released May 2025.',
+      max_context_length: 131072,
     })
+    expect(model.context_length).toBe(131072)
     expect(model.id).toBe('mistral-medium-2505')
     expect(model.name).toBe('mistral-medium-2505')
     expect(model.description).toBe('Our frontier-class multimodal model released May 2025.')
     expect(model.provider).toBe('mistralai')
     expect(model.is_favorite).toBe(false)
+  })
+
+  it('display_name is used when name is absent', () => {
+    expect(
+      defaultModelNormalizer({ id: 'models/gemini-2.5-pro', display_name: 'Gemini 2.5 Pro' }).name,
+    ).toBe('Gemini 2.5 Pro')
+    expect(
+      defaultModelNormalizer({
+        id: 'meta-llama/Llama-3.3-70B-Instruct-Turbo',
+        type: 'chat',
+        display_name: 'Llama 3.3 70B Instruct Turbo',
+      }).name,
+    ).toBe('Llama 3.3 70B Instruct Turbo')
+  })
+
+  it('name wins over display_name', () => {
+    expect(
+      defaultModelNormalizer({ id: 'x-1', name: 'Real Name', display_name: 'Other' }).name,
+    ).toBe('Real Name')
+  })
+
+  it('an empty display_name falls back to the id', () => {
+    expect(
+      defaultModelNormalizer({ id: 'acme/Model-1', type: 'video', display_name: '' }).name,
+    ).toBe('acme/Model-1')
+  })
+
+  it('Mistral max_context_length becomes context_length', () => {
+    expect(asText({ id: 'mistral-large-latest', max_context_length: 256000 }).context_length).toBe(
+      256000,
+    )
+  })
+
+  it('context_length wins over context_window and max_context_length', () => {
+    expect(
+      asText({ id: 'x-1', context_length: 1, context_window: 2, max_context_length: 3 })
+        .context_length,
+    ).toBe(1)
+    expect(asText({ id: 'x-1', context_window: 2, max_context_length: 3 }).context_length).toBe(2)
   })
 
   it('Together: provider extracted from slash-prefixed id', () => {
@@ -654,20 +696,20 @@ describe('Per-provider shape assertions', () => {
       id: 'gpt-oss-120b',
       owned_by: 'Cerebras',
     })
-    expect(model.provider).toBe('Cerebras')
+    // Cerebras names itself as owner; the response's vendor wins over the family table.
+    expect(model.provider).toBe('cerebras')
     expect(model.context_length).toBeUndefined()
     expect(model.pricing.prompt).toBeUndefined()
     expect(model.is_favorite).toBe(false)
   })
 
-  it('DeepSeek: minimal shape with missing `created` gets a fallback timestamp', () => {
-    const before = Math.floor(Date.now() / 1000) - 1
+  it('DeepSeek: missing created is 0', () => {
     const model = asText({
       id: 'deepseek-chat',
       owned_by: 'deepseek',
     })
     expect(model.provider).toBe('deepseek')
-    expect(model.created).toBeGreaterThanOrEqual(before)
+    expect(model.created).toBe(0)
   })
 
   it('Nvidia: slash-prefixed id extracts provider as org slug', () => {
@@ -689,7 +731,8 @@ describe('Per-provider shape assertions', () => {
         completion: '0.00000059',
       },
     })
-    expect(model.provider).toBe('no-reply@sambanova.ai')
+    // An email is never a provider, so only the family table can name one ('' in 0.5.0).
+    expect(model.provider).toBe(inferProviderFamily('ALLaM-7B-Instruct-preview') ?? '')
     expect(model.pricing.prompt).toBeCloseTo(2.2e-7)
     expect(model.pricing.completion).toBeCloseTo(5.9e-7)
   })
@@ -726,13 +769,12 @@ describe('Per-provider shape assertions', () => {
     expect(model.pricing.completion).toBeUndefined()
   })
 
-  it('Google AI: models/ prefix in id does not confuse provider extraction', () => {
+  it('Google AI: the models/ id prefix is not a provider', () => {
     const model = asText({
       id: 'models/gemini-2.5-flash',
       owned_by: 'google',
     })
-    // Slash-split wins: provider becomes 'models' — documented quirk.
-    expect(model.provider).toBe('models')
+    expect(model.provider).toBe('google')
     expect(model.id).toBe('models/gemini-2.5-flash')
   })
 })

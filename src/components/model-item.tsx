@@ -9,13 +9,15 @@ import {
   formatAudioPrice,
   formatDuration,
 } from '../utils/format'
-import { cn, isDeprecated } from '../utils/helpers'
+import { cn } from '../utils/helpers'
 import { ModelTooltip } from './model-tooltip'
 import { Check, Star, Eye, Brain, Code, Volume2, AlertTriangle } from './icons'
 
 interface ModelItemProps {
   model: AnyModel
   isSelected: boolean
+  /** Whether the deprecation date is past by the selector's clock. Ignored without a date. */
+  deprecatedPast: boolean
   onSelect: (value: string) => void
   onToggleFavorite: (id: string) => void
 }
@@ -28,6 +30,7 @@ interface ModelItemProps {
  */
 export function areModelItemPropsEqual(prev: ModelItemProps, next: ModelItemProps): boolean {
   if (prev.isSelected !== next.isSelected) return false
+  if (prev.deprecatedPast !== next.deprecatedPast) return false
   if (prev.onSelect !== next.onSelect) return false
   if (prev.onToggleFavorite !== next.onToggleFavorite) return false
 
@@ -48,17 +51,23 @@ export function areModelItemPropsEqual(prev: ModelItemProps, next: ModelItemProp
 
 function renderInlineMeta(model: AnyModel): React.ReactNode {
   const parts: React.ReactNode[] = []
+  // A separator goes only between parts, so the meta never starts with one.
+  const separator = (key: string) => {
+    if (parts.length > 0) parts.push(<span key={key} className="oms-item-meta-separator" />)
+  }
 
-  // Provider is always shown
-  parts.push(
-    <span key="prov" className="oms-truncate">
-      {model.provider}
-    </span>,
-  )
+  // The provider is shown when known; '' means unknown.
+  if (model.provider) {
+    parts.push(
+      <span key="prov" className="oms-truncate">
+        {model.provider}
+      </span>,
+    )
+  }
 
   if (model.type === 'text' || model.type === 'rerank') {
     if (model.context_length != null && model.context_length > 0) {
-      parts.push(<span key="sep-ctx" className="oms-item-meta-separator" />)
+      separator('sep-ctx')
       parts.push(<span key="ctx">{formatContextLength(model.context_length)}</span>)
     }
     const caps = model.capabilities
@@ -85,12 +94,12 @@ function renderInlineMeta(model: AnyModel): React.ReactNode {
       )
   } else if (model.type === 'image') {
     if (model.pricing.generation != null) {
-      parts.push(<span key="sep-price" className="oms-item-meta-separator" />)
+      separator('sep-price')
       parts.push(<span key="price">{formatFlatPrice(model.pricing.generation)}</span>)
     }
   } else if (model.type === 'video') {
     if (model.constraints?.durations && model.constraints.durations.length > 0) {
-      parts.push(<span key="sep-dur" className="oms-item-meta-separator" />)
+      separator('sep-dur')
       parts.push(<span key="dur">{formatDuration(model.constraints.durations)}</span>)
     }
     if (model.constraints?.audio) {
@@ -103,22 +112,22 @@ function renderInlineMeta(model: AnyModel): React.ReactNode {
     }
   } else if (model.type === 'inpaint') {
     if (model.pricing.generation != null) {
-      parts.push(<span key="sep-price" className="oms-item-meta-separator" />)
+      separator('sep-price')
       parts.push(<span key="price">{formatFlatPrice(model.pricing.generation)}</span>)
     }
   } else if (model.type === 'tts') {
     if (model.voices && model.voices.length > 0) {
-      parts.push(<span key="sep-voices" className="oms-item-meta-separator" />)
+      separator('sep-voices')
       parts.push(<span key="voices">{model.voices.length} voices</span>)
     }
   } else if (model.type === 'asr') {
     if (model.pricing.per_audio_second != null) {
-      parts.push(<span key="sep-price" className="oms-item-meta-separator" />)
+      separator('sep-price')
       parts.push(<span key="price">{formatAudioPrice(model.pricing.per_audio_second)}</span>)
     }
   } else if (model.type === 'upscale') {
     if (model.pricing.generation != null) {
-      parts.push(<span key="sep-price" className="oms-item-meta-separator" />)
+      separator('sep-price')
       parts.push(<span key="price">{formatFlatPrice(model.pricing.generation)}</span>)
     }
   }
@@ -129,18 +138,20 @@ function renderInlineMeta(model: AnyModel): React.ReactNode {
 export const ModelItem = React.memo(function ModelItem({
   model,
   isSelected,
+  deprecatedPast: flaggedPast,
   onSelect,
   onToggleFavorite,
 }: ModelItemProps) {
-  const deprecatedPast = model.deprecation ? isDeprecated(model.deprecation.date) : false
-  const deprecatingFuture = model.deprecation && !deprecatedPast
+  // The selector decides past or future with its own clock; the row only reads the flag.
+  const deprecatedPast = !!model.deprecation && flaggedPast
+  const deprecatingFuture = !!model.deprecation && !deprecatedPast
 
   const itemClass = cn(deprecatedPast && 'oms-deprecated', deprecatingFuture && 'oms-deprecating')
 
   return (
     <CommandPrimitive.Item
       value={model.id}
-      keywords={[model.name, model.provider, model.type]}
+      keywords={[model.name, model.provider, model.type].filter(Boolean)}
       onSelect={() => onSelect(model.id)}
       className={itemClass || undefined}
     >
@@ -148,7 +159,7 @@ export const ModelItem = React.memo(function ModelItem({
         <div className="oms-item-left">
           <Check className="oms-icon" style={{ opacity: isSelected ? 1 : 0 }} />
 
-          <ModelTooltip model={model}>
+          <ModelTooltip model={model} deprecatedPast={deprecatedPast}>
             <span className="oms-item-name">
               {/* Wrap the model name so the text truncates with ellipsis
                   instead of clipping the badge next to it. */}

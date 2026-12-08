@@ -179,6 +179,8 @@ export function defaultModelNormalizer(raw: Record<string, unknown>): AnyModel {
 
 export { extractBaseFields, toNum, toBool, toStr, toStrArray } from './base'
 export { inferTypeFromId, MODEL_ID_TYPE_PATTERNS } from './type-inference'
+export { PROVIDER_FAMILIES } from './provider-families'
+export { clearSharedCreated } from './shared-created'
 // TYPE_ALIASES is exported inline above
 export { normalizeTextModel } from './text'
 export { normalizeImageModel } from './image'

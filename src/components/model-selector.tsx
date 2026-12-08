@@ -5,9 +5,10 @@ import { Command as CommandPrimitive, useCommandState } from 'cmdk'
 import * as PopoverPrimitive from '@radix-ui/react-popover'
 import type { AnyModel, ModelType, ModelTypeFilter } from '../types'
 import { buildSearchIndex, createModelFilter } from './model-search'
+import { compareNewest } from './model-sort'
 import { useModels, type UseModelsProps } from '../hooks/use-models'
 import { useStableCallback } from '../hooks/use-stable-callback'
-import { cn } from '../utils/helpers'
+import { cn, isDeprecated } from '../utils/helpers'
 import { rethrowUnlessMissingProcess } from '../utils/env'
 import { ModelItem } from './model-item'
 import { PortalContainerContext } from './portal-context'
@@ -296,6 +297,7 @@ export interface ModelSelectorProps {
    * Whether to show deprecated models. Default: true.
    * When false, models with deprecation.date in the past are hidden.
    * Models with future deprecation dates are always shown with a warning.
+   * An unparseable date is never past, so it is never hidden.
    */
   showDeprecated?: boolean
 
@@ -435,9 +437,10 @@ export const ModelSelector = React.forwardRef<HTMLDivElement, ModelSelectorProps
     // Stable "now" reference for deprecation checks. Captured once at mount to
     // avoid cascading memo invalidations on every popover open; sessions long
     // enough to straddle a deprecation boundary are rare in practice, so the
-    // trade-off favors stable identity over "freshness" on each open.
-    const nowRef = React.useRef<Date | null>(null)
-    if (nowRef.current === null) nowRef.current = new Date()
+    // trade-off favors stable identity over "freshness" on each open. The list
+    // filter, the deprecated-last split and every row read this one clock.
+    const nowRef = React.useRef<number | null>(null)
+    if (nowRef.current === null) nowRef.current = Date.now()
     const now = nowRef.current
 
     // When consumer provides models, disable the internal fetch by withholding baseUrl
@@ -518,7 +521,7 @@ export const ModelSelector = React.forwardRef<HTMLDivElement, ModelSelectorProps
     // Pre-filter catalog: merged + favorites-overlaid + deprecation-filtered +
     // sorted + deprecated-last. The in-menu type filter applies AFTER this, so
     // the filter menu's options are derived from the full pre-filter catalog.
-    const preFilterModels = React.useMemo(() => {
+    const { list: preFilterModels, pastIds } = React.useMemo(() => {
       const map = new Map<string, AnyModel>()
 
       // Merge provided models and fetched models, dedupe by ID
@@ -537,6 +540,13 @@ export const ModelSelector = React.forwardRef<HTMLDivElement, ModelSelectorProps
 
       let list = Array.from(map.values())
 
+      // Ids whose deprecation date is past by the mount-time clock. An unparseable
+      // date is never past, so it is neither hidden nor moved nor flagged.
+      const pastIds = new Set<string>()
+      for (const m of list) {
+        if (m.deprecation && isDeprecated(m.deprecation.date, now)) pastIds.add(m.id)
+      }
+
       // `type` locks the list to one model type, for static models as well as fetched ones.
       if (type !== undefined) {
         list = list.filter((m) => m.type === type)
@@ -544,15 +554,12 @@ export const ModelSelector = React.forwardRef<HTMLDivElement, ModelSelectorProps
 
       // Filter out deprecated models (past date) when showDeprecated is false
       if (!showDeprecated) {
-        list = list.filter((m) => {
-          if (!m.deprecation) return true
-          return new Date(m.deprecation.date) >= now
-        })
+        list = list.filter((m) => !pastIds.has(m.id))
       }
 
       // Sort
       if (sortOrder === 'created') {
-        list.sort((a, b) => b.created - a.created)
+        list.sort(compareNewest)
       } else {
         list.sort((a, b) => (a.name || a.id).localeCompare(b.name || b.id))
       }
@@ -561,14 +568,14 @@ export const ModelSelector = React.forwardRef<HTMLDivElement, ModelSelectorProps
       const nonDeprecated: AnyModel[] = []
       const deprecated: AnyModel[] = []
       for (const m of list) {
-        if (m.deprecation && new Date(m.deprecation.date) < now) {
+        if (pastIds.has(m.id)) {
           deprecated.push(m)
         } else {
           nonDeprecated.push(m)
         }
       }
 
-      return [...nonDeprecated, ...deprecated]
+      return { list: [...nonDeprecated, ...deprecated], pastIds }
     }, [
       models,
       fetchedModels,
@@ -673,9 +680,11 @@ export const ModelSelector = React.forwardRef<HTMLDivElement, ModelSelectorProps
               ) : selectedModel ? (
                 <span className="oms-truncate oms-flex-row oms-items-center oms-gap-2">
                   <span className="oms-truncate">{selectedModel.name}</span>
-                  <span className="oms-muted oms-text-xxs oms-truncate">
-                    ({selectedModel.provider})
-                  </span>
+                  {selectedModel.provider ? (
+                    <span className="oms-muted oms-text-xxs oms-truncate">
+                      ({selectedModel.provider})
+                    </span>
+                  ) : null}
                 </span>
               ) : (
                 <span className="oms-muted">{placeholder}</span>
@@ -778,6 +787,7 @@ export const ModelSelector = React.forwardRef<HTMLDivElement, ModelSelectorProps
                             key={model.id}
                             model={model}
                             isSelected={value === model.id}
+                            deprecatedPast={pastIds.has(model.id)}
                             onSelect={handleModelSelect}
                             onToggleFavorite={handleToggleFavorite}
                           />
@@ -791,6 +801,7 @@ export const ModelSelector = React.forwardRef<HTMLDivElement, ModelSelectorProps
                           key={model.id}
                           model={model}
                           isSelected={value === model.id}
+                          deprecatedPast={pastIds.has(model.id)}
                           onSelect={handleModelSelect}
                           onToggleFavorite={handleToggleFavorite}
                         />

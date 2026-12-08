@@ -412,7 +412,7 @@ The `BaseModel` interface includes these fields shared by all types:
 - `id: string`
 - `name: string`
 - `provider: string`
-- `created: number` (Unix timestamp)
+- `created: number` (Unix timestamp in seconds; `0` when unknown)
 - `type: ModelType`
 - `description?: string`
 - `privacy?: "private" | "anonymized"`
@@ -509,7 +509,7 @@ const myNormalizer: ModelNormalizer = (raw): AnyModel => ({
   name: raw.display_name as string,
   provider: raw.org as string,
   type: "text",
-  created: Date.now() / 1000,
+  created: Number(raw.released_at) || 0, // 0 means unknown
   is_favorite: false,
   context_length: Number(raw.max_tokens) || 128000,
   pricing: {

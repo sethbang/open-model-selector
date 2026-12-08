@@ -1,4 +1,5 @@
 import type { BaseModel } from '../../types'
+import { inferProviderFamily } from './provider-families'
 
 /** Safely coerce an unknown value to a number. Returns undefined for non-numeric/NaN. */
 export function toNum(v: unknown): number | undefined {
@@ -32,13 +33,14 @@ export function extractBaseFields(raw: Record<string, unknown>): Omit<BaseModel,
   const id = (raw.id as string) || (raw.model_id as string) || ''
   if (!id) throw new Error('Model missing required id field')
 
-  const provider = id.includes('/') ? id.split('/')[0] : (raw.owned_by as string) || 'Unknown'
+  const provider = explicitProvider(raw) ?? inferProviderFamily(id) ?? ''
 
   return {
     id,
-    name: toStr(spec?.name) || toStr(raw.name) || id,
+    name: toStr(spec?.name) || toStr(raw.name) || toStr(raw.display_name) || id,
     provider,
-    created: toNum(raw.created) ?? Math.floor(Date.now() / 1000),
+    // `released` is the model's release date where a provider sends both; 0 means unknown.
+    created: toNum(raw.released) ?? toNum(raw.created) ?? 0,
     description: toStr(spec?.description) || toStr(raw.description) || undefined,
     // Venice-specific fields — always nested under model_spec, never top-level
     betaModel: toBool(spec?.betaModel) ?? toBool(raw.betaModel),
@@ -46,21 +48,67 @@ export function extractBaseFields(raw: Record<string, unknown>): Omit<BaseModel,
     offline: toBool(spec?.offline) ?? toBool(raw.offline),
     modelSource: toStr(spec?.modelSource) ?? toStr(raw.modelSource),
     traits: toStrArray(spec?.traits) ?? toStrArray(raw.traits),
-    // Deprecation info — lifecycle field, can appear on any model type.
-    deprecation: toDeprecation(spec?.deprecation),
+    // Deprecation info — lifecycle field, can appear on any model type. The first of
+    // Venice's model_spec.deprecation, OpenAI's shutdown_date, OpenRouter's expiration_date,
+    // Vercel's deprecated_at (epoch ms) and Mistral's deprecation. Strings are kept as sent.
+    deprecation:
+      toDeprecation(spec?.deprecation) ??
+      toDateObj(raw.shutdown_date) ??
+      toDateObj(raw.expiration_date) ??
+      fromEpochMs(raw.deprecated_at) ??
+      toDateObj(raw.deprecation) ??
+      toDeprecation(raw.deprecation),
     // CLIENT-SIDE OVERLAY: is_favorite is never returned by any API.
     is_favorite: false,
   }
+}
+
+// Values that name an account, a host placeholder or a path segment, never a vendor.
+const NOT_A_PROVIDER = new Set(['system', 'openai-internal', 'models'])
+const ACCOUNT_ID = /^(user|org|acct)[-_]/
+
+/** A provider slug from one candidate value, or undefined when it is unusable: empty,
+ *  an account id, an email, or a placeholder such as `system`. Strips one leading `~`
+ *  (OpenRouter's alias marker), lowercases and joins words with `-`. */
+function toProviderSlug(v: unknown): string | undefined {
+  const s = toStr(v)?.trim().replace(/^~/, '')
+  if (!s) return undefined
+  const lower = s.toLowerCase()
+  if (NOT_A_PROVIDER.has(lower) || ACCOUNT_ID.test(lower) || lower.includes('@')) return undefined
+  return lower.replace(/[\s_]+/g, '-')
+}
+
+/** The vendor a response names for a model: the first usable value of the id's
+ *  `vendor/` prefix, `organization` and `owned_by`. Undefined when none is usable. */
+export function explicitProvider(raw: Record<string, unknown>): string | undefined {
+  const id = toStr(raw.id) || toStr(raw.model_id) || ''
+  const slash = id.indexOf('/')
+  return (
+    (slash > 0 ? toProviderSlug(id.slice(0, slash)) : undefined) ??
+    toProviderSlug(raw.organization) ??
+    toProviderSlug(raw.owned_by)
+  )
 }
 
 function toPrivacy(v: unknown): 'private' | 'anonymized' | undefined {
   return v === 'private' || v === 'anonymized' ? v : undefined
 }
 
+/** `{ date }` for a non-empty string, undefined otherwise. */
+function toDateObj(v: unknown): { date: string } | undefined {
+  return typeof v === 'string' && v.trim() !== '' ? { date: v } : undefined
+}
+
+/** `{ date }` from an object with a non-empty string `date`, undefined otherwise. */
 function toDeprecation(v: unknown): { date: string } | undefined {
-  if (v && typeof v === 'object') {
-    const d = (v as { date?: unknown }).date
-    if (typeof d === 'string') return { date: d }
-  }
-  return undefined
+  return v && typeof v === 'object' ? toDateObj((v as { date?: unknown }).date) : undefined
+}
+
+// The largest epoch-ms value a Date can hold; toISOString() throws past it.
+const MAX_DATE_MS = 8.64e15
+
+/** `{ date }` as an ISO string from a positive epoch-ms number, undefined otherwise. */
+function fromEpochMs(v: unknown): { date: string } | undefined {
+  if (typeof v !== 'number' || !Number.isFinite(v) || v <= 0 || v > MAX_DATE_MS) return undefined
+  return { date: new Date(v).toISOString() }
 }

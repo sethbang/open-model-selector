@@ -74,6 +74,20 @@ function clampDeprecation(dep, capturedAt) {
   return out
 }
 
+/** Clamps a top-level date with the same rule: a string to PAST_DATE or FUTURE_DATE, an
+ *  epoch-ms number to their ms values. Anything else (null, empty) passes through. */
+function clampDateField(v, capturedAt) {
+  const cutoff = Date.parse(capturedAt)
+  if (typeof v === 'string' && v) return Date.parse(v) <= cutoff ? PAST_DATE : FUTURE_DATE
+  if (typeof v === 'number' && Number.isFinite(v) && v > 0) {
+    return Date.parse(v <= cutoff ? PAST_DATE : FUTURE_DATE)
+  }
+  return v
+}
+
+// OpenAI's shutdown_date, OpenRouter's expiration_date and Vercel's deprecated_at (epoch ms).
+const DATE_FIELDS = ['shutdown_date', 'expiration_date', 'deprecated_at']
+
 function loadBaseRows() {
   const seen = new Set()
   const rows = []
@@ -91,6 +105,9 @@ function loadBaseRows() {
       seen.add(id)
       const row = { ...raw }
       if (row.deprecation) row.deprecation = clampDeprecation(row.deprecation, capturedAt)
+      for (const field of DATE_FIELDS) {
+        if (field in row) row[field] = clampDateField(row[field], capturedAt)
+      }
       if (row.model_spec?.deprecation) {
         row.model_spec = {
           ...row.model_spec,

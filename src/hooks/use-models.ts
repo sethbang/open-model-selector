@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef, useMemo } from 'react'
 import type { ModelType, AnyModel } from '../types'
 import {
+  clearSharedCreated,
   defaultModelNormalizer,
   defaultResponseExtractor,
   type ModelNormalizer,
@@ -41,6 +42,8 @@ export interface UseModelsResult {
 /**
  * Fetches and normalizes AI models from an OpenAI-compatible `/models` endpoint.
  * Handles loading state, errors, abort/timeout, and optional client-side type filtering.
+ * When a response of 10 or more models gives every model the same `created`, that
+ * placeholder is cleared to `0` (unknown); see `clearSharedCreated`.
  *
  * @example
  * ```ts
@@ -166,7 +169,7 @@ export function useModels(props: UseModelsProps): UseModelsResult {
         }
 
         if (isMounted) {
-          setAllModels(normalized)
+          setAllModels(clearSharedCreated(normalized))
           setError(null)
         }
       } catch (err) {

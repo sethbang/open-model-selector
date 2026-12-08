@@ -717,14 +717,14 @@ const imageModel = normalizeImageModel(rawApiObject) // → ImageModel
 
 `defaultModelNormalizer` uses a **6-tier type resolution strategy** to correctly classify models across providers with different metadata formats:
 
-| Tier | Strategy                                                                                          | Providers                    |
-| ---- | ------------------------------------------------------------------------------------------------- | ---------------------------- |
-| 1    | Direct match against canonical types (`text`, `image`, `rerank`, etc.)                            | Venice                       |
-| 2    | Non-text alias mapping (e.g. `"audio"`→`"tts"`, `"transcribe"`→`"asr"`, `"reranking"`→`"rerank"`) | Together AI, Vercel          |
-| 3    | Architecture-based inference from `output_modalities`                                             | OpenRouter                   |
-| 4    | Heuristic pattern matching on model ID                                                            | OpenAI, Nvidia, Helicone     |
-| 5    | Text-aliased type (e.g. `"chat"`→`"text"`, `"base"`→`"text"`)                                     | Together AI, Mistral, Vercel |
-| 6    | Default to `"text"`                                                                               | All                          |
+| Tier | Strategy                                                                                                                                                                                                                                     | Providers                          |
+| ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
+| 1    | Direct match against canonical types (`text`, `image`, `rerank`, etc.)                                                                                                                                                                       | Venice                             |
+| 2    | Non-text alias mapping (e.g. `"audio"`→`"tts"`, `"transcribe"`→`"asr"`, `"reranking"`→`"rerank"`, Vercel's `"transcription"`→`"asr"` and `"speech"`→`"tts"`)                                                                                 | Together AI, Vercel                |
+| 3    | Output-modality inference from the first of `architecture.output_modalities`, `output_modalities` and `modalities.output`. Text and image output gives `"image"` when the ID is an image ID and `"text"` otherwise, and that result is final | OpenRouter, Groq, DeepSeek, Vercel |
+| 4    | Heuristic pattern matching on model ID                                                                                                                                                                                                       | OpenAI, Nvidia, Helicone           |
+| 5    | Text-aliased type (e.g. `"chat"`→`"text"`, `"base"`→`"text"`)                                                                                                                                                                                | Together AI, Mistral, Vercel       |
+| 6    | Default to `"text"`                                                                                                                                                                                                                          | All                                |
 
 > Text aliases (Tier 5) are checked **after** the ID heuristic (Tier 4) so that e.g. Mistral's `mistral-embed` (type: `"base"`) still gets classified as `"embedding"` via its model ID rather than being swallowed by the `"base"`→`"text"` alias.
 
@@ -742,6 +742,8 @@ import { TYPE_ALIASES } from 'open-model-selector/utils'
 //   reranking: 'rerank', // Vercel AI Gateway
 //   audio: 'tts',        // Together AI (Cartesia Sonic etc.)
 //   transcribe: 'asr',   // Together AI (Whisper etc.)
+//   transcription: 'asr', // Vercel AI Gateway
+//   speech: 'tts',       // Vercel AI Gateway
 // }
 ```
 
@@ -751,7 +753,7 @@ import { TYPE_ALIASES } from 'open-model-selector/utils'
 import { ModelSelector, defaultModelNormalizer } from 'open-model-selector'
 import type { ModelNormalizer } from 'open-model-selector'
 
-const speechTypes: Record<string, string> = { speech: 'tts', dictation: 'asr' }
+const speechTypes: Record<string, string> = { voice: 'tts', dictation: 'asr' }
 
 const normalizer: ModelNormalizer = (raw) => {
   const type =
@@ -774,6 +776,7 @@ import { inferTypeFromId, MODEL_ID_TYPE_PATTERNS } from 'open-model-selector/uti
 inferTypeFromId('text-embedding-3-large') // "embedding"
 inferTypeFromId('gpt-image-2.6-flare') // "image"
 inferTypeFromId('whisper-large-v3-turbo') // "asr"
+inferTypeFromId('gpt-4o-transcribe') // "asr"
 inferTypeFromId('mixedbread-ai/mxbai-rerank-large-v2') // "rerank"
 inferTypeFromId('gpt-6.2-sol') // undefined (no match → caller defaults to "text")
 ```

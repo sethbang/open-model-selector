@@ -49,7 +49,7 @@ const PROVIDERS: Record<string, ProviderConfig> = {
     baseUrl: '/proxy/openrouter',
     hasKey: Boolean(import.meta.env.STORYBOOK_HAS_OPENROUTER_KEY),
     requiresKey: false,
-    expectedModels: '~469 (mostly text, image via the *-image-preview model ID)',
+    expectedModels: '~469 (mostly text, image for text+image output with an image model ID)',
   },
   together: {
     name: 'Together AI',
@@ -316,7 +316,7 @@ export const OpenRouterAllTypes: Story = createProviderStory('openrouter', { sho
 /** OpenRouter — Text models only. */
 export const OpenRouterTextModels: Story = createProviderStory('openrouter', { type: 'text' })
 
-/** OpenRouter — Image models only. Today these are the `*-image-preview` models, detected by ID. */
+/** OpenRouter — Image models only: models with image output and an image model ID. */
 export const OpenRouterImageModels: Story = createProviderStory('openrouter', { type: 'image' })
 
 // ─── Helicone ────────────────────────────────────────────────────────────────

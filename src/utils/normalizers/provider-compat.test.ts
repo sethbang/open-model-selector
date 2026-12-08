@@ -233,9 +233,8 @@ describe('OpenRouter architecture-based type detection', () => {
     ).toBe('text')
   })
 
-  it('image-focused multimodal model → should resolve to "image" via ID heuristic', () => {
-    // Models with both image+text output fall through architecture inference
-    // to Tier 4 ID heuristic — "image-preview" in the ID triggers image classification
+  it('image+text output with an image id resolves to image', () => {
+    // A text+image model resolves to image when its id matches the image id pattern.
     expect(
       resolvedType({
         id: 'google/gemini-3-pro-image-preview',
@@ -262,9 +261,9 @@ describe('OpenRouter architecture-based type detection', () => {
     ).toBe('text')
   })
 
-  it('text+image output model → should resolve to "text" (primary is text)', () => {
-    // Models with both text and image output are primarily text models
-    // (same logic as text+audio above). Image-only output → "image".
+  it('text+image output model with no image id → should resolve to "text"', () => {
+    // A text+image model is an image model only when its id is an image id.
+    // Image-only output → "image".
     expect(
       resolvedType({
         id: 'google/gemini-2.0-flash-exp:free',

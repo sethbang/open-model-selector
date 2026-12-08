@@ -1,8 +1,16 @@
 import type { ModelType } from '../../types'
 
+/** The image-id entry of `MODEL_ID_TYPE_PATTERNS`. The modality tier also uses it to
+ *  decide whether a text+image model is an image model. `-image` not followed by
+ *  `-to-` keeps ids like `kling-v3-pro-image-to-video` on the video pattern. */
+export const IMAGE_ID_ENTRY: [RegExp, ModelType] = [
+  /\b(gpt-image|nano-banana)\b|-image(?:-preview)?\b(?!-to-)/i,
+  'image',
+]
+
 /** Known model ID patterns for heuristic type inference.
  *  Used when the API response lacks an explicit `type` field (non-Venice providers).
- *  Exported so consumers can inspect or extend.
+ *  Exported so consumers can inspect it. Treat it as read-only.
  *
  *  Patterns are tested in order — first match wins. More specific patterns should
  *  come before broader ones (e.g. "gpt-image" before generic "image"). */
@@ -11,10 +19,10 @@ export const MODEL_ID_TYPE_PATTERNS: Array<[RegExp, ModelType]> = [
   [/re-?rank/i, 'rerank'],
   [/\b(embed|embedding|embedqa)\b/i, 'embedding'],
   [/\b(dall-e|stable-diffusion|sdxl|midjourney|flux|imagen)\b/i, 'image'],
-  [/\b(gpt-image|image-preview)\b/i, 'image'],
+  IMAGE_ID_ENTRY,
   [/\b(tts)\b/i, 'tts'],
-  [/\b(whisper|asr)\b/i, 'asr'],
-  [/\b(sora|video|wan|kling)\b/i, 'video'],
+  [/\b(whisper|asr|transcribe)\b/i, 'asr'],
+  [/\b(sora|video|wan|kling)\b(?!-detector)/i, 'video'],
   [/\b(inpaint)\b/i, 'inpaint'],
   [/\b(upscale|esrgan)\b/i, 'upscale'],
 ]

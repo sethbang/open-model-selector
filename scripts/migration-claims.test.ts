@@ -1,0 +1,243 @@
+/**
+ * Checks the runtime claims MIGRATION.md makes, one describe per section anchor.
+ * Snippets that claim a runtime result are run as shipped: loadSnippet() takes the
+ * fenced block by its `<!-- snippet: name -->` marker, transpiles it with esbuild and
+ * evaluates it with `open-model-selector` mapped to the source entries.
+ */
+import { createRequire } from 'node:module'
+
+import { describe, expect, it } from 'vitest'
+
+import * as utils from '../src/utils/index'
+import type { AnyModel } from '../src/types'
+
+const require = createRequire(import.meta.url)
+const { readFileSync, readdirSync } = require('node:fs') as {
+  readFileSync: (path: URL | string, encoding: 'utf8') => string
+  readdirSync: (path: URL | string) => string[]
+}
+const esbuild = require('esbuild') as {
+  transformSync: (
+    code: string,
+    options: { loader: 'ts' | 'tsx'; format: 'cjs'; jsx: 'automatic' },
+  ) => { code: string }
+}
+const { extractSnippets } = require('./migration-snippets.cjs') as {
+  extractSnippets: (
+    markdown: string,
+  ) => Array<{ lang: 'ts' | 'tsx'; code: string; line: number; name?: string }>
+}
+
+const MIGRATION = readFileSync(new URL('../MIGRATION.md', import.meta.url), 'utf8')
+
+const SNIPPETS = extractSnippets(MIGRATION)
+
+// The React entry is imported only when some snippet uses it, so snippets that use
+// `open-model-selector/utils` alone never load the components.
+const MODULES: Record<string, unknown> = { 'open-model-selector/utils': utils }
+if (SNIPPETS.some((s) => /from\s+['"]open-model-selector['"]/.test(s.code))) {
+  MODULES['open-model-selector'] = await import('../src/index')
+}
+
+function loadSnippet(name: string): Record<string, unknown> {
+  const snippet = SNIPPETS.find((s) => s.name === name)
+  if (!snippet) throw new Error(`MIGRATION.md has no snippet named "${name}"`)
+  const { code } = esbuild.transformSync(snippet.code, {
+    loader: snippet.lang,
+    format: 'cjs',
+    jsx: 'automatic',
+  })
+  const mod = { exports: {} as Record<string, unknown> }
+  const snippetRequire = (id: string): unknown => {
+    if (id in MODULES) return MODULES[id]
+    // Never resolve the package itself through a possibly stale dist/.
+    if (id === 'open-model-selector' || id.startsWith('open-model-selector/')) {
+      throw new Error(`snippet "${name}" imports ${id}, which the claims test does not map`)
+    }
+    return require(id)
+  }
+  new Function('require', 'module', 'exports', code)(snippetRequire, mod, mod.exports)
+  return mod.exports
+}
+
+interface DatasetFile {
+  provider: string
+  data: Record<string, unknown>[]
+}
+
+function loadDataset(): DatasetFile[] {
+  const dir = new URL('../test-fixtures/dataset/', import.meta.url)
+  return readdirSync(dir)
+    .filter((f) => f.endsWith('.json'))
+    .sort()
+    .map((f) => JSON.parse(readFileSync(new URL(f, dir), 'utf8')) as DatasetFile)
+}
+
+const typeOf = (
+  normalize: (raw: Record<string, unknown>) => AnyModel,
+  raw: Record<string, unknown>,
+) => normalize(raw).type
+
+describe('model-types', () => {
+  const { defaultModelNormalizer } = utils
+
+  // One specimen per row of the "What changed" table: [provider, raw, before, after].
+  const rows: Array<[string, Record<string, unknown>, string, string]> = [
+    ['vercel', { id: 'openai/gpt-4o-transcribe', type: 'transcription' }, 'text', 'asr'],
+    ['vercel', { id: 'elevenlabs/eleven-v3', type: 'speech' }, 'text', 'tts'],
+    [
+      'vercel',
+      {
+        id: 'google/gemini-3-pro-image',
+        type: 'language',
+        modalities: { input: ['text', 'image'], output: ['text', 'image'] },
+      },
+      'text',
+      'image',
+    ],
+    [
+      'openrouter',
+      { id: 'google/gemini-3-pro-image', architecture: { output_modalities: ['image', 'text'] } },
+      'text',
+      'image',
+    ],
+    [
+      'openrouter',
+      { id: 'openai/gpt-5.4-image-2', architecture: { output_modalities: ['image', 'text'] } },
+      'text',
+      'image',
+    ],
+    ['google-ai', { id: 'models/gemini-3-pro-image' }, 'text', 'image'],
+    ['google-ai', { id: 'models/nano-banana-pro-preview' }, 'text', 'image'],
+    ['google-ai', { id: 'models/gemini-3.5-transcribe' }, 'text', 'asr'],
+    ['openai', { id: 'gpt-4o-transcribe', owned_by: 'system' }, 'text', 'asr'],
+    ['mistral', { id: 'voxtral-mini-transcribe-3', type: 'base' }, 'text', 'asr'],
+    [
+      'groq',
+      {
+        id: 'canopylabs/orpheus-v1-english',
+        input_modalities: ['text'],
+        output_modalities: ['speech'],
+      },
+      'text',
+      'tts',
+    ],
+    ['nvidia', { id: 'nvidia/ai-synthetic-video-detector' }, 'video', 'text'],
+  ]
+
+  it.each(rows)('%s: %j now resolves to its new type', (_provider, raw, _before, after) => {
+    expect(typeOf(defaultModelNormalizer, raw)).toBe(after)
+  })
+
+  // Models the section says keep their 0.4.x type.
+  const unchanged: Array<[Record<string, unknown>, string]> = [
+    [{ id: 'openrouter/auto', architecture: { output_modalities: ['text', 'image'] } }, 'text'],
+    [
+      {
+        id: 'google/gemini-3-pro-image-preview',
+        architecture: { output_modalities: ['image', 'text'] },
+      },
+      'image',
+    ],
+    [{ id: 'baseten/bison-1', type: 'evaluation' }, 'text'],
+    [{ id: 'openai/gpt-realtime', type: 'realtime' }, 'text'],
+    [{ id: 'mistral-ocr-3', type: 'base' }, 'text'],
+    [{ id: 'models/lyria-3.5' }, 'text'],
+    [{ id: 'scaledown/extract-1', type: 'extraction' }, 'text'],
+    [{ id: 'elevenlabs-music', type: 'music' }, 'text'],
+    [{ id: 'elevenlabs-tts-multilingual-v2', type: 'music' }, 'tts'],
+    [{ id: 'clef-api', type: 'decision' }, 'text'],
+    [{ id: 'whisper-1' }, 'asr'],
+    [{ id: 'tts-1' }, 'tts'],
+    [{ id: 'bfl/flux-kontext-max', type: 'image' }, 'image'],
+    [{ id: 'cartesia/sonic', type: 'audio' }, 'tts'],
+    [{ id: 'openai/whisper-large-v3', type: 'transcribe' }, 'asr'],
+  ]
+
+  it.each(unchanged)('%j keeps its 0.4.x type %s', (raw, type) => {
+    expect(typeOf(defaultModelNormalizer, raw)).toBe(type)
+  })
+
+  it('the "Keep the old behaviour" normalizer returns each moved model to text', () => {
+    const { normalizer } = loadSnippet('model-types-keep') as {
+      normalizer: (raw: Record<string, unknown>) => AnyModel
+    }
+    for (const [provider, raw, before] of rows) {
+      // The detector is the one move the wrapper does not undo.
+      if (provider === 'nvidia') continue
+      expect(typeOf(normalizer, raw), JSON.stringify(raw)).toBe(before)
+    }
+    for (const [raw, type] of unchanged) {
+      expect(typeOf(normalizer, raw), JSON.stringify(raw)).toBe(type)
+    }
+  })
+
+  it('a model that leaves text loses its per-token price and context length', () => {
+    const { normalizer } = loadSnippet('model-types-keep') as {
+      normalizer: (raw: Record<string, unknown>) => AnyModel
+    }
+    const dataset = loadDataset()
+    const row = (provider: string, id: string) =>
+      dataset.find((d) => d.provider === provider)!.data.find((raw) => raw.id === id)!
+    // [raw, fields the 0.4.x text row showed]
+    const cases: Array<[Record<string, unknown>, Array<'price' | 'context'>]> = [
+      [row('groq', 'canopylabs/orpheus-v1-english'), ['price', 'context']],
+      [row('openrouter', 'google/gemini-3-pro-image'), ['price', 'context']],
+      [row('vercel', 'google/gemini-3-pro-image'), ['context']],
+    ]
+    const fields = (model: AnyModel) => {
+      const m = model as unknown as {
+        context_length?: number
+        pricing?: { prompt?: number }
+      }
+      return { price: m.pricing?.prompt, context: m.context_length }
+    }
+    for (const [raw, shown] of cases) {
+      const now = defaultModelNormalizer(raw)
+      const old = normalizer(raw)
+      expect(now.type).not.toBe('text')
+      expect(old.type).toBe('text')
+      for (const field of shown) {
+        expect(typeof fields(old)[field], `${raw.id} ${field}`).toBe('number')
+        expect(fields(now)[field], `${raw.id} ${field}`).toBeUndefined()
+      }
+    }
+  })
+
+  // The table's counts, checked against the committed provider dataset.
+  const counts: Record<string, Record<string, number>> = {
+    vercel: { 'text->asr': 18, 'text->tts': 20, 'text->image': 5 },
+    openrouter: { 'text->image': 7 },
+    'google-ai': { 'text->image': 6, 'text->asr': 2 },
+    openai: { 'text->asr': 7 },
+    mistral: { 'text->asr': 7 },
+    groq: { 'text->tts': 2 },
+    nvidia: { 'video->text': 1 },
+  }
+
+  it('the table counts match the dataset, and the wrapper undoes every move but one', () => {
+    const { normalizer } = loadSnippet('model-types-keep') as {
+      normalizer: (raw: Record<string, unknown>) => AnyModel
+    }
+    const seen: Record<string, Record<string, number>> = {}
+    for (const { provider, data } of loadDataset()) {
+      for (const raw of data) {
+        const now = typeOf(defaultModelNormalizer, raw)
+        const old = typeOf(normalizer, raw)
+        if (now === old) continue
+        const key = `${old}->${now}`
+        seen[provider] = { ...seen[provider], [key]: (seen[provider]?.[key] ?? 0) + 1 }
+      }
+    }
+    // The wrapper keeps the detector as text, so its move is not visible here.
+    expect(seen).toEqual(
+      Object.fromEntries(Object.entries(counts).filter(([provider]) => provider !== 'nvidia')),
+    )
+
+    const nvidia = loadDataset().find((d) => d.provider === 'nvidia')!.data
+    const videos = nvidia.filter((raw) => typeOf(defaultModelNormalizer, raw) === 'video')
+    expect(videos).toHaveLength(0)
+    const detector = nvidia.find((raw) => raw.id === 'nvidia/ai-synthetic-video-detector')!
+    expect(typeOf(defaultModelNormalizer, detector)).toBe('text')
+  })
+})

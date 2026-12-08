@@ -92,6 +92,48 @@ function ProviderBadge({ provider }: { provider: string }) {
   return provider ? <span className="oms-badge oms-badge-outline">{provider}</span> : null
 }
 
+/** The context pill next to the provider badge, or the provider badge alone when the
+ *  model has no context length. */
+function renderContextAndProvider(contextLength: number | undefined, provider: string) {
+  if (contextLength == null || contextLength <= 0) return <ProviderBadge provider={provider} />
+  return (
+    <div className="oms-flex-row oms-gap-2 oms-flex-wrap">
+      <span className="oms-badge oms-badge-secondary">
+        {formatContextLength(contextLength)} Context
+      </span>
+      <ProviderBadge provider={provider} />
+    </div>
+  )
+}
+
+/** Per-token price lines for a model that is not `text`: one line per price that is set,
+ *  with the labels the text tooltip uses. Nothing when no price is set. */
+function renderTokenPrices(pricing: {
+  prompt?: number
+  completion?: number
+  cache_input?: number
+  cache_write?: number
+}) {
+  const lines: Array<[string, number]> = []
+  if (pricing.prompt != null) lines.push(['Input:', pricing.prompt])
+  if (pricing.completion != null) lines.push(['Output:', pricing.completion])
+  if (pricing.cache_input != null) lines.push(['Cache input:', pricing.cache_input])
+  if (pricing.cache_write != null) lines.push(['Cache write:', pricing.cache_write])
+  if (lines.length === 0) return null
+  return (
+    <div className="oms-tooltip-section">
+      <div className="oms-tooltip-grid">
+        {lines.map(([label, value]) => (
+          <React.Fragment key={label}>
+            <span className="oms-tooltip-grid-label">{label}</span>
+            <span className="oms-tooltip-grid-value">{formatPrice(value)} / 1M</span>
+          </React.Fragment>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 function renderTextContent(model: AnyModel) {
   if (model.type !== 'text' && model.type !== 'rerank') return null
   const caps = model.capabilities
@@ -172,7 +214,7 @@ function renderImageContent(model: AnyModel) {
   if (model.type !== 'image') return null
   return (
     <>
-      <ProviderBadge provider={model.provider} />
+      {renderContextAndProvider(model.context_length, model.provider)}
       <div className="oms-tooltip-section">
         <div className="oms-tooltip-grid">
           {model.pricing.resolutions ? (
@@ -208,6 +250,7 @@ function renderImageContent(model: AnyModel) {
           )}
         </div>
       </div>
+      {renderTokenPrices(model.pricing)}
       {model.constraints && (
         <div className="oms-tooltip-section">
           <div className="oms-tooltip-grid">
@@ -376,12 +419,26 @@ function renderTtsContent(model: AnyModel) {
   if (model.type !== 'tts') return null
   return (
     <>
-      <ProviderBadge provider={model.provider} />
-      {model.pricing.input != null && (
+      {renderContextAndProvider(model.context_length, model.provider)}
+      {(model.pricing.input != null || model.pricing.cache_input != null) && (
         <div className="oms-tooltip-section">
           <div className="oms-tooltip-grid">
-            <span className="oms-tooltip-grid-label">Price:</span>
-            <span className="oms-tooltip-grid-value">{formatPrice(model.pricing.input)} / 1M</span>
+            {model.pricing.input != null && (
+              <>
+                <span className="oms-tooltip-grid-label">Price:</span>
+                <span className="oms-tooltip-grid-value">
+                  {formatPrice(model.pricing.input)} / 1M
+                </span>
+              </>
+            )}
+            {model.pricing.cache_input != null && (
+              <>
+                <span className="oms-tooltip-grid-label">Cache input:</span>
+                <span className="oms-tooltip-grid-value">
+                  {formatPrice(model.pricing.cache_input)} / 1M
+                </span>
+              </>
+            )}
           </div>
         </div>
       )}

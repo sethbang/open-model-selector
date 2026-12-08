@@ -93,6 +93,10 @@ function renderInlineMeta(model: AnyModel): React.ReactNode {
         </span>,
       )
   } else if (model.type === 'image') {
+    if (model.context_length != null && model.context_length > 0) {
+      separator('sep-ctx')
+      parts.push(<span key="ctx">{formatContextLength(model.context_length)}</span>)
+    }
     if (model.pricing.generation != null) {
       separator('sep-price')
       parts.push(<span key="price">{formatFlatPrice(model.pricing.generation)}</span>)
@@ -116,6 +120,10 @@ function renderInlineMeta(model: AnyModel): React.ReactNode {
       parts.push(<span key="price">{formatFlatPrice(model.pricing.generation)}</span>)
     }
   } else if (model.type === 'tts') {
+    if (model.context_length != null && model.context_length > 0) {
+      separator('sep-ctx')
+      parts.push(<span key="ctx">{formatContextLength(model.context_length)}</span>)
+    }
     if (model.voices && model.voices.length > 0) {
       separator('sep-voices')
       parts.push(<span key="voices">{model.voices.length} voices</span>)

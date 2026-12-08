@@ -212,6 +212,14 @@ describe('ModelItem', () => {
       expect(screen.getByText('128k')).toBeInTheDocument()
     })
 
+    it('renders context length for image and tts models that have one', () => {
+      renderModelItem({ ...defaultProps, model: { ...imageModel, context_length: 32768 } })
+      expect(screen.getByText('33k')).toBeInTheDocument()
+      cleanup()
+      renderModelItem({ ...defaultProps, model: { ...ttsModel, context_length: 4000 } })
+      expect(screen.getByText('4k')).toBeInTheDocument()
+    })
+
     it('renders type badge for non-text models', () => {
       renderModelItem({ ...defaultProps, model: imageModel })
       expect(screen.getByText('image')).toBeInTheDocument()

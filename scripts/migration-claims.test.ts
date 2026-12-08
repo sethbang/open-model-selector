@@ -185,7 +185,7 @@ describe('model-types', () => {
     }
     // [raw, fields the moved model keeps with the same value as the text wrapper]
     const cases: Array<[Record<string, unknown>, string[]]> = [
-      [row('groq', 'canopylabs/orpheus-v1-english'), ['context_length', 'cache_input']],
+      [row('groq', 'canopylabs/orpheus-v1-english'), ['context_length']],
       [
         row('openrouter', 'google/gemini-3-pro-image'),
         ['context_length', 'prompt', 'completion', 'cache_input'],
@@ -204,9 +204,10 @@ describe('model-types', () => {
         expect(get(now, field), `${String(raw.id)} ${field}`).toBe(get(old, field))
       }
     }
-    // Groq's per-character prompt is not a TTS input price.
+    // Groq's per-character prompt and cache price are not TTS prices.
     const orpheus = defaultModelNormalizer(row('groq', 'canopylabs/orpheus-v1-english'))
     expect((orpheus as unknown as Fields).pricing.input).toBeUndefined()
+    expect((orpheus as unknown as Fields).pricing.cache_input).toBeUndefined()
   })
 
   it('a synthetic OpenRouter text+image model with an -image id keeps its per-token prices and context length as an image model', () => {
@@ -250,7 +251,7 @@ describe('model-types', () => {
     expect(model.pricing.completion).toBeUndefined()
   })
 
-  it('a synthetic Groq speech model keeps its context length and cache price, and its prompt is not its input price', () => {
+  it('a synthetic Groq speech model keeps its context length, and its per-character prompt and cache price are not read', () => {
     const raw = {
       id: 'acme/speech-v1',
       context_length: 4000,
@@ -261,7 +262,7 @@ describe('model-types', () => {
     expect(model.type).toBe('tts')
     if (model.type !== 'tts') return
     expect(model.context_length).toBe(4000)
-    expect(model.pricing.cache_input).toBe(0.000011)
+    expect(model.pricing.cache_input).toBeUndefined()
     expect(model.pricing.input).toBeUndefined()
   })
 

@@ -389,7 +389,7 @@ The union type `AnyModel` represents any of the above.
 >
 > **`context_length` is `number | undefined`** — missing sources return `undefined` rather than a `0` sentinel. Branch on `model.context_length != null && model.context_length > 0` when reading.
 >
-> **Per-token prices and context length on image and TTS models:** `ImageModel` has the optional fields `context_length`, `pricing.prompt`, `pricing.completion`, `pricing.cache_input` and `pricing.cache_write`. `TtsModel` has the optional fields `context_length` and `pricing.cache_input`. They are read the way `normalizeTextModel` reads them, in the same units, and only when the provider sends them. Otherwise they are `undefined`. A Vercel AI Gateway or Together AI `input`/`output` price is never read as `pricing.prompt`/`pricing.completion` on an image model. The tooltip shows each of these values that is set, and the row shows the context length.
+> **Per-token prices and context length on image and TTS models:** `ImageModel` has the optional fields `context_length`, `pricing.prompt`, `pricing.completion`, `pricing.cache_input` and `pricing.cache_write`. `TtsModel` has the optional fields `context_length` and `pricing.cache_input`. They are read the way `normalizeTextModel` reads them, in the same units, whenever the provider sends them. Otherwise they are `undefined`. A TTS model gets `pricing.cache_input` only when the same `pricing` object gives it a per-token `pricing.input`. A Vercel AI Gateway or Together AI `input`/`output` price is never read as `pricing.prompt`/`pricing.completion` on an image model. The tooltip shows each of these values that is set, and the row shows the context length.
 
 #### `TextCapabilities` fields
 

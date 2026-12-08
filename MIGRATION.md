@@ -54,13 +54,13 @@ A moved model shows the fields of its new type. A model that moves to `image` or
 - `ImageModel`: `context_length`, `pricing.prompt`, `pricing.completion`, `pricing.cache_input` and `pricing.cache_write`.
 - `TtsModel`: `context_length` and `pricing.cache_input`.
 
-They are read the way the `text` normalizer reads them, in the same units. When the provider does not send one, it is `undefined`. The row shows the context length, and the tooltip shows the context length and each price that is set, as for a `text` model. In the test catalog:
+They are read the way the `text` normalizer reads them, in the same units. When the provider does not send one, it is `undefined`. A TTS model gets `pricing.cache_input` only when the same `pricing` object also gives it a per-token `pricing.input`, so a per-character price is never shown per token. A `context_length` of `0` is stored as `0`, as on a `text` model, and the row and tooltip do not show it. The row shows the context length, and the tooltip shows the context length and each price that is set, as for a `text` model. In the test catalog:
 
 - OpenRouter models with image output whose ID contains `-image`, such as `openai/gpt-5-image`, keep `pricing.prompt`, `pricing.completion`, the cache prices and `context_length`.
 - Vercel AI Gateway Gemini image models, such as `google/gemini-3-pro-image`, keep `context_length` and `pricing.cache_input`. Their `input`/`output` prices are not read on an `image` model, as in 0.4.x.
-- Groq Orpheus speech models, such as `canopylabs/orpheus-v1-english`, keep `context_length` and `pricing.cache_input`, which holds Groq's `input_cache_read` as sent. Their `prompt` is per character, so it is not read as `pricing.input`.
+- Groq Orpheus speech models, such as `canopylabs/orpheus-v1-english`, keep `context_length`. Their `prompt` and `input_cache_read` are per character, so they stay unpriced: `pricing.input` and `pricing.cache_input` are `undefined`.
 
-Image and TTS models that were never `text` also get these fields when their provider sends them, for example the context length of Vercel AI Gateway, Together AI and Mistral image and speech models.
+Models that were already `image` or `tts` in 0.4.x also get these fields when their provider sends them. Examples: Vercel AI Gateway Flux and Seedream image models get `context_length`, Vercel AI Gateway `gpt-image` models get `pricing.cache_input`, Mistral and Together AI speech models get `context_length`, and OpenRouter `-image-preview` models get `context_length`, `pricing.prompt`, `pricing.completion` and, when sent, the cache prices.
 
 A TTS model that Vercel AI Gateway prices per token shows its input price, as described in [Prices for Vercel AI Gateway and Together AI](#prices).
 
@@ -441,14 +441,14 @@ export function normalizer(raw: Record<string, unknown>): AnyModel {
 
 A `pricing` object is read as input/output when it has `input` or `output`, has neither `prompt` nor `completion`, and has no per-character, per-second or per-minute key (`speech_input_character_cost`, `speech_output_cost_per_second`, `transcription_duration_cost_per_second` or `transcribe.price_per_minute`). An object with one of those keys gives no per-token price at all. So the `model-types-keep` wrapper in [Model types](#model-types) shows no price for Vercel AI Gateway speech and transcription models priced per character or per second, as in 0.4.x. Groq Orpheus sends its per-character price as `prompt` with none of those keys, so that wrapper still shows it as a per-token price, as in 0.4.x. The fields map like this:
 
-| Sent                                 | Text and rerank models | Embedding models | Image models          | TTS models            |
-| ------------------------------------ | ---------------------- | ---------------- | --------------------- | --------------------- |
-| `input`                              | `pricing.prompt`       | `pricing.input`  | not read              | `pricing.input`       |
-| `output`                             | `pricing.completion`   | `pricing.output` | not read              | not read              |
-| `cached_input` or `input_cache_read` | `pricing.cache_input`  | not read         | `pricing.cache_input` | `pricing.cache_input` |
-| `input_cache_write`                  | `pricing.cache_write`  | not read         | `pricing.cache_write` | not read              |
+| Sent                                 | Text and rerank models | Embedding models | Image models          | TTS models                                            |
+| ------------------------------------ | ---------------------- | ---------------- | --------------------- | ----------------------------------------------------- |
+| `input`                              | `pricing.prompt`       | `pricing.input`  | not read              | `pricing.input`                                       |
+| `output`                             | `pricing.completion`   | `pricing.output` | not read              | not read                                              |
+| `cached_input` or `input_cache_read` | `pricing.cache_input`  | not read         | `pricing.cache_input` | `pricing.cache_input` (only with a per-token `input`) |
+| `input_cache_write`                  | `pricing.cache_write`  | not read         | `pricing.cache_write` | not read                                              |
 
-Image models read `pricing.prompt`, `pricing.completion`, `cache_input` or `input_cache_read`, and `cache_write` or `input_cache_write` from a `pricing` object without `input`/`output`, as `text` models do. TTS models read only the cache price from it. See [Model types](#model-types).
+Image models read `pricing.prompt`, `pricing.completion`, `cache_input` or `input_cache_read`, and `cache_write` or `input_cache_write` from a `pricing` object without `input`/`output`, as `text` models do. TTS models read no price from it. See [Model types](#model-types).
 
 All prices are USD per token, as in 0.4.x:
 
@@ -475,7 +475,7 @@ These prices are still not read in 0.5.0, so those models keep `undefined` price
 - Vercel AI Gateway image and transcription models priced per token (`input`/`output` on an `image` or `asr` model). The cache prices next to them are read on an `image` model.
 - Together AI per-megapixel image prices (`image_pixel.price_per_megapixel`).
 - Together AI example image prices (`example_price`), transcription prices (`transcribe.price_per_minute`) and audio `input`, whose unit is unknown.
-- Groq Orpheus speech `prompt`, which is per character.
+- Groq Orpheus speech `prompt` and `input_cache_read`, which are per character.
 
 ### Am I affected?
 

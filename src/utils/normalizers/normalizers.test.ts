@@ -1571,10 +1571,26 @@ describe('normalizeTtsModel: cache price and context length', () => {
     pricing: { prompt: '0.000022', input_cache_read: '0.000011' },
   }
 
-  it('keeps the cache price and context length when the provider sends them', () => {
+  it('keeps the context length, but no cache price next to a per-character prompt', () => {
     const m = normalizeTtsModel(groqSpeech)
     expect(m.context_length).toBe(4000)
-    expect(m.pricing.cache_input).toBe(0.000011)
+    expect(m.pricing.cache_input).toBeUndefined()
+    expect(
+      normalizeTtsModel({
+        id: 'acme/speech-v2',
+        output_modalities: ['speech'],
+        pricing: { prompt: '0.000022', cache_input: '0.000011' },
+      }).pricing.cache_input,
+    ).toBeUndefined()
+  })
+
+  it('keeps the cache price when the same pricing object gives a per-token input price', () => {
+    const m = normalizeTtsModel({
+      id: 'acme/speech-v3',
+      pricing: { input: '0.0000005', input_cache_read: '0.0000001' },
+    })
+    expect(m.pricing.input).toBe(5e-7)
+    expect(m.pricing.cache_input).toBe(1e-7)
   })
 
   it('still reads no input price from a top-level prompt', () => {
@@ -1583,20 +1599,29 @@ describe('normalizeTtsModel: cache price and context length', () => {
 
   it('coerces strings, drops negative cache prices and keeps zero', () => {
     expect(
-      normalizeTtsModel({ id: 's', context_window: '448', pricing: { cache_input: '-1' } }),
+      normalizeTtsModel({
+        id: 's',
+        context_window: '448',
+        pricing: { input: '0.000001', input_cache_read: '-1' },
+      }),
     ).toMatchObject({ context_length: 448, pricing: { cache_input: undefined } })
     expect(
-      normalizeTtsModel({ id: 's', pricing: { input_cache_read: 0 } }).pricing.cache_input,
+      normalizeTtsModel({ id: 's', pricing: { input: '0.000001', input_cache_read: '0.0000001' } })
+        .pricing.cache_input,
+    ).toBe(1e-7)
+    expect(
+      normalizeTtsModel({ id: 's', pricing: { input: '0.000001', input_cache_read: 0 } }).pricing
+        .cache_input,
     ).toBe(0)
   })
 
-  it('reads a Together AI cache price per million tokens', () => {
+  it('reads no cache price from a Together AI object, which gives no per-token input', () => {
     const m = normalizeTtsModel({
       id: 'acme/speech',
       pricing: { input: 65, output: 0, input_cache_read: 5, hourly: 0, finetune: 0 },
     })
     expect(m.pricing.input).toBeUndefined()
-    expect(m.pricing.cache_input).toBeCloseTo(5 / 1_000_000)
+    expect(m.pricing.cache_input).toBeUndefined()
   })
 
   it('falls back to max_context_length', () => {

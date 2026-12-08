@@ -5,7 +5,6 @@ import {
   perMillionUsd,
   readContextLength,
   readInputOutputPricing,
-  readNonTextTokenPricing,
 } from './pricing'
 
 /** Read a top-level `pricing.input` only when it is per token (Vercel AI Gateway).
@@ -26,16 +25,19 @@ export function normalizeTtsModel(raw: Record<string, unknown>): TtsModel {
   const specPricing = spec?.pricing as Record<string, unknown> | undefined
 
   // TTS pricing: spec.pricing.input.usd (per-million-token, Venice), else a per-token top-level price.
-  // The cache price and context length are read as the text normalizer reads them. A top-level
-  // `pricing.prompt` is not read as the input price (Groq Orpheus prices it per character).
+  // A top-level `pricing.prompt` is not read as the input price (Groq Orpheus prices it per
+  // character). The cache price is read only when the same top-level pricing object gives a
+  // per-token input price, so a per-character cache price is never shown per token.
+  const topInput = readPerTokenTtsInput(raw)
+  const cache_input = topInput !== undefined ? readInputOutputPricing(raw)?.cache_input : undefined
 
   return {
     ...base,
     type: 'tts',
     context_length: readContextLength(raw),
     pricing: {
-      input: specPricing ? perMillionUsd(specPricing.input) : readPerTokenTtsInput(raw),
-      cache_input: readNonTextTokenPricing(raw)?.cache_input,
+      input: specPricing ? perMillionUsd(specPricing.input) : topInput,
+      cache_input,
     },
     voices: toStrArray(spec?.voices),
   }

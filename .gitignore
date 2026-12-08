@@ -21,6 +21,7 @@ npm-debug.log*
 # Test artifacts
 coverage/
 .nyc_output/
+.vitest/
 test-fixtures/providers/
 
 # npm pack output

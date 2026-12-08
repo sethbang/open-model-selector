@@ -31,6 +31,14 @@ permissions:
 jobs:
   perf:
     runs-on: ubuntu-24.04 # pinned so budgets don't drift with runner image changes
+    # Playwright's image ships Chromium and its system libraries, so no apt-get runs.
+    # The tag must equal the playwright version in package-lock.json
+    # (scripts/ci-playwright-image.test.ts enforces it). Runs as root, which
+    # the Playwright Docker docs allow for trusted code; --ipc=host avoids
+    # Chromium shared-memory crashes.
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.2-noble
+      options: --ipc=host
     name: Perf guard (Node 24, React 19)
     timeout-minutes: 30
     steps:
@@ -43,9 +51,6 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
-
-      - name: Install Playwright browsers
-        run: npx playwright install --with-deps chromium
 
       - name: Build
         run: npm run build
@@ -62,7 +67,9 @@ jobs:
       - name: Perf guard
         # Count gates are enforced: every count matched the locally recorded
         # budgets exactly on CI (perf/README.md, "Gating").
-        run: npm run perf:guard
+        # --iterations 2 is CI-only and the floor: the runner fails any count that
+        # differs between iterations, so 1 would skip that determinism check.
+        run: npm run perf:guard -- --iterations 2
 
       - name: Upload results
         if: always()

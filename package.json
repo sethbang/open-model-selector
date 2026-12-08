@@ -56,13 +56,21 @@
     "postversion": "git push && git push --tags",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build",
-    "lint": "eslint src",
+    "lint": "eslint src scripts .storybook",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "prepare": "husky"
   },
   "lint-staged": {
     "src/**/*.{ts,tsx}": [
+      "eslint --max-warnings=0",
+      "prettier --write"
+    ],
+    "scripts/**/*.cjs": [
+      "eslint --max-warnings=0",
+      "prettier --write"
+    ],
+    ".storybook/**/*.ts": [
       "eslint --max-warnings=0",
       "prettier --write"
     ],

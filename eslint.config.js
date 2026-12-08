@@ -71,5 +71,22 @@ export default [
       'jsx-a11y/click-events-have-key-events': 'off',
     },
   },
+  {
+    // Node CommonJS scripts (run directly by Node, not bundled).
+    files: ['scripts/**/*.cjs'],
+    languageOptions: {
+      sourceType: 'commonjs',
+      globals: {
+        require: 'readonly', module: 'writable', exports: 'writable',
+        __dirname: 'readonly', __filename: 'readonly', process: 'readonly',
+        console: 'readonly', Buffer: 'readonly', URLSearchParams: 'readonly',
+        AbortController: 'readonly', setTimeout: 'readonly', clearTimeout: 'readonly',
+        fetch: 'readonly',
+      },
+    },
+    rules: {
+      '@typescript-eslint/no-require-imports': 'off',
+    },
+  },
   prettier,
 ]

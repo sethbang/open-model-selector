@@ -3,7 +3,7 @@
  * Lightweight alternative to clsx/classnames for internal use.
  */
 export function cn(...classes: (string | undefined | null | false)[]): string {
-  return classes.filter(Boolean).join(" ")
+  return classes.filter(Boolean).join(' ')
 }
 
 /** Check whether a deprecation date is in the past.
@@ -13,9 +13,7 @@ export function cn(...classes: (string | undefined | null | false)[]): string {
 export function isDeprecated(dateStr: string): boolean {
   // For date-only strings, append UTC time explicitly so every engine
   // agrees on the interpretation (guards against non-standard formats).
-  const normalized = /^\d{4}-\d{2}-\d{2}$/.test(dateStr)
-    ? dateStr + 'T00:00:00Z'
-    : dateStr
+  const normalized = /^\d{4}-\d{2}-\d{2}$/.test(dateStr) ? dateStr + 'T00:00:00Z' : dateStr
   const ts = new Date(normalized).getTime()
   return !Number.isNaN(ts) && ts < Date.now()
 }

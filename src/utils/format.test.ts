@@ -136,7 +136,13 @@ describe('formatContextLength', () => {
 // New format functions — Phase 10A
 // ═══════════════════════════════════════════════════════════════════════════
 
-import { formatFlatPrice, formatAudioPrice, formatDuration, formatResolutions, formatAspectRatios } from './format'
+import {
+  formatFlatPrice,
+  formatAudioPrice,
+  formatDuration,
+  formatResolutions,
+  formatAspectRatios,
+} from './format'
 
 describe('formatFlatPrice', () => {
   it('returns "—" for undefined', () => {

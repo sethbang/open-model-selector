@@ -22,14 +22,14 @@
  *
  */
 export function formatPrice(value: string | number | undefined | null): string {
-    if (value === undefined || value === null || value === '') return "—"
-    const num = typeof value === "string" ? parseFloat(value) : value
-    if (isNaN(num)) return "—"
-    if (num < 0) return "—"
-    if (num === 0) return "Free"
-    const perMillion = num * 1000000
-    if (perMillion < 0.01) return "$" + perMillion.toFixed(6)
-    return "$" + perMillion.toFixed(2)
+  if (value === undefined || value === null || value === '') return '—'
+  const num = typeof value === 'string' ? parseFloat(value) : value
+  if (isNaN(num)) return '—'
+  if (num < 0) return '—'
+  if (num === 0) return 'Free'
+  const perMillion = num * 1000000
+  if (perMillion < 0.01) return '$' + perMillion.toFixed(6)
+  return '$' + perMillion.toFixed(2)
 }
 
 /**
@@ -51,14 +51,14 @@ export function formatPrice(value: string | number | undefined | null): string {
  *
  */
 export function formatContextLength(tokens: number): string {
-    if (!tokens || tokens <= 0 || isNaN(tokens)) return 'N/A'
-    if (tokens < 1000) return `${Math.round(tokens)}`
-    if (tokens >= 1_000_000) {
-        const millions = tokens / 1_000_000
-        return millions % 1 === 0 ? `${millions}M` : `${millions.toFixed(1)}M`
-    }
-    const k = Math.round(tokens / 1000)
-    return `${k}k`
+  if (!tokens || tokens <= 0 || isNaN(tokens)) return 'N/A'
+  if (tokens < 1000) return `${Math.round(tokens)}`
+  if (tokens >= 1_000_000) {
+    const millions = tokens / 1_000_000
+    return millions % 1 === 0 ? `${millions}M` : `${millions.toFixed(1)}M`
+  }
+  const k = Math.round(tokens / 1000)
+  return `${k}k`
 }
 
 /**
@@ -67,8 +67,8 @@ export function formatContextLength(tokens: number): string {
  * Examples: 0.04 → "$0.04", 0.18 → "$0.18", 0 → "$0.00"
  */
 export function formatFlatPrice(usd: number | undefined | null): string {
-    if (usd === undefined || usd === null || Number.isNaN(usd)) return '—'
-    return `$${usd.toFixed(2)}`
+  if (usd === undefined || usd === null || Number.isNaN(usd)) return '—'
+  return `$${usd.toFixed(2)}`
 }
 
 /**
@@ -76,12 +76,10 @@ export function formatFlatPrice(usd: number | undefined | null): string {
  * Examples: 0.01 → "$0.01 / sec", 0.006 → "$0.006 / sec"
  */
 export function formatAudioPrice(perSecondUsd: number | undefined | null): string {
-    if (perSecondUsd === undefined || perSecondUsd === null || Number.isNaN(perSecondUsd)) return '—'
-    // Use enough decimal places to show meaningful values
-    const formatted = perSecondUsd >= 0.01
-        ? perSecondUsd.toFixed(2)
-        : perSecondUsd.toFixed(4)
-    return `$${formatted} / sec`
+  if (perSecondUsd === undefined || perSecondUsd === null || Number.isNaN(perSecondUsd)) return '—'
+  // Use enough decimal places to show meaningful values
+  const formatted = perSecondUsd >= 0.01 ? perSecondUsd.toFixed(2) : perSecondUsd.toFixed(4)
+  return `$${formatted} / sec`
 }
 
 /**
@@ -90,15 +88,15 @@ export function formatAudioPrice(perSecondUsd: number | undefined | null): strin
  * Handles both numeric strings and strings that may already have units.
  */
 export function formatDuration(durations: string[] | undefined | null): string {
-    if (!durations || durations.length === 0) return '—'
-    // Parse numeric values; filter out non-numeric entries
-    const nums = durations
-        .map(d => parseFloat(d))
-        .filter(n => !Number.isNaN(n))
-        .sort((a, b) => a - b)
-    if (nums.length === 0) return '—'
-    if (nums.length === 1) return `${nums[0]}s`
-    return `${nums[0]}s – ${nums[nums.length - 1]}s`
+  if (!durations || durations.length === 0) return '—'
+  // Parse numeric values; filter out non-numeric entries
+  const nums = durations
+    .map((d) => parseFloat(d))
+    .filter((n) => !Number.isNaN(n))
+    .sort((a, b) => a - b)
+  if (nums.length === 0) return '—'
+  if (nums.length === 1) return `${nums[0]}s`
+  return `${nums[0]}s – ${nums[nums.length - 1]}s`
 }
 
 /**
@@ -106,8 +104,8 @@ export function formatDuration(durations: string[] | undefined | null): string {
  * Examples: ["720p", "1080p", "4K"] → "720p, 1080p, 4K", [] → "—"
  */
 export function formatResolutions(resolutions: string[] | undefined | null): string {
-    if (!resolutions || resolutions.length === 0) return '—'
-    return resolutions.join(', ')
+  if (!resolutions || resolutions.length === 0) return '—'
+  return resolutions.join(', ')
 }
 
 /**
@@ -115,6 +113,6 @@ export function formatResolutions(resolutions: string[] | undefined | null): str
  * Examples: ["16:9", "9:16", "1:1"] → "16:9, 9:16, 1:1", [] → "—"
  */
 export function formatAspectRatios(ratios: string[] | undefined | null): string {
-    if (!ratios || ratios.length === 0) return '—'
-    return ratios.join(', ')
+  if (!ratios || ratios.length === 0) return '—'
+  return ratios.join(', ')
 }

@@ -1,7 +1,7 @@
 import type { BaseModel } from './base'
 
 export interface TtsPricing {
-  input?: number  // per-input-token USD
+  input?: number // per-input-token USD
 }
 
 /** A text-to-speech model with pricing and available voice options. */

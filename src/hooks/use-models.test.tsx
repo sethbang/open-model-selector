@@ -121,10 +121,7 @@ describe('useModels', () => {
     )
 
     await waitFor(() => {
-      expect(fetcher).toHaveBeenCalledWith(
-        'https://api.example.com/v1/models',
-        expect.any(Object),
-      )
+      expect(fetcher).toHaveBeenCalledWith('https://api.example.com/v1/models', expect.any(Object))
     })
   })
 
@@ -161,10 +158,7 @@ describe('useModels', () => {
     )
 
     await waitFor(() => {
-      expect(fetcher).toHaveBeenCalledWith(
-        'https://api.example.com/v1/models',
-        expect.any(Object),
-      )
+      expect(fetcher).toHaveBeenCalledWith('https://api.example.com/v1/models', expect.any(Object))
     })
   })
 
@@ -257,8 +251,7 @@ describe('useModels', () => {
     const fetcher = createFetchMock(mockApiResponse.data)
 
     const { result, rerender } = renderHook(
-      ({ baseUrl }: { baseUrl?: string }) =>
-        useModels({ baseUrl, fetcher }),
+      ({ baseUrl }: { baseUrl?: string }) => useModels({ baseUrl, fetcher }),
       { initialProps: { baseUrl: 'https://api.example.com/v1' as string | undefined } },
     )
 
@@ -306,14 +299,13 @@ describe('useModels', () => {
 
   // 12. Custom responseExtractor
   it('uses custom responseExtractor when provided', async () => {
-    const customData = [
-      { id: 'custom-model', type: 'text', name: 'Custom Model' },
-    ]
-    const fetcher = vi.fn(async () =>
-      new Response(JSON.stringify({ results: { items: customData } }), {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' },
-      }),
+    const customData = [{ id: 'custom-model', type: 'text', name: 'Custom Model' }]
+    const fetcher = vi.fn(
+      async () =>
+        new Response(JSON.stringify({ results: { items: customData } }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
     )
 
     const { result } = renderHook(() =>
@@ -321,7 +313,10 @@ describe('useModels', () => {
         baseUrl: 'https://api.example.com/v1',
         fetcher,
         responseExtractor: (body) =>
-          (body as Record<string, Record<string, unknown[]>>).results.items as Record<string, unknown>[],
+          (body as Record<string, Record<string, unknown[]>>).results.items as Record<
+            string,
+            unknown
+          >[],
       }),
     )
 
@@ -360,8 +355,7 @@ describe('useModels', () => {
     const fetcher = createFetchMock(mockApiResponse.data)
 
     const { result, rerender } = renderHook(
-      ({ baseUrl }: { baseUrl: string }) =>
-        useModels({ baseUrl, fetcher }),
+      ({ baseUrl }: { baseUrl: string }) => useModels({ baseUrl, fetcher }),
       { initialProps: { baseUrl: 'https://api.example.com/v1' } },
     )
 
@@ -474,11 +468,9 @@ describe('useModels', () => {
 
   // 19b. Rejects protocol-relative //evil.com baseUrl
   it('rejects protocol-relative //evil.com baseUrl', async () => {
-    const { result } = renderHook(() =>
-      useModels({ baseUrl: '//evil.com' })
-    );
-    expect(result.current.error!.message).toMatch(/Invalid baseUrl scheme/);
-  });
+    const { result } = renderHook(() => useModels({ baseUrl: '//evil.com' }))
+    expect(result.current.error!.message).toMatch(/Invalid baseUrl scheme/)
+  })
 
   // 20. Accepts http:// baseUrl scheme
   it('accepts http:// baseUrl scheme', async () => {
@@ -531,20 +523,18 @@ describe('useModels', () => {
     )
 
     await waitFor(() => {
-      expect(fetcher).toHaveBeenCalledWith(
-        'https://api.example.com/v1/models',
-        expect.any(Object),
-      )
+      expect(fetcher).toHaveBeenCalledWith('https://api.example.com/v1/models', expect.any(Object))
     })
   })
 
   // 23. Invalid JSON response shape (non-object/non-array)
   it('handles non-object JSON response gracefully', async () => {
-    const fetcher = vi.fn(async () =>
-      new Response(JSON.stringify('hello'), {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' },
-      }),
+    const fetcher = vi.fn(
+      async () =>
+        new Response(JSON.stringify('hello'), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
     )
 
     const { result } = renderHook(() =>
@@ -601,10 +591,7 @@ describe('useModels', () => {
     expect(result.current.models.find((m) => m.id === 'wan-video')).toBeDefined()
 
     // console.warn should have been called for the failing model
-    expect(warnSpy).toHaveBeenCalledWith(
-      expect.stringContaining('dall-e-3'),
-      expect.any(Error),
-    )
+    expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('dall-e-3'), expect.any(Error))
 
     warnSpy.mockRestore()
   })

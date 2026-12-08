@@ -178,7 +178,9 @@ async function showTooltip(user: ReturnType<typeof userEvent.setup>) {
   const trigger = screen.getByTestId('tooltip-trigger').closest('.oms-tooltip-trigger')!
   await user.hover(trigger)
   // Advance past the 200 ms open delay
-  act(() => { vi.advanceTimersByTime(250) })
+  act(() => {
+    vi.advanceTimersByTime(250)
+  })
 }
 
 // --- Tests ---
@@ -243,7 +245,9 @@ describe('ModelTooltip', () => {
 
       const trigger = screen.getByTestId('tooltip-trigger').closest('.oms-tooltip-trigger')!
       await user.unhover(trigger)
-      act(() => { vi.advanceTimersByTime(150) })
+      act(() => {
+        vi.advanceTimersByTime(150)
+      })
 
       expect(screen.queryByText(textModel.name)).not.toBeInTheDocument()
     })
@@ -864,14 +868,22 @@ describe('ModelTooltip', () => {
       const button = screen.getByTestId('tooltip-trigger')
 
       // Focus the button — React's onFocus (focusin) should bubble to the trigger wrapper
-      act(() => { button.focus() })
-      act(() => { vi.advanceTimersByTime(250) })
+      act(() => {
+        button.focus()
+      })
+      act(() => {
+        vi.advanceTimersByTime(250)
+      })
 
       expect(screen.getByText(textModel.name)).toBeVisible()
 
       // Blur the button
-      act(() => { button.blur() })
-      act(() => { vi.advanceTimersByTime(150) })
+      act(() => {
+        button.blur()
+      })
+      act(() => {
+        vi.advanceTimersByTime(150)
+      })
 
       expect(screen.queryByText(textModel.name)).not.toBeInTheDocument()
     })
@@ -907,8 +919,12 @@ describe('ModelTooltip', () => {
       const button = screen.getByTestId('tooltip-trigger')
 
       // Show via focus
-      act(() => { button.focus() })
-      act(() => { vi.advanceTimersByTime(250) })
+      act(() => {
+        button.focus()
+      })
+      act(() => {
+        vi.advanceTimersByTime(250)
+      })
       expect(screen.getByText(textModel.name)).toBeVisible()
 
       // Press Escape

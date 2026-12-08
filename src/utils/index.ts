@@ -20,10 +20,7 @@ export {
   normalizeUpscaleModel,
 } from './normalizers/index'
 
-export type {
-  ModelNormalizer,
-  ResponseExtractor,
-} from './normalizers/index'
+export type { ModelNormalizer, ResponseExtractor } from './normalizers/index'
 
 // Re-export helper utilities
 export { isDeprecated } from './helpers'

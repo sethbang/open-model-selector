@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { useState } from 'react'
+import { expect, screen, waitFor } from 'storybook/test'
 import { ModelSelector, SYSTEM_DEFAULT_VALUE } from './model-selector'
 import { TextModelSelector } from './text-model-selector'
 import { ImageModelSelector } from './image-model-selector'
@@ -1081,6 +1082,159 @@ export const TypeFilter: Story = {
         </p>
       </>
     )
+  },
+}
+
+// ─── Large List ──────────────────────────────────────────────────────────────
+
+const LARGE_LIST_SIZE = 1000
+const LARGE_LIST_SOURCE: AnyModel[] = [
+  ...MOCK_MODELS,
+  ...MOCK_IMAGE_MODELS,
+  ...MOCK_VIDEO_MODELS,
+  ...MOCK_INPAINT_MODELS,
+  ...MOCK_EMBEDDING_MODELS,
+  ...MOCK_TTS_MODELS,
+  ...MOCK_ASR_MODELS,
+  ...MOCK_UPSCALE_MODELS,
+  ...MOCK_MODELS_WITH_BADGES,
+]
+/** The mock catalog cycled to 1000 rows, with unique ids and names. */
+const LARGE_LIST_MODELS: AnyModel[] = Array.from({ length: LARGE_LIST_SIZE }, (_, i) => {
+  const base = LARGE_LIST_SOURCE[i % LARGE_LIST_SOURCE.length]!
+  const round = Math.floor(i / LARGE_LIST_SOURCE.length)
+  return { ...base, id: `${base.id}~${round}`, name: `${base.name} #${round}`, is_favorite: false }
+})
+
+/** Off-screen rows use `content-visibility: auto`; this neutralises it for comparison. */
+const CONTENT_VISIBILITY_OFF_CSS =
+  '.oms-popover-content [cmdk-item] { content-visibility: visible !important; contain-intrinsic-size: none !important; }'
+
+const nextFrames = async (count = 2) => {
+  for (let i = 0; i < count; i++) await new Promise((resolve) => requestAnimationFrame(resolve))
+}
+
+/**
+ * 1000 rows. Also a browser test: off-screen rows skip rendering via
+ * `content-visibility`, and the list must scroll, navigate and filter exactly
+ * as it does with every row rendered.
+ */
+export const LargeList: Story = {
+  render: () => {
+    const [value, setValue] = useState('')
+    return (
+      <ModelSelector
+        models={LARGE_LIST_MODELS}
+        value={value}
+        onChange={setValue}
+        storageKey="oms-story-large-list"
+      />
+    )
+  },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole('combobox'))
+    const listbox = await screen.findByRole('listbox')
+    const input = screen.getByPlaceholderText('Search models...')
+    const options = () => Array.from(listbox.querySelectorAll<HTMLElement>('[role="option"]'))
+    const modelRows = () =>
+      options().filter((el) => el.getAttribute('data-value') !== SYSTEM_DEFAULT_VALUE)
+    const isInside = (el: HTMLElement) => {
+      const row = el.getBoundingClientRect()
+      const list = listbox.getBoundingClientRect()
+      return row.top >= list.top - 1 && row.bottom <= list.bottom + 1
+    }
+    const typeAndSettle = async (query: string) => {
+      await userEvent.type(input, query)
+      await waitFor(() => expect(modelRows().length).toBeLessThan(LARGE_LIST_SIZE))
+      await nextFrames()
+      return modelRows()
+    }
+    const clearAndSettle = async () => {
+      await userEvent.clear(input)
+      await waitFor(() => expect(modelRows()).toHaveLength(LARGE_LIST_SIZE))
+      await nextFrames()
+    }
+
+    await waitFor(() => expect(modelRows()).toHaveLength(LARGE_LIST_SIZE))
+    await nextFrames()
+
+    // The rule is live on model rows (otherwise the checks below prove nothing)
+    // and not on the system-default row.
+    await expect(getComputedStyle(modelRows()[500]!).contentVisibility).toBe('auto')
+    // em resolves against the row's 11px font-size: 2.6em + 2px = 30.6px.
+    await expect(getComputedStyle(modelRows()[500]!).fontSize).toBe('11px')
+    await expect(getComputedStyle(modelRows()[500]!).containIntrinsicBlockSize).toContain('30.6px')
+    const systemRow = listbox.querySelector<HTMLElement>(`[data-value="${SYSTEM_DEFAULT_VALUE}"]`)!
+    await expect(getComputedStyle(systemRow).contentVisibility).toBe('visible')
+
+    // Measured on a fresh open, before any off-screen row has rendered.
+    const scrollHeightWithRule = listbox.scrollHeight
+
+    // ArrowDown x20 moves the selection and scrolls it into view at its real size.
+    const selectedIndex = () => options().findIndex((el) => el.dataset.selected === 'true')
+    const start = selectedIndex()
+    for (let i = 0; i < 20; i++) await userEvent.keyboard('{ArrowDown}')
+    await waitFor(() => expect(selectedIndex()).toBe(start + 20))
+    await nextFrames()
+    const selected = options()[start + 20]!
+    await expect(selected).toHaveAttribute('aria-selected', 'true')
+    await expect(listbox.scrollTop).toBeGreaterThan(0)
+    await expect(isInside(selected)).toBe(true)
+    await expect(selected.getBoundingClientRect().height).toBeGreaterThan(40)
+
+    // End jumps to the last row (never rendered until now) and Home back to the first.
+    // Deprecated models sort last, so End lands among badge rows. Their
+    // neighbours render a few frames after the jump; if their placeholder were
+    // shorter than their real height they would grow then and push the last
+    // row partly out of view, so wait well past that before checking.
+    await userEvent.keyboard('{End}')
+    await waitFor(() => expect(selectedIndex()).toBe(options().length - 1))
+    await nextFrames(10)
+    const last = options()[options().length - 1]!
+    await expect(last).toHaveAttribute('aria-selected', 'true')
+    await expect(last).toHaveClass('oms-deprecated')
+    // A badge row's two lines: 1.3em meta + 2px gap + 17px name line (the 13px
+    // badge plus its 4px margin) = 33.3px.
+    await expect(getComputedStyle(last).containIntrinsicBlockSize).toContain('33.3px')
+    await expect(isInside(last)).toBe(true)
+    await expect(last.getBoundingClientRect().height).toBeGreaterThan(40)
+    // Rendering the rows around the end did not change the list's height.
+    await expect(Math.abs(listbox.scrollHeight - scrollHeightWithRule)).toBeLessThanOrEqual(1)
+    await userEvent.keyboard('{Home}')
+    // Home lands on the first option overall (the system-default row sits above the models).
+    await waitFor(() => expect(selectedIndex()).toBe(0))
+    await nextFrames()
+    await expect(options()[0]).toHaveAttribute('aria-selected', 'true')
+    await expect(isInside(options()[0]!)).toBe(true)
+
+    // Typing filters and selects the first match. (The list keeps its scroll
+    // offset while filtering, with or without the rule.) Scrolled back to the
+    // top, the first match is in view and rendered at its real size.
+    const query = 'flux'
+    const matches = await typeAndSettle(query)
+    await expect(matches.length).toBeGreaterThan(0)
+    await expect(matches[0]).toHaveAttribute('aria-selected', 'true')
+    listbox.scrollTop = 0
+    await nextFrames()
+    await expect(isInside(matches[0]!)).toBe(true)
+    await expect(matches[0]!.getBoundingClientRect().height).toBeGreaterThan(40)
+    await clearAndSettle()
+
+    // Same list with every row rendered: scroll height within 1%, same matches.
+    const style = document.createElement('style')
+    style.textContent = CONTENT_VISIBILITY_OFF_CSS
+    document.head.append(style)
+    try {
+      await nextFrames()
+      await expect(getComputedStyle(modelRows()[500]!).contentVisibility).toBe('visible')
+      const scrollHeightWithout = listbox.scrollHeight
+      const drift = Math.abs(scrollHeightWithRule - scrollHeightWithout) / scrollHeightWithout
+      await expect(drift).toBeLessThan(0.01)
+      await expect(await typeAndSettle(query)).toHaveLength(matches.length)
+      await clearAndSettle()
+    } finally {
+      style.remove()
+    }
   },
 }
 

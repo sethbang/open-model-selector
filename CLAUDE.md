@@ -24,7 +24,7 @@ Node 24 is the dev/publish baseline (`.nvmrc`); CI runs Node 22 and 24 × React 
 
 Running `npm test` uses three Vitest projects configured in `vitest.config.ts`:
 
-- `unit` — Node env, matches `src/**/*.test.ts`
+- `unit` — Node env, matches `src/**/*.test.ts` and `scripts/**/*.test.ts`
 - `component` — jsdom env, matches `src/**/*.test.tsx`, setup at `vitest.component-setup.ts`
 - `storybook` — Playwright/chromium browser, runs `*.stories.tsx` as tests via `@storybook/addon-vitest`. Requires `npx playwright install chromium` locally; CI installs it explicitly.
 

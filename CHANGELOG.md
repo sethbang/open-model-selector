@@ -11,7 +11,7 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
-- **Venice inpaint pricing** — inpaint models now read their price from `model_spec.pricing.inpaint.usd` (falling back to `pricing.generation.usd`). Previously every Venice inpaint model rendered with no price. A numeric-string `usd` value is now coerced to a number via `toNum`.
+- **Venice inpaint pricing** — inpaint models now read their price from `model_spec.pricing.inpaint.usd` (falling back to `pricing.generation.usd`). Previously Venice inpaint models that report their price under `pricing.inpaint` rendered with no price. A numeric-string `usd` value is now coerced to a number via `toNum`.
 - **`toBool`, `toStr`, `toStrArray` are now exported** from both `"open-model-selector"` and `"open-model-selector/utils"`. The 0.3.0 changelog promised these exports but they were missing from the entry points.
 
 ### Changed
@@ -21,8 +21,8 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ### Internal
 
 - CI runs on Node 22 and 24 (Node 20 is EOL) across a React 18/19 matrix, plus `react-floor` (React 19.0.0) and `latest-peers` jobs. Prettier is enforced in CI; Dependabot and a weekly scheduled CI run were added.
-- Publish workflow fixed: runs on Node 24 with `npm@11` for trusted publishing (npm 12 requires Node >=22.22).
-- Component tests pass on Node >=25 (Node's webstorage global was shadowing jsdom's `localStorage`).
+- Publish workflow fixed: runs on Node 24 with `npm@11` for trusted publishing (npm 12's engines (`^22.22.2 || ^24.15.0 || >=26`) exclude some Node 22/24 minors, so the publish job pins npm 11).
+- Component tests pass on Node >=25 (verified locally; CI covers Node 22 and 24) (Node's webstorage global was shadowing jsdom's `localStorage`).
 - Tests are hermetic: no network calls, and live-provider stories are excluded from `npm test`.
 - Storybook dev proxy injects provider API keys server-side instead of baking them into the bundle.
 - `npm audit fix` (dev dependencies only).

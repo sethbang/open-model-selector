@@ -24,9 +24,12 @@ updates:
           - 'typescript-eslint'
           - '@typescript-eslint/*'
           - 'eslint-*'
-      react-types:
+      react:
         patterns:
-          - '@types/react*'
+          - 'react'
+          - 'react-dom'
+          - '@types/react'
+          - '@types/react-dom'
     ignore:
       # Peer ranges are a deliberate decision; majors are handled by hand.
       - dependency-name: react

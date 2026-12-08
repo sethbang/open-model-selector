@@ -15,7 +15,7 @@ export function normalizeInpaintModel(raw: Record<string, unknown>): InpaintMode
     ...base,
     type: 'inpaint',
     pricing: {
-      generation: toNum(inpaint?.usd ?? generation?.usd),
+      generation: toNum(inpaint?.usd) ?? toNum(generation?.usd),
     },
     constraints: constraints
       ? {

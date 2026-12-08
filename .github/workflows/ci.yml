@@ -77,7 +77,9 @@ jobs:
       - name: Build
         run: npm run build
 
-  # Catches breakage from newest upstream peers before users hit it.
+  # Deliberate early-warning / informational leg, NOT a release gate. It installs
+  # @latest peers, which may be a major outside the declared `^1` ranges
+  # (e.g. cmdk, radix), so a failure here signals upcoming work, not a broken release.
   latest-peers:
     runs-on: ubuntu-latest
     name: Latest peers (Node 24, React 19)

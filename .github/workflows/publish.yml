@@ -27,7 +27,7 @@ jobs:
           node-version: '24'
           registry-url: 'https://registry.npmjs.org'
 
-      # Trusted Publisher OIDC needs npm ≥ 11.5.1; npm 12 requires Node ≥ 24.15
+      # Trusted Publisher OIDC needs npm ≥ 11.5.1; npm 12's engines (^22.22.2 || ^24.15.0 || >=26) exclude some Node 22/24 minors, so pin npm 11
       - name: Upgrade npm
         run: npm install -g npm@11
 

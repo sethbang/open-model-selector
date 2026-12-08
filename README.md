@@ -97,7 +97,7 @@ import 'open-model-selector/styles.css'
 
 ### Node.js requirement
 
-Node.js **>=18.0.0** is required.
+Node.js **>=20** is required.
 
 ---
 
@@ -833,7 +833,7 @@ The component implements the [ARIA combobox pattern](https://www.w3.org/WAI/ARIA
 
 - Trigger button has `role="combobox"` with `aria-expanded`, `aria-haspopup="listbox"`, and `aria-controls` linking to the listbox
 - Dynamic `aria-label` reflects the current selection state
-- Search input is labeled (`aria-label="Search models"`)
+- Search input has the accessible name "Search models" (cmdk's `label`, referenced by the input's `aria-labelledby`)
 - Loading state uses `role="status"` with `aria-live="polite"`; errors use `role="alert"`
 - The search result count is announced in a polite, debounced live region
 

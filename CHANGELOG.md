@@ -7,6 +7,71 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.0] — 2026-12-08
+
+### Added
+
+- **Built-in `rerank` model type** — new `RerankModel` interface (same fields as `TextModel`) and `normalizeRerankModel`. `defaultModelNormalizer` classifies Together AI's `type: "rerank"`, Vercel AI Gateway's `type: "reranking"`, and models whose ID contains `rerank` or `re-rank` (case-insensitive), for catalogs without a `type` field such as plain OpenAI-compatible endpoints; `BAAI/bge-reranker-v2-m3` is now a reranker. The rerank pattern is checked before the embedding pattern, so an ID containing both words is classified as `rerank`. Rerank rows show a `rerank` badge and the same context/pricing metadata and tooltip as text models.
+- **Custom types in the type filter menu** — a normalizer that returns a type outside the built-in set now gets its own entry in the in-menu type filter, labelled with the raw type string. If that string collides with a built-in label (for example a custom `"Text"`), the entry reads `Text (custom)`. The chip now also shows when the catalog has one built-in type plus a custom type.
+- **`ModelTypeFilter` type export** — `ModelType | (string & {})`, the type of `typeFilter` and of `onTypeFilterChange`'s argument.
+
+### Changed
+
+- **Breaking for typed code: `ModelType` gains `'rerank'`, and `AnyModel` gains `RerankModel`.** Exhaustive `switch` statements with a `never` check and `Record<ModelType, …>` maps need a `rerank` case or key.
+- **Breaking for typed code: `typeFilter` and `onTypeFilterChange` widen to `ModelTypeFilter`.** A handler typed `(next: ModelType | null) => void`, or a `useState<ModelType | null>` setter passed directly, no longer compiles. Widen the state:
+
+  ```tsx
+  const [typeFilter, setTypeFilter] = useState<ModelTypeFilter | null>(null)
+  <ModelSelector typeFilter={typeFilter} onTypeFilterChange={setTypeFilter} … />
+  ```
+
+- **Breaking: Node.js >=20 is required** (`engines.node` was `>=18.0.0`). Node 18 is no longer supported. Node 20 is also end-of-life but still works: both entry points were smoke-tested from the packed tarball on Node 20 and 22, via `require` and `import`. CI runs Node 22 and 24.
+- **Breaking (behaviour): rerank models are no longer classified as `text`.** `type="text"` and `<TextModelSelector>` no longer list them, code that branches on `model.type === 'text'` won't see them, and a saved `value` pointing at a reranker in a text-only selector shows the placeholder. `TYPE_ALIASES.rerank` is now `'rerank'` (was `'text'`) and `reranking` is new. `MODEL_ID_TYPE_PATTERNS` gains `[/re-?rank/i, 'rerank']` as its first entry, which shifts the index of every other entry. An explicit canonical `type` (for example `"text"`), a non-text alias, or OpenRouter `architecture.output_modalities` indicating image-only or audio-only output still wins over the ID pattern; a text alias such as `"chat"` or `"language"` does not. To keep the old classification, wrap the normalizer (editing `TYPE_ALIASES` won't help, because `rerank` matches as a canonical type before aliases are checked):
+
+  ```ts
+  const normalizer: ModelNormalizer = (raw) => {
+    const m = defaultModelNormalizer(raw)
+    return m.type === 'rerank' ? { ...m, type: 'text' } : m
+  }
+  ```
+
+- **Breaking (behaviour): `type` filters a static `models` array too** (and so do `<TextModelSelector>`, `<ImageModelSelector>` and `<VideoModelSelector>`). Previously it only filtered fetched models. Static models whose `type` is missing or doesn't match, including custom types, are hidden, and a `value` outside `type` shows the placeholder.
+- **Breaking (behaviour): search ranks name, ID, provider and type matches above description matches.** These short fields are fuzzy-matched; descriptions now match when every search word appears in them (case-insensitive, any order, the model's type counts as a word), instead of being fuzzy-matched. Typing `gpt-4o` lists `openai/gpt-4o` first. Mixed queries such as `claude vision` (one word in the name, one in the description) still match. Typos, abbreviations, and spacing or punctuation differences that occur only in a description no longer match, so short queries match far fewer rows (`gpt` against 1,000 models from real provider catalogs: 734 → 264 rows), and the screen-reader result count changes accordingly. A whitespace-only search now keeps the list in its original order.
+- **Inline callbacks no longer re-render rows.** `onChange`, `onToggleFavorite`, `onSortChange` and `onTypeFilterChange` are held behind stable identities, so `useCallback` isn't needed. The latest committed render's callback is always the one called.
+
+### Fixed
+
+- **Sort and type-filter controls work when only the callback is passed.** `onSortChange` or `onTypeFilterChange` without `sortOrder` / `typeFilter` used to freeze the control; the component now also updates its own state. A nullish `sortOrder` at runtime (for example from untyped JavaScript or a cast) also leaves sorting uncontrolled; in TypeScript, pass `undefined` or omit the prop. `typeFilter={null}` remains controlled and means "All types".
+- **The search field has an accessible name** ("Search models"). cmdk points the input's `aria-labelledby` at its own label element, which overrode the `aria-label`, so the field had no name.
+- The `type` fix for static lists is listed under Changed, because it can hide models that used to show.
+
+### Performance
+
+- **Faster first open for long lists.** Model rows use `content-visibility: auto` with exact intrinsic sizes (deprecated rows are sized separately), so off-screen rows skip style, layout and paint until they scroll into view. Time from click until the list settles went from 194 → 128 ms at 1,000 models and 480 → 261 ms at 3,000, and with 4× CPU throttling from 658 → 331 ms and 1,906 → 943 ms. These are medians of 5 runs of a production build (React 19 with the profiling react-dom) in headless Chromium 159 on an Apple M1 Max; see `perf/baselines/0.3.1-local*.json` and `0.4.0-local*.json`. Browsers without support render every row as before. To opt out: `.oms-popover-content [cmdk-item][cmdk-item] { content-visibility: visible; }`. If you restyle rows (fonts or padding), also set `contain-intrinsic-size` on that selector so off-screen placeholders match your row height. First open still grows with list size, because every row is still mounted; windowing is planned for a future release.
+- **Typing is cheaper per keystroke**, mostly because search matches fewer rows (see Changed); the description check is also a plain substring test instead of a fuzzy score.
+- **Parent re-renders with fresh inline callbacks no longer re-render every row** (row renders per parent re-render: n → 0).
+- Bundle size versus 0.3.1 (gzip): main entry +0.8 KB (ESM ≈14.1 → 14.9 KB, zlib level 9), `/utils` +0.15 KB, stylesheet +0.1 KB.
+
+### Internal
+
+- Dev toolchain upgrade (Storybook 11, Vitest 5, jsdom 31, tsup 9). This is the first release built with tsup 9.
+- Normalizer tests run against a committed, scrubbed dataset of real provider `/models` responses, with snapshots of type distribution and pricing/context summaries.
+- Performance harness (`perf/`): a production build measured in Chromium, with count gates on commits, row renders, mounted rows and DOM nodes, plus a bundle-size budget (`npm run perf:size`). Runs in CI; never part of `npm test`.
+- `npm version` now pushes the release commit and its tag together (`git push --follow-tags`).
+
+### Known limitations
+
+- No consumer `filter` prop for search.
+- Custom normalizer types still need a cast, because `BaseModel.type` stays `ModelType`:
+
+  ```ts
+  const normalizer: ModelNormalizer = (raw) =>
+    ({ ...defaultModelNormalizer(raw), type: raw.kind as ModelType }) as AnyModel
+  ```
+
+- ID-based classification for other types still has known misclassifications; a broader fix is planned (rerank detection by ID is already in this release).
+- First open is still linear in the number of models; windowing is planned for a future release.
+
 ## [0.3.1] — 2026-12-07
 
 ### Fixed
@@ -136,7 +201,8 @@ Initial release of `open-model-selector`.
   - **Normalizer**: `ModelNormalizer`, `ResponseExtractor`
 - **Dual CJS/ESM output** — built with tsup, sourcemaps and `.d.ts` included
 
-[Unreleased]: https://github.com/sethbang/open-model-selector/compare/v0.3.1...HEAD
+[Unreleased]: https://github.com/sethbang/open-model-selector/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/sethbang/open-model-selector/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/sethbang/open-model-selector/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/sethbang/open-model-selector/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/sethbang/open-model-selector/compare/v0.1.0...v0.2.0

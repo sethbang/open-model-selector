@@ -41,7 +41,7 @@ const PROVIDERS: Record<string, ProviderConfig> = {
     hasKey: Boolean(import.meta.env.STORYBOOK_HAS_VENICE_KEY),
     requiresKey: false,
     queryParams: { type: 'all' },
-    expectedModels: '~98 (text, image, video, embedding, tts, asr, upscale, inpaint)',
+    expectedModels: '~448 (text, image, video, inpaint, embedding, tts, asr, upscale)',
   },
   openrouter: {
     name: 'OpenRouter',
@@ -49,7 +49,7 @@ const PROVIDERS: Record<string, ProviderConfig> = {
     baseUrl: '/proxy/openrouter',
     hasKey: Boolean(import.meta.env.STORYBOOK_HAS_OPENROUTER_KEY),
     requiresKey: false,
-    expectedModels: '~342 (mostly text, some image via architecture.output_modalities)',
+    expectedModels: '~469 (mostly text, image via the *-image-preview model ID)',
   },
   together: {
     name: 'Together AI',
@@ -57,7 +57,7 @@ const PROVIDERS: Record<string, ProviderConfig> = {
     baseUrl: '/proxy/together',
     hasKey: Boolean(import.meta.env.STORYBOOK_HAS_TOGETHER_KEY),
     requiresKey: true,
-    expectedModels: '~260 (chat, image, video, audio, embedding, moderation, rerank)',
+    expectedModels: '~274 (chat, image, video, audio, transcribe, embedding, rerank)',
   },
   openai: {
     name: 'OpenAI',
@@ -65,7 +65,7 @@ const PROVIDERS: Record<string, ProviderConfig> = {
     baseUrl: '/proxy/openai',
     hasKey: Boolean(import.meta.env.STORYBOOK_HAS_OPENAI_KEY),
     requiresKey: true,
-    expectedModels: '~120 (text, image, tts, asr, embedding — inferred from model ID)',
+    expectedModels: '~104 (text, image, tts, asr, embedding — inferred from model ID)',
   },
   mistral: {
     name: 'Mistral AI',
@@ -73,7 +73,7 @@ const PROVIDERS: Record<string, ProviderConfig> = {
     baseUrl: '/proxy/mistral',
     hasKey: Boolean(import.meta.env.STORYBOOK_HAS_MISTRAL_KEY),
     requiresKey: true,
-    expectedModels: '~57 (all type:"base" — embedding detected via ID)',
+    expectedModels: '~51 (all type:"base" — embedding and tts detected via ID)',
   },
   groq: {
     name: 'Groq',
@@ -81,7 +81,7 @@ const PROVIDERS: Record<string, ProviderConfig> = {
     baseUrl: '/proxy/groq',
     hasKey: Boolean(import.meta.env.STORYBOOK_HAS_GROQ_KEY),
     requiresKey: true,
-    expectedModels: '~20 (text models, fast inference)',
+    expectedModels: '~11 (text and asr models, fast inference)',
   },
   nvidia: {
     name: 'Nvidia NIM',
@@ -89,7 +89,7 @@ const PROVIDERS: Record<string, ProviderConfig> = {
     baseUrl: '/proxy/nvidia',
     hasKey: Boolean(import.meta.env.STORYBOOK_HAS_NVIDIA_KEY),
     requiresKey: true,
-    expectedModels: '~186 (text, embedding — embedqa detected via ID)',
+    expectedModels: '~32 (text, embedding — embed/embedqa detected via ID)',
   },
   cerebras: {
     name: 'Cerebras',
@@ -97,7 +97,7 @@ const PROVIDERS: Record<string, ProviderConfig> = {
     baseUrl: '/proxy/cerebras',
     hasKey: Boolean(import.meta.env.STORYBOOK_HAS_CEREBRAS_KEY),
     requiresKey: true,
-    expectedModels: '~4 (text models, ultra-fast inference)',
+    expectedModels: '~2 (text models, ultra-fast inference)',
   },
   deepseek: {
     name: 'DeepSeek',
@@ -105,7 +105,7 @@ const PROVIDERS: Record<string, ProviderConfig> = {
     baseUrl: '/proxy/deepseek',
     hasKey: Boolean(import.meta.env.STORYBOOK_HAS_DEEPSEEK_KEY),
     requiresKey: true,
-    expectedModels: '~2 (deepseek-chat, deepseek-reasoner)',
+    expectedModels: '~2 (deepseek-flash, deepseek-v4-pro)',
   },
   google: {
     name: 'Google AI Studio',
@@ -113,7 +113,7 @@ const PROVIDERS: Record<string, ProviderConfig> = {
     baseUrl: '/proxy/google',
     hasKey: Boolean(import.meta.env.STORYBOOK_HAS_GOOGLE_KEY),
     requiresKey: true,
-    expectedModels: '~46 (Gemini models via OpenAI-compatible endpoint)',
+    expectedModels: '~67 (Gemini models via OpenAI-compatible endpoint)',
   },
   sambanova: {
     name: 'SambaNova',
@@ -121,7 +121,7 @@ const PROVIDERS: Record<string, ProviderConfig> = {
     baseUrl: '/proxy/sambanova',
     hasKey: Boolean(import.meta.env.STORYBOOK_HAS_SAMBANOVA_KEY),
     requiresKey: true,
-    expectedModels: '~17 (text models with pricing)',
+    expectedModels: '~4 (text models with pricing)',
   },
   helicone: {
     name: 'Helicone',
@@ -129,7 +129,7 @@ const PROVIDERS: Record<string, ProviderConfig> = {
     baseUrl: '/proxy/helicone',
     hasKey: Boolean(import.meta.env.STORYBOOK_HAS_HELICONE_KEY),
     requiresKey: false,
-    expectedModels: '~106 (OpenAI proxy, type inferred from ID)',
+    expectedModels: '~111 (OpenAI proxy, type inferred from ID)',
   },
   vercel: {
     name: 'Vercel AI Gateway',
@@ -137,7 +137,7 @@ const PROVIDERS: Record<string, ProviderConfig> = {
     baseUrl: '/proxy/vercel',
     hasKey: Boolean(import.meta.env.STORYBOOK_HAS_VERCEL_KEY),
     requiresKey: false,
-    expectedModels: '~194 (language, embedding, image — explicit type field)',
+    expectedModels: '~531 (language, embedding, image, video, reranking, … — explicit type field)',
   },
 }
 
@@ -310,23 +310,23 @@ export const VeniceVideoModels: Story = createProviderStory('venice', { type: 'v
 
 // ─── OpenRouter ──────────────────────────────────────────────────────────────
 
-/** OpenRouter — All models. No API key required for model discovery. ~340+ models from multiple providers. */
+/** OpenRouter — All models. No API key required for model discovery. ~469 models from multiple providers. */
 export const OpenRouterAllTypes: Story = createProviderStory('openrouter', { showDetail: true })
 
 /** OpenRouter — Text models only. */
 export const OpenRouterTextModels: Story = createProviderStory('openrouter', { type: 'text' })
 
-/** OpenRouter — Image models only. Detects image models via `architecture.output_modalities`. */
+/** OpenRouter — Image models only. Image-only `architecture.output_modalities` would classify as image; today the `*-image-preview` models are detected by ID instead. */
 export const OpenRouterImageModels: Story = createProviderStory('openrouter', { type: 'image' })
 
 // ─── Helicone ────────────────────────────────────────────────────────────────
 
-/** Helicone — OpenAI proxy gateway. No API key required for model listing. ~106 models. */
+/** Helicone — OpenAI proxy gateway. No API key required for model listing. ~111 models. */
 export const HeliconeAllTypes: Story = createProviderStory('helicone')
 
 // ─── Vercel AI Gateway ───────────────────────────────────────────────────────
 
-/** Vercel AI Gateway — All models. No API key required. ~194 models with explicit `type` field (language/embedding/image). */
+/** Vercel AI Gateway — All models. No API key required. ~531 models with explicit `type` field (language/embedding/image/video/…). */
 export const VercelAllTypes: Story = createProviderStory('vercel', { showDetail: true })
 
 /** Vercel AI Gateway — Text models only. */
@@ -342,7 +342,7 @@ export const VercelImageModels: Story = createProviderStory('vercel', { type: 'i
 
 // ─── Together AI ─────────────────────────────────────────────────────────────
 
-/** Together AI — All models. Requires API key. ~260 models with explicit `type` field (chat/image/video/audio/embedding). */
+/** Together AI — All models. Requires API key. ~274 models with explicit `type` field (chat/image/video/audio/embedding). */
 export const TogetherAllTypes: Story = createProviderStory('together', { showDetail: true })
 
 /** Together AI — Text models only. */
@@ -356,7 +356,7 @@ export const TogetherVideoModels: Story = createProviderStory('together', { type
 
 // ─── OpenAI ──────────────────────────────────────────────────────────────────
 
-/** OpenAI — All models. Requires API key. ~120 models. Type inferred from model ID (gpt-image, dall-e, tts, whisper, text-embedding). */
+/** OpenAI — All models. Requires API key. ~104 models. Type inferred from model ID (gpt-image, tts, whisper, text-embedding). */
 export const OpenAIAllTypes: Story = createProviderStory('openai', { showDetail: true })
 
 /** OpenAI — Text models only. */
@@ -364,37 +364,37 @@ export const OpenAITextModels: Story = createProviderStory('openai', { type: 'te
 
 // ─── Mistral AI ──────────────────────────────────────────────────────────────
 
-/** Mistral AI — All models. Requires API key. ~57 models. Uses `type: "base"` for all; embedding detected via ID. */
+/** Mistral AI — All models. Requires API key. ~51 models. Uses `type: "base"` for all; embedding detected via ID. */
 export const MistralAllTypes: Story = createProviderStory('mistral', { showDetail: true })
 
 // ─── Groq ────────────────────────────────────────────────────────────────────
 
-/** Groq — All models. Requires API key. ~20 models. Fast inference provider. */
+/** Groq — All models. Requires API key. ~11 models. Fast inference provider. */
 export const GroqAllTypes: Story = createProviderStory('groq')
 
 // ─── Nvidia NIM ──────────────────────────────────────────────────────────────
 
-/** Nvidia NIM — All models. Requires API key. ~186 models. Type inferred from ID (embedqa, nv-embed, etc.). */
+/** Nvidia NIM — All models. Requires API key. ~32 models. Type inferred from ID (embedqa, nv-embed, etc.). */
 export const NvidiaAllTypes: Story = createProviderStory('nvidia')
 
 // ─── Cerebras ────────────────────────────────────────────────────────────────
 
-/** Cerebras — All models. Requires API key. ~4 models. Ultra-fast inference. */
+/** Cerebras — All models. Requires API key. ~2 models. Ultra-fast inference. */
 export const CerebrasAllTypes: Story = createProviderStory('cerebras')
 
 // ─── DeepSeek ────────────────────────────────────────────────────────────────
 
-/** DeepSeek — All models. Requires API key. ~2 models (deepseek-chat, deepseek-reasoner). */
+/** DeepSeek — All models. Requires API key. ~2 models (deepseek-flash, deepseek-v4-pro). */
 export const DeepSeekAllTypes: Story = createProviderStory('deepseek')
 
 // ─── Google AI Studio ────────────────────────────────────────────────────────
 
-/** Google AI Studio (Gemini) — All models. Requires API key. ~46 models. Uses OpenAI-compatible endpoint. */
+/** Google AI Studio (Gemini) — All models. Requires API key. ~67 models. Uses OpenAI-compatible endpoint. */
 export const GoogleAIAllTypes: Story = createProviderStory('google')
 
 // ─── SambaNova ───────────────────────────────────────────────────────────────
 
-/** SambaNova — All models. Requires API key. ~17 models. Includes pricing data. */
+/** SambaNova — All models. Requires API key. ~4 models. Includes pricing data. */
 export const SambaNovaAllTypes: Story = createProviderStory('sambanova')
 
 // ═══════════════════════════════════════════════════════════════════════════════

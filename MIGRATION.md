@@ -18,7 +18,7 @@ How to use this file: find each row of the summary table that matches your setup
 | Keyboard keys on the sort and filter controls | Tests only      | none            | [#toolbar-keyboard](#toolbar-keyboard)                   |
 | Text alternatives in model rows               | Pending.        | one line        | [#row-text-alternatives](#row-text-alternatives)         |
 | Theming the popover and tooltip               | Custom themes   | small           | [#portal-theming](#portal-theming)                       |
-| Colours and Windows high-contrast mode        | Pending.        | none            | [#colors](#colors)                                       |
+| Colours and Windows high-contrast mode        | Default theme   | none            | [#colors](#colors)                                       |
 
 <a id="model-types"></a>
 
@@ -222,12 +222,63 @@ Scope your `--oms-*` declarations to `.oms-reset`, `.oms-popover-content` and `.
 
 ### What changed
 
-Pending.
+Two default colours now meet WCAG AA contrast (4.5:1 for text) on the background and on the highlighted row:
+
+| Variable                 | Mode  | 0.4.x               | 0.5.0             |
+| ------------------------ | ----- | ------------------- | ----------------- |
+| `--oms-destructive`      | light | `0 84.2% 60.2%`     | `0 72.2% 47%`     |
+| `--oms-destructive`      | dark  | `0 62.8% 30.6%`     | `0 90.6% 70.8%`   |
+| `--oms-muted-foreground` | light | `215.4 16.3% 46.9%` | `215.4 16.3% 43%` |
+
+Error text, deprecation badges and the offline indicator use `--oms-destructive`. Secondary text uses `--oms-muted-foreground`. Dark `--oms-muted-foreground` is unchanged.
+
+The star on a model that is not a favourite is no longer drawn at 40% opacity. It uses the full `--oms-muted-foreground` colour.
+
+In Windows High Contrast mode (`forced-colors: active`) the highlighted row gets a `Highlight` outline, pills, type badges, the popover and the tooltip get a `CanvasText` border, a favourite star is filled with `CanvasText`, and focus outlines use `Highlight`.
 
 ### Am I affected?
 
-Pending.
+Everyone gets the new star and the high-contrast rules. For the colours, search your stylesheets for `--oms-destructive` and `--oms-muted-foreground`:
+
+- If you already override both, in light and dark, your overrides still win. The colour change does not reach you.
+- If you set neither, you get the new defaults. Screenshot tests that include error text, deprecation badges, secondary text or the star will change.
 
 ### What to do
 
-Pending.
+Nothing. Update screenshot baselines that include the selector.
+
+### Keep the old behaviour
+
+Paste this CSS into a stylesheet that loads after `open-model-selector/styles.css`. It sets the 0.4.x values on `.oms-reset`, `.oms-popover-content` and `.oms-hover-content`, and puts back the faded star. The dark blocks repeat the dark `--oms-muted-foreground` (unchanged in 0.5.0) so the light value does not apply in dark mode:
+
+```css
+.oms-reset,
+.oms-popover-content,
+.oms-hover-content {
+  --oms-destructive: 0 84.2% 60.2%;
+  --oms-muted-foreground: 215.4 16.3% 46.9%;
+}
+
+.dark .oms-reset,
+.oms-reset.dark,
+.dark .oms-popover-content,
+.dark .oms-hover-content {
+  --oms-destructive: 0 62.8% 30.6%;
+  --oms-muted-foreground: 215 20.2% 65.1%;
+}
+
+@media (prefers-color-scheme: dark) {
+  .oms-reset,
+  .oms-popover-content,
+  .oms-hover-content {
+    --oms-destructive: 0 62.8% 30.6%;
+    --oms-muted-foreground: 215 20.2% 65.1%;
+  }
+}
+
+.oms-star-btn .oms-muted {
+  opacity: 0.4;
+}
+```
+
+The high-contrast outlines and borders apply only when `forced-colors: active` matches. Leave them in place.

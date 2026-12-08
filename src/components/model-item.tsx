@@ -174,10 +174,7 @@ export const ModelItem = React.memo(function ModelItem({
             onToggleFavorite(model.id)
           }}
         >
-          <Star
-            className={cn('oms-icon', model.is_favorite ? 'oms-star-filled' : 'oms-muted')}
-            style={{ opacity: model.is_favorite ? 1 : 0.4 }}
-          />
+          <Star className={cn('oms-icon', model.is_favorite ? 'oms-star-filled' : 'oms-muted')} />
         </button>
       </div>
     </CommandPrimitive.Item>

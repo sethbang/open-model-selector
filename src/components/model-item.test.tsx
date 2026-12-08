@@ -322,6 +322,14 @@ describe('ModelItem', () => {
   // ─── Star button keyboard interaction ────────────────────────────────
 
   describe('star button keyboard interaction', () => {
+    it('the unfavourited star has no inline opacity', () => {
+      renderModelItem({ ...defaultProps, model: { ...textModel, is_favorite: false } })
+      const icon = screen.getByLabelText('Add to favorites').querySelector('svg')
+      expect(icon).not.toBeNull()
+      expect(icon!.style.opacity).toBe('')
+      expect(icon!.getAttribute('style') ?? '').not.toContain('opacity')
+    })
+
     it('calls onToggleFavorite on click', async () => {
       const onToggleFavorite = vi.fn()
       const user = userEvent.setup()

@@ -31,10 +31,10 @@
   --oms-d-secondary: 210 40% 96.1%;
   --oms-d-secondary-foreground: 222.2 47.4% 11.2%;
   --oms-d-muted: 210 40% 96.1%;
-  --oms-d-muted-foreground: 215.4 16.3% 46.9%;
+  --oms-d-muted-foreground: 215.4 16.3% 43%;
   --oms-d-accent: 210 40% 96.1%;
   --oms-d-accent-foreground: 222.2 47.4% 11.2%;
-  --oms-d-destructive: 0 84.2% 60.2%;
+  --oms-d-destructive: 0 72.2% 47%;
   --oms-d-destructive-foreground: 210 40% 98%;
   --oms-d-border: 214.3 31.8% 91.4%;
   --oms-d-input: 214.3 31.8% 91.4%;
@@ -60,7 +60,7 @@
     --oms-d-muted-foreground: 215 20.2% 65.1%;
     --oms-d-accent: 217.2 32.6% 17.5%;
     --oms-d-accent-foreground: 210 40% 98%;
-    --oms-d-destructive: 0 62.8% 30.6%;
+    --oms-d-destructive: 0 90.6% 70.8%;
     --oms-d-destructive-foreground: 210 40% 98%;
     --oms-d-border: 217.2 32.6% 17.5%;
     --oms-d-input: 217.2 32.6% 17.5%;
@@ -84,10 +84,10 @@
   --oms-secondary: 210 40% 96.1%;
   --oms-secondary-foreground: 222.2 47.4% 11.2%;
   --oms-muted: 210 40% 96.1%;
-  --oms-muted-foreground: 215.4 16.3% 46.9%;
+  --oms-muted-foreground: 215.4 16.3% 43%;
   --oms-accent: 210 40% 96.1%;
   --oms-accent-foreground: 222.2 47.4% 11.2%;
-  --oms-destructive: 0 84.2% 60.2%;
+  --oms-destructive: 0 72.2% 47%;
   --oms-destructive-foreground: 210 40% 98%;
   --oms-border: 214.3 31.8% 91.4%;
   --oms-input: 214.3 31.8% 91.4%;
@@ -112,7 +112,7 @@
     --oms-muted-foreground: 215 20.2% 65.1%;
     --oms-accent: 217.2 32.6% 17.5%;
     --oms-accent-foreground: 210 40% 98%;
-    --oms-destructive: 0 62.8% 30.6%;
+    --oms-destructive: 0 90.6% 70.8%;
     --oms-destructive-foreground: 210 40% 98%;
     --oms-border: 217.2 32.6% 17.5%;
     --oms-input: 217.2 32.6% 17.5%;
@@ -144,7 +144,7 @@
   --oms-muted-foreground: 215 20.2% 65.1%;
   --oms-accent: 217.2 32.6% 17.5%;
   --oms-accent-foreground: 210 40% 98%;
-  --oms-destructive: 0 62.8% 30.6%;
+  --oms-destructive: 0 90.6% 70.8%;
   --oms-destructive-foreground: 210 40% 98%;
   --oms-border: 217.2 32.6% 17.5%;
   --oms-input: 217.2 32.6% 17.5%;
@@ -167,7 +167,7 @@
   --oms-d-muted-foreground: 215 20.2% 65.1%;
   --oms-d-accent: 217.2 32.6% 17.5%;
   --oms-d-accent-foreground: 210 40% 98%;
-  --oms-d-destructive: 0 62.8% 30.6%;
+  --oms-d-destructive: 0 90.6% 70.8%;
   --oms-d-destructive-foreground: 210 40% 98%;
   --oms-d-border: 217.2 32.6% 17.5%;
   --oms-d-input: 217.2 32.6% 17.5%;
@@ -993,4 +993,32 @@
 .oms-tooltip-title {
   font-size: 14px;
   font-weight: 600;
+}
+
+/*
+ * Windows High Contrast and other forced-colors modes. The browser replaces
+ * the theme colours with system colours, which removes the highlighted-row
+ * background, the pill and popover backgrounds, and the star's yellow fill.
+ * Outlines and borders in system colours put those cues back.
+ */
+@media (forced-colors: active) {
+  .oms-popover-content [cmdk-item][data-selected='true'] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+  .oms-star-filled {
+    fill: CanvasText;
+  }
+  .oms-pill,
+  .oms-badge-type,
+  .oms-popover-content,
+  .oms-hover-content {
+    border: 1px solid CanvasText;
+  }
+  .oms-trigger-btn:focus-visible,
+  .oms-star-btn:focus-visible,
+  .oms-typefilter-btn:focus-visible,
+  .oms-typefilter-menuitem:focus-visible {
+    outline-color: Highlight;
+  }
 }

@@ -133,7 +133,7 @@ describe('formatContextLength', () => {
 })
 
 // ═══════════════════════════════════════════════════════════════════════════
-// New format functions — Phase 10A
+// Flat-price, duration and resolution formatters
 // ═══════════════════════════════════════════════════════════════════════════
 
 import {

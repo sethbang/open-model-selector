@@ -727,17 +727,17 @@ describe('useModels', () => {
     expect(result.current.error!.message).toMatch(/^None of the 3 models/)
   })
 
-  it('useModels counts a custom normalizer result without a string id as failed', async () => {
-    const fetcher = createFetchMock([{ id: 'acme-a' }, { id: 'acme-b' }])
+  it('useModels keeps a finite numeric id from a custom normalizer as a string', async () => {
+    const fetcher = createFetchMock([{ id: 'acme-a' }])
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
 
     const { result } = renderHook(() =>
       useModels({
         baseUrl: 'https://api.example.com/v1',
         fetcher,
-        normalizer: (raw) =>
+        normalizer: () =>
           ({
-            id: raw.id === 'acme-a' ? 7 : raw.id,
+            id: 42,
             name: 'x',
             type: 'text',
             provider: '',
@@ -752,9 +752,41 @@ describe('useModels', () => {
       expect(result.current.loading).toBe(false)
     })
 
-    expect(result.current.models.map((m) => m.id)).toEqual(['acme-b'])
+    expect(result.current.error).toBeNull()
+    expect(result.current.models.map((m) => m.id)).toEqual(['42'])
+    expect(warnSpy).not.toHaveBeenCalled()
+  })
+
+  it('useModels counts a custom normalizer result with an unusable id as failed', async () => {
+    const ids: unknown[] = ['acme-ok', undefined, null, '', '   ', NaN, Infinity, { a: 1 }, true]
+    const fetcher = createFetchMock(ids.map((_, i) => ({ id: `item-${i}` })))
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+    const { result } = renderHook(() =>
+      useModels({
+        baseUrl: 'https://api.example.com/v1',
+        fetcher,
+        normalizer: (raw) =>
+          ({
+            id: ids[Number(String(raw.id).slice(5))],
+            name: 'x',
+            type: 'text',
+            provider: '',
+            created: 0,
+            is_favorite: false,
+            pricing: {},
+          }) as unknown as AnyModel,
+      }),
+    )
+
+    await waitFor(() => {
+      expect(result.current.loading).toBe(false)
+    })
+
+    expect(result.current.error).toBeNull()
+    expect(result.current.models.map((m) => m.id)).toEqual(['acme-ok'])
     expect(warnSpy).toHaveBeenCalledWith(
-      '[open-model-selector] Skipped 1 of 2 models that could not be normalized.',
+      '[open-model-selector] Skipped 8 of 9 models that could not be normalized.',
       expect.any(Error),
     )
   })

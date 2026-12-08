@@ -495,7 +495,8 @@ A malformed item in a `/models` response no longer crashes the selector, and a r
 - An image `pricing.resolutions` entry whose `usd` is `null` or not numeric is left out. 0.4.x set `null` to `0` and kept any other value as sent.
 - `id` and `model_id` count only when they are non-empty strings. `{ "id": 42 }` throws `Model missing required id field`; 0.4.x threw a `TypeError` for it. `{ "id": 42, "model_id": "acme-chat-1" }` now gets `id: "acme-chat-1"`; 0.4.x threw.
 - An `owned_by` or `organization` that is not a string gives `provider: ''`. 0.4.x copied an object into `provider`, and React threw when it rendered the row.
-- `useModels`, and `<ModelSelector>` when it fetches from `baseUrl`, count the items that fail. An item fails when it is not an object, when the normalizer throws, or when the normalizer returns a model without a non-empty string `id`. Failed items are skipped.
+- `useModels`, and `<ModelSelector>` when it fetches from `baseUrl`, count the items that fail. An item fails when it is not an object, when the normalizer throws, or when the model the normalizer returns has no usable `id`. Failed items are skipped.
+- A usable `id` from the normalizer is a non-blank string or a finite number. A number is converted with `String`, so a custom normalizer that returns `id: 42` gives `id: "42"`; 0.4.x kept the number. A missing, `null`, empty or whitespace-only `id` fails, and so do `NaN`, `Infinity` and any other type. This rule applies to what the normalizer returns: `defaultModelNormalizer` itself still throws for an item whose raw `id` is a number.
 - When every item of a non-empty response fails, `models` is `[]` and `error` is set. The message is `None of the 3 models in the response could be normalized. Each item needs a string "id"; pass a responseExtractor or normalizer that provides one.`, with the real count. `<ModelSelector>` shows its error state. 0.4.x returned `models: []` and `error: null`, so the list was empty with no explanation.
 - An empty response, such as `{ "data": [] }`, still gives `models: []` and `error: null`.
 - When some items fail, development builds log one warning for the whole response, such as `[open-model-selector] Skipped 1 of 3 models that could not be normalized.`, followed by the first error. 0.4.x logged one `Failed to normalize model "<id>"` warning per item.
@@ -505,7 +506,7 @@ A malformed item in a `/models` response no longer crashes the selector, and a r
 
 You are affected when any of these is true:
 
-- You pass a custom `responseExtractor` or `normalizer` that drops ids, or returns ids that are not strings.
+- You pass a custom `responseExtractor` or `normalizer` that drops ids, or a custom `normalizer` that returns an empty, whitespace-only or non-numeric `id`, or a numeric `id` that your code compares as a number.
 - Your provider sends items without a string `id` or `model_id`, such as Cohere, which names each model in `name`. Run this against your endpoint. A number above `0` means you are affected:
 
 ```sh
@@ -542,7 +543,7 @@ export const responseExtractor: ResponseExtractor = (body) =>
   })
 ```
 
-2. Make a custom `normalizer` return a model whose `id` is a non-empty string.
+2. Make a custom `normalizer` return a model whose `id` is a non-blank string. When it returns a number, compare `model.id` as a string, such as `model.id === String(42)`.
 3. Handle `error` from `useModels` the same way as a failed request. `<ModelSelector>` already does.
 4. Replace `Failed to normalize model` in your tests with `Skipped`.
 5. When you call `defaultModelNormalizer` yourself, catch its error per item. It still throws `Model missing required id field` for an item without a string id:
@@ -567,7 +568,7 @@ export function normalizeEach(items: unknown[]): AnyModel[] {
 }
 ```
 
-There is no way back to the 0.4.x results. A string price, a numeric id and an object provider crashed the selector, and restoring them restores that crash.
+There is no way back to the 0.4.x results. A string price and an object provider crashed the selector, and restoring them restores that crash.
 
 <a id="toolbar-keyboard"></a>
 

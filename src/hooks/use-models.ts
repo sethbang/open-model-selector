@@ -39,6 +39,14 @@ export interface UseModelsResult {
   error: Error | null
 }
 
+/** The id of a normalized model as a string: a non-blank string as is, or a finite
+ *  number converted with `String`. Undefined for anything else, which marks the item failed. */
+function usableId(id: unknown): string | undefined {
+  if (typeof id === 'string') return id.trim() ? id : undefined
+  if (typeof id === 'number' && Number.isFinite(id)) return String(id)
+  return undefined
+}
+
 /**
  * Fetches and normalizes AI models from an OpenAI-compatible `/models` endpoint.
  * Handles loading state, errors, abort/timeout, and optional client-side type filtering.
@@ -148,7 +156,7 @@ export function useModels(props: UseModelsProps): UseModelsResult {
         }
 
         // An item fails when it is not an object, when the normalizer throws, or when the
-        // result has no string id. Failed items are skipped and counted.
+        // result has no usable id (see usableId). Failed items are skipped and counted.
         const normalizer = normalizerRef.current ?? defaultModelNormalizer
         const normalized: AnyModel[] = []
         let failed = 0
@@ -159,10 +167,9 @@ export function useModels(props: UseModelsProps): UseModelsResult {
               throw new Error('Model item is not an object')
             }
             const model = normalizer(raw as Record<string, unknown>)
-            if (!model || typeof model.id !== 'string' || !model.id) {
-              throw new Error('Model missing required id field')
-            }
-            normalized.push(model)
+            const id = usableId(model?.id)
+            if (id === undefined) throw new Error('Model missing required id field')
+            normalized.push(id === model.id ? model : { ...model, id })
           } catch (itemError) {
             if (failed === 0) firstError = itemError
             failed++

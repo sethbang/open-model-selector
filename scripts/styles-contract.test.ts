@@ -349,3 +349,19 @@ describe('styles.css forced-colors support', () => {
     }
   })
 })
+
+describe('styles.css tooltip spacing', () => {
+  const marginOf = (selector: string) =>
+    rules
+      .filter((r) => r.atRule === null && r.selectors.includes(selector))
+      .flatMap((r) => r.declarations.filter((d) => d.prop === 'margin').map((d) => d.value))
+      .at(-1)
+
+  it('the tooltip title and description have no default margin', () => {
+    // The tooltip is portaled out of `.oms-reset`, so its rules hang off
+    // `.oms-hover-content`. The title (h4) and description (p) would otherwise
+    // keep the browser's margins on top of the flex gap.
+    expect(marginOf('.oms-hover-content .oms-tooltip-title', 'margin')).toBe('0')
+    expect(marginOf('.oms-hover-content p', 'margin')).toBe('0')
+  })
+})

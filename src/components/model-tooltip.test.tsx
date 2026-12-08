@@ -302,6 +302,25 @@ describe('ModelTooltip', () => {
       expect(screen.getByText(/2020-01-01/)).toBeVisible()
     })
 
+    it('shows only the date of an ISO timestamp, and leaves the model untouched', async () => {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+      const deprecating: TextModel = {
+        ...textModel,
+        deprecation: { date: '2026-12-23T00:00:00.000Z' },
+      }
+      render(
+        <ModelTooltip model={deprecating} deprecatedPast={false}>
+          <span data-testid="tooltip-trigger">trigger</span>
+        </ModelTooltip>,
+      )
+
+      await showTooltip(user)
+
+      expect(screen.getByText(/Deprecating/)).toHaveTextContent(/^\s*Deprecating 2026-12-23\s*$/)
+      expect(screen.queryByText(/T00:00/)).toBeNull()
+      expect(deprecating.deprecation?.date).toBe('2026-12-23T00:00:00.000Z')
+    })
+
     it('shows "Deprecating" for a future deprecation date', async () => {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
       const deprecating: TextModel = {

@@ -9,6 +9,7 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- **The model tooltip shows a deprecation date as a date, with tight spacing.** Venice's `"2026-12-23T00:00:00.000Z"` now reads `2026-12-23` in the tooltip and in the row's screen-reader text, and the title and description no longer keep the browser's default margins, which left a large gap under the title. `model.deprecation.date` is unchanged. Both were present since 0.4.0.
 - **Vercel AI Gateway and Together AI prices are read.** A `pricing` object with `input`/`output` and no `prompt`/`completion` now fills `pricing.prompt`/`completion` (text and rerank), `pricing.input`/`output` (embedding) and `pricing.input` (TTS priced per token), plus the cache prices `cached_input`/`input_cache_read` and `input_cache_write`. Together AI's object (it has `hourly` or `finetune`) is per million tokens and is divided by 1,000,000; Vercel's is per token. Tiered, regional and `fast` prices are ignored, and an object with a per-character, per-second or per-minute key gives no per-token price. See [MIGRATION.md](MIGRATION.md#prices).
 
   Still not priced, so those models keep `undefined` prices:

@@ -1006,6 +1006,14 @@
   font-weight: 600;
 }
 
+/* The tooltip is portaled out of `.oms-reset`, so its rules hang off
+ * `.oms-hover-content`. Zero the browser's default h4 and p margins; the
+ * flex gap on the content column sets the spacing. */
+.oms-hover-content .oms-tooltip-title,
+.oms-hover-content p {
+  margin: 0;
+}
+
 /*
  * Windows High Contrast and other forced-colors modes. The browser replaces
  * the theme colours with system colours, which removes the highlighted-row

@@ -9,7 +9,7 @@ import {
   formatAudioPrice,
   formatDuration,
 } from '../utils/format'
-import { cn } from '../utils/helpers'
+import { cn, formatDeprecationDate } from '../utils/helpers'
 import { ModelTooltip } from './model-tooltip'
 import { Check, Star, Eye, Brain, Code, Volume2, AlertTriangle } from './icons'
 
@@ -169,7 +169,9 @@ export const ModelItem = React.memo(function ModelItem({
                 <span className="oms-deprecation-badge">
                   <AlertTriangle className="oms-icon" />
                   <span className="oms-sr-only">
-                    {deprecatedPast ? 'Deprecated' : `Deprecating ${model.deprecation.date}`}
+                    {deprecatedPast
+                      ? 'Deprecated'
+                      : `Deprecating ${formatDeprecationDate(model.deprecation.date)}`}
                   </span>
                 </span>
               )}

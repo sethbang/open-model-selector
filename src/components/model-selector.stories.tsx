@@ -414,8 +414,8 @@ const MOCK_UPSCALE_MODELS: UpscaleModel[] = [
     pricing: { generation: 0.01 },
   },
   {
-    id: 'upscale-ultra',
-    name: 'Upscale Ultra',
+    id: 'example-upscaler-pro',
+    name: 'Example Upscaler Pro',
     provider: 'venice.ai',
     created: 1700100000,
     type: 'upscale',

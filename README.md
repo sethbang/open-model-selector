@@ -26,7 +26,7 @@
 
 ## Features
 
-- **First-class [Venice.ai](https://venice.ai) support** — full normalizer for Venice's rich `model_spec` format including capabilities, privacy levels, traits, and per-type pricing across 400+ models
+- **First-class [Venice.ai](https://venice.ai) support** — full normalizer for Venice's rich `model_spec` format including capabilities, privacy levels, traits, and per-type pricing across hundreds of models
 - **Any OpenAI-compatible endpoint** — also works out of the box with OpenAI, OpenRouter, and more
 - **Accessible combobox** built on [cmdk](https://cmdk.paco.me/) + [Radix Popover](https://www.radix-ui.com/primitives/docs/components/popover)
 - **Managed or controlled mode** — auto-fetch models from an API, or pass them in directly
@@ -206,7 +206,7 @@ function App() {
 }
 ```
 
-> When a non-empty `models` array is provided, the internal API fetch is disabled. Venice.ai offers 400+ models across text, image, video, embedding, TTS, ASR, and more — all accessible via a single API key at [venice.ai](https://venice.ai).
+> When a non-empty `models` array is provided, the internal API fetch is disabled. Venice.ai offers hundreds of models across text, image, video, embedding, TTS, ASR, and more — all accessible via a single API key at [venice.ai](https://venice.ai).
 
 ### Specialized Selectors
 
@@ -356,7 +356,7 @@ The `queryParams` prop is appended to the `/models` endpoint URL as query string
 />
 ```
 
-> Venice supports `type` values: `"text"`, `"image"`, `"video"`, `"embedding"`, `"tts"`, `"asr"`, `"upscale"`, `"inpaint"`, and `"all"`.
+> Venice returns models with `type` values `"text"`, `"image"`, `"video"`, `"inpaint"`, `"embedding"`, `"tts"`, `"asr"`, `"upscale"`, `"music"`, and `"decision"`; pass `type: "all"` to get every type. The library has no `music` or `decision` model type: those models are normalized as `"text"`, except music-typed IDs containing `tts` (e.g. `elevenlabs-tts-v4`), which the ID heuristic classifies as `"tts"`.
 
 **Other APIs:** Pass whatever query parameters your endpoint expects, or omit `queryParams` entirely if none are needed.
 

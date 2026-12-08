@@ -727,7 +727,7 @@ import { TYPE_ALIASES } from 'open-model-selector/utils'
 // }
 ```
 
-Editing `TYPE_ALIASES` does not change how models are classified. The `open-model-selector` and `open-model-selector/utils` entries each carry their own copy, so a change to one is invisible to the normalizer the component uses. To classify a provider's own type values, wrap the normalizer and translate the type before the built-in normalizer runs:
+`TYPE_ALIASES` is exported for inspection. Treat it as read-only. The `open-model-selector` and `open-model-selector/utils` entries each bundle their own copy, so mutating the one imported from `/utils` has no effect on `<ModelSelector>`, and mutating the one from the main entry changes classification for the whole app as a global side effect that is not a supported API and can break in any release. To classify a provider's own type values, wrap the normalizer and translate the type before the built-in normalizer runs:
 
 ```tsx
 import { ModelSelector, defaultModelNormalizer } from 'open-model-selector'
@@ -736,7 +736,10 @@ import type { ModelNormalizer } from 'open-model-selector'
 const speechTypes: Record<string, string> = { speech: 'tts', dictation: 'asr' }
 
 const normalizer: ModelNormalizer = (raw) => {
-  const type = typeof raw.type === 'string' ? speechTypes[raw.type] : undefined
+  const type =
+    typeof raw.type === 'string' && Object.hasOwn(speechTypes, raw.type)
+      ? speechTypes[raw.type]
+      : undefined
   return defaultModelNormalizer(type ? { ...raw, type } : raw)
 }
 
@@ -757,7 +760,7 @@ inferTypeFromId('mixedbread-ai/mxbai-rerank-large-v2') // "rerank"
 inferTypeFromId('gpt-6.2-sol') // undefined (no match → caller defaults to "text")
 ```
 
-`MODEL_ID_TYPE_PATTERNS` is the `Array<[RegExp, ModelType]>` used internally. It's exported so you can inspect the built-in rules. As with `TYPE_ALIASES`, changing the array does not affect the component; to handle a custom provider, wrap the normalizer as shown above.
+`MODEL_ID_TYPE_PATTERNS` is the `Array<[RegExp, ModelType]>` used internally. It is exported so you can inspect the built-in rules. As with `TYPE_ALIASES`, it is not a supported extension point: the `/utils` copy does not reach the component, and mutating the main-entry copy is a global side effect. To handle a custom provider, wrap the normalizer as shown above.
 
 #### Low-Level Helpers
 

@@ -10,7 +10,7 @@ on:
 
 jobs:
   ci:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # Playwright 1.59 has no Chromium build for ubuntu-latest (26.04)
     strategy:
       fail-fast: false
       matrix:
@@ -52,7 +52,7 @@ jobs:
 
   # Proves the widened peer floor (react >=19.0.0) actually works.
   react-floor:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # Playwright 1.59 has no Chromium build for ubuntu-latest (26.04)
     name: React floor (19.0.0)
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
@@ -81,7 +81,7 @@ jobs:
   # @latest peers, which may be a major outside the declared `^1` ranges
   # (e.g. cmdk, radix), so a failure here signals upcoming work, not a broken release.
   latest-peers:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # Playwright 1.59 has no Chromium build for ubuntu-latest (26.04)
     name: Latest peers (Node 24, React 19)
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2

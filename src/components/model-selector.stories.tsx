@@ -1134,8 +1134,6 @@ export const LargeList: Story = {
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole('combobox'))
     const listbox = await screen.findByRole('listbox')
-    // By placeholder, as the other tests do: cmdk points the input's
-    // aria-labelledby at its own (empty) label, which overrides aria-label.
     const input = screen.getByPlaceholderText('Search models...')
     const options = () => Array.from(listbox.querySelectorAll<HTMLElement>('[role="option"]'))
     const modelRows = () =>

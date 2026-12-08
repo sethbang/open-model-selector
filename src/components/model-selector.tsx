@@ -655,16 +655,12 @@ export const ModelSelector = React.forwardRef<HTMLDivElement, ModelSelectorProps
               side={side}
               sideOffset={4}
             >
-              <CommandPrimitive className="oms-command" filter={modelFilter}>
+              <CommandPrimitive className="oms-command" filter={modelFilter} label="Search models">
                 <div className="oms-search-container">
                   <Search className="oms-icon oms-muted oms-search-icon" />
                   {/* Combobox pattern focuses the search field when the popover
                           opens so typing filters immediately. */}
-                  <CommandPrimitive.Input
-                    placeholder="Search models..."
-                    aria-label="Search models"
-                    autoFocus
-                  />
+                  <CommandPrimitive.Input placeholder="Search models..." autoFocus />
 
                   <button
                     // aria-label describes the CURRENT state so screen readers

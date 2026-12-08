@@ -361,17 +361,19 @@
    * contain-intrinsic-size sizes the CONTENT box (padding is added on top), so
    * it is the height of a row's two text lines, not its 46.6px border box:
    * name + meta at 11px with `.oms-tooltip-trigger`'s line-height 1.3, plus
-   * its 2px gap = 2 * 1.3 * 11px + 2px = 30.6px. Using the border-box height
-   * here would inflate the scroll height by about a third.
+   * its 2px gap = 2 * 1.3 * 11px + 2px = 30.6px, written in em so it follows
+   * the row's own 11px font-size (em resolves against the row, not the host).
+   * Using the border-box height here would inflate the scroll height by about
+   * a third.
    *
    * `auto` makes the browser remember each row's real size once it has been
-   * rendered, so rows that run taller (capability pills, badges) correct
-   * themselves after first render. The plain length first is a fallback for
+   * rendered, so rows that run slightly taller (those with the deprecation
+   * badge, about 2.7px more) correct themselves after first render. The plain length first is a fallback for
    * browsers that support content-visibility but not `auto` here. Width is
    * irrelevant: rows stretch to the popover's fixed width. */
   content-visibility: auto;
-  contain-intrinsic-size: calc(2 * 1.3 * 11px + 2px);
-  contain-intrinsic-size: auto calc(2 * 1.3 * 11px + 2px);
+  contain-intrinsic-size: calc(2.6em + 2px);
+  contain-intrinsic-size: auto calc(2.6em + 2px);
 }
 /* The single-line "Use System Default" row is always at the top. */
 .oms-popover-content [cmdk-item][data-value='system_default'] {

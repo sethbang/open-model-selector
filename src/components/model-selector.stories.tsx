@@ -1163,6 +1163,9 @@ export const LargeList: Story = {
     // The rule is live on model rows (otherwise the checks below prove nothing)
     // and not on the system-default row.
     await expect(getComputedStyle(modelRows()[500]!).contentVisibility).toBe('auto')
+    // em resolves against the row's 11px font-size: 2.6em + 2px = 30.6px.
+    await expect(getComputedStyle(modelRows()[500]!).fontSize).toBe('11px')
+    await expect(getComputedStyle(modelRows()[500]!).containIntrinsicBlockSize).toContain('30.6px')
     const systemRow = listbox.querySelector<HTMLElement>(`[data-value="${SYSTEM_DEFAULT_VALUE}"]`)!
     await expect(getComputedStyle(systemRow).contentVisibility).toBe('visible')
 
@@ -1180,6 +1183,21 @@ export const LargeList: Story = {
     await expect(listbox.scrollTop).toBeGreaterThan(0)
     await expect(isInside(selected)).toBe(true)
     await expect(selected.getBoundingClientRect().height).toBeGreaterThan(40)
+
+    // End jumps to the last row (never rendered until now) and Home back to the first.
+    await userEvent.keyboard('{End}')
+    await waitFor(() => expect(selectedIndex()).toBe(options().length - 1))
+    await nextFrames()
+    const last = options()[options().length - 1]!
+    await expect(last).toHaveAttribute('aria-selected', 'true')
+    await expect(isInside(last)).toBe(true)
+    await expect(last.getBoundingClientRect().height).toBeGreaterThan(40)
+    await userEvent.keyboard('{Home}')
+    // Home lands on the first option overall (the system-default row sits above the models).
+    await waitFor(() => expect(selectedIndex()).toBe(0))
+    await nextFrames()
+    await expect(options()[0]).toHaveAttribute('aria-selected', 'true')
+    await expect(isInside(options()[0]!)).toBe(true)
 
     // Typing filters and selects the first match. (The list keeps its scroll
     // offset while filtering, with or without the rule.) Scrolled back to the

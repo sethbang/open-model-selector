@@ -47,8 +47,8 @@ export type {
   AsrModel,
   AsrPricing,
   UpscaleModel,
-  RerankModel,
   UpscalePricing,
+  RerankModel,
 } from './types'
 
 // Normalizer utilities

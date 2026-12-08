@@ -34,7 +34,7 @@
 - **Favorites** with `localStorage` persistence or external state control
 - **Sorting** by name (A–Z) or newest
 - **"Use System Default"** sentinel option for fallback behavior
-- **8 model types**: text, image, video, inpaint, embedding, TTS, ASR, upscale
+- **9 model types**: text, image, video, inpaint, embedding, TTS, ASR, upscale, rerank
 - **Specialized selectors**: `<TextModelSelector>`, `<ImageModelSelector>`, `<VideoModelSelector>`
 - **Built-in normalizers** for Venice.ai, OpenAI, OpenRouter, Together AI, Vercel AI Gateway, Mistral, Groq, Cerebras, Nvidia NIM, DeepSeek, SambaNova, and Helicone response shapes
 - **Scoped CSS** with `--oms-` custom property prefix — never pollutes host styles
@@ -255,31 +255,31 @@ The primary component. Renders an accessible combobox popover for searching and 
 
 The component forwards `ref` to the root `<div>`.
 
-| Prop                 | Type                                                     | Default                           | Description                                                                                                                                                               |
-| -------------------- | -------------------------------------------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `models`             | `AnyModel[]`                                             | `[]`                              | Static list of models. When non-empty, disables internal API fetch.                                                                                                       |
-| `baseUrl`            | `string`                                                 | —                                 | Base URL for the OpenAI-compatible API (e.g., `"https://api.venice.ai/api/v1"`).                                                                                          |
-| `apiKey`             | `string`                                                 | —                                 | API key for authentication. ⚠️ Visible in browser DevTools — use a backend proxy in production.                                                                           |
-| `type`               | `ModelType`                                              | —                                 | Filter to a specific model type (`"text"`, `"image"`, `"video"`, etc.).                                                                                                   |
-| `queryParams`        | `Record<string, string>`                                 | `{}`                              | Query parameters appended to the `/models` URL as a query string. See [Query Parameters](#query-parameters) below.                                                        |
-| `fetcher`            | `(url: string, init?: RequestInit) => Promise<Response>` | `fetch`                           | Custom fetch function for SSR, proxies, or testing.                                                                                                                       |
-| `responseExtractor`  | `ResponseExtractor`                                      | `defaultResponseExtractor`        | Custom function to extract the model array from the API response.                                                                                                         |
-| `normalizer`         | `ModelNormalizer`                                        | `defaultModelNormalizer`          | Custom function to normalize each raw model object into an `AnyModel`.                                                                                                    |
-| `value`              | `string`                                                 | —                                 | Currently selected model ID (controlled).                                                                                                                                 |
-| `onChange`           | `(modelId: string, model: AnyModel \| null) => void`     | —                                 | Callback when a model is selected. Receives the model ID and the full model object (or `null` for the system-default sentinel). If omitted, a dev-mode warning is logged. |
-| `onToggleFavorite`   | `(modelId: string) => void`                              | —                                 | Callback for favorite toggle. If omitted, favorites use localStorage.                                                                                                     |
-| `placeholder`        | `string`                                                 | `"Select model..."`               | Placeholder text when no model is selected.                                                                                                                               |
-| `sortOrder`          | `"name" \| "created"`                                    | —                                 | Controlled sort order. If omitted, internal state is used.                                                                                                                |
-| `onSortChange`       | `(order: "name" \| "created") => void`                   | —                                 | Callback when sort changes.                                                                                                                                               |
-| `side`               | `"top" \| "bottom" \| "left" \| "right"`                 | `"bottom"`                        | Popover placement relative to the trigger.                                                                                                                                |
-| `className`          | `string`                                                 | —                                 | Additional CSS class(es) for the root element.                                                                                                                            |
-| `storageKey`         | `string`                                                 | `"open-model-selector-favorites"` | localStorage key for persisting favorites (uncontrolled mode).                                                                                                            |
-| `showSystemDefault`  | `boolean`                                                | `true`                            | Whether to show the "Use System Default" option.                                                                                                                          |
-| `showDeprecated`     | `boolean`                                                | `true`                            | Whether to show deprecated models. When `false`, past-date deprecated models are hidden.                                                                                  |
-| `disabled`           | `boolean`                                                | `false`                           | When true, prevents opening the selector and dims the trigger button.                                                                                                     |
-| `typeFilter`         | `ModelType \| null`                                      | —                                 | Controlled in-menu type filter. If omitted, the component manages filter state internally.                                                                                |
-| `onTypeFilterChange` | `(next: ModelType \| null) => void`                      | —                                 | Callback fired when the user changes the in-menu type filter. Required for controlled mode.                                                                               |
-| `showTypeFilter`     | `boolean`                                                | —                                 | Force-hide the in-menu type filter chip. Auto-hidden when `type` is set or the catalog contains fewer than 2 types.                                                       |
+| Prop                 | Type                                                     | Default                           | Description                                                                                                                                                                                                                                                                                    |
+| -------------------- | -------------------------------------------------------- | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `models`             | `AnyModel[]`                                             | `[]`                              | Static list of models. When non-empty, disables internal API fetch.                                                                                                                                                                                                                            |
+| `baseUrl`            | `string`                                                 | —                                 | Base URL for the OpenAI-compatible API (e.g., `"https://api.venice.ai/api/v1"`).                                                                                                                                                                                                               |
+| `apiKey`             | `string`                                                 | —                                 | API key for authentication. ⚠️ Visible in browser DevTools — use a backend proxy in production.                                                                                                                                                                                                |
+| `type`               | `ModelType`                                              | —                                 | Lock the list to one model type (`"text"`, `"image"`, `"video"`, etc.). Filters static `models` too, not only fetched ones.                                                                                                                                                                    |
+| `queryParams`        | `Record<string, string>`                                 | `{}`                              | Query parameters appended to the `/models` URL as a query string. See [Query Parameters](#query-parameters) below.                                                                                                                                                                             |
+| `fetcher`            | `(url: string, init?: RequestInit) => Promise<Response>` | `fetch`                           | Custom fetch function for SSR, proxies, or testing.                                                                                                                                                                                                                                            |
+| `responseExtractor`  | `ResponseExtractor`                                      | `defaultResponseExtractor`        | Custom function to extract the model array from the API response.                                                                                                                                                                                                                              |
+| `normalizer`         | `ModelNormalizer`                                        | `defaultModelNormalizer`          | Custom function to normalize each raw model object into an `AnyModel`.                                                                                                                                                                                                                         |
+| `value`              | `string`                                                 | —                                 | Currently selected model ID (controlled).                                                                                                                                                                                                                                                      |
+| `onChange`           | `(modelId: string, model: AnyModel \| null) => void`     | —                                 | Callback when a model is selected. Receives the model ID and the full model object (or `null` for the system-default sentinel). If omitted, a dev-mode warning is logged.                                                                                                                      |
+| `onToggleFavorite`   | `(modelId: string) => void`                              | —                                 | Callback for favorite toggle. If omitted, favorites use localStorage.                                                                                                                                                                                                                          |
+| `placeholder`        | `string`                                                 | `"Select model..."`               | Placeholder text when no model is selected.                                                                                                                                                                                                                                                    |
+| `sortOrder`          | `"name" \| "created"`                                    | —                                 | Controlled sort order. If omitted, internal state is used.                                                                                                                                                                                                                                     |
+| `onSortChange`       | `(order: "name" \| "created") => void`                   | —                                 | Callback when sort changes. Fires in both modes; without `sortOrder` the component also applies the change itself.                                                                                                                                                                             |
+| `side`               | `"top" \| "bottom" \| "left" \| "right"`                 | `"bottom"`                        | Popover placement relative to the trigger.                                                                                                                                                                                                                                                     |
+| `className`          | `string`                                                 | —                                 | Additional CSS class(es) for the root element.                                                                                                                                                                                                                                                 |
+| `storageKey`         | `string`                                                 | `"open-model-selector-favorites"` | localStorage key for persisting favorites (uncontrolled mode).                                                                                                                                                                                                                                 |
+| `showSystemDefault`  | `boolean`                                                | `true`                            | Whether to show the "Use System Default" option.                                                                                                                                                                                                                                               |
+| `showDeprecated`     | `boolean`                                                | `true`                            | Whether to show deprecated models. When `false`, past-date deprecated models are hidden.                                                                                                                                                                                                       |
+| `disabled`           | `boolean`                                                | `false`                           | When true, prevents opening the selector and dims the trigger button.                                                                                                                                                                                                                          |
+| `typeFilter`         | `ModelTypeFilter \| null`                                | —                                 | Controlled in-menu type filter; controlled when `typeFilter !== undefined`. Accepts built-in types and custom type strings.                                                                                                                                                                    |
+| `onTypeFilterChange` | `(next: ModelTypeFilter \| null) => void`                | —                                 | Callback fired when the user changes the in-menu type filter. Fires in both modes; required to update a controlled `typeFilter`.                                                                                                                                                               |
+| `showTypeFilter`     | `boolean`                                                | —                                 | Force-hide the in-menu type filter chip. Auto-hidden when `type` is set or the catalog contains fewer than 2 types. Custom types appear under their raw string (with a ` (custom)` suffix when it collides with a built-in label), so the chip can show for one built-in plus one custom type. |
 
 The library exports a sentinel constant for the system default option:
 
@@ -362,7 +362,7 @@ The `queryParams` prop is appended to the `/models` endpoint URL as query string
 
 ### Model Types
 
-The library supports 8 model types, each with its own TypeScript interface extending `BaseModel`:
+The library supports 9 built-in model types, each with its own TypeScript interface extending `BaseModel`:
 
 | Type          | Interface        | Key Fields                                                                                                                                                              |
 | ------------- | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -374,6 +374,7 @@ The library supports 8 model types, each with its own TypeScript interface exten
 | `"tts"`       | `TtsModel`       | `pricing.input`, `voices`                                                                                                                                               |
 | `"asr"`       | `AsrModel`       | `pricing.per_audio_second`                                                                                                                                              |
 | `"upscale"`   | `UpscaleModel`   | `pricing.generation`                                                                                                                                                    |
+| `"rerank"`    | `RerankModel`    | Same fields as `TextModel`                                                                                                                                              |
 
 The union type `AnyModel` represents any of the above.
 
@@ -453,7 +454,13 @@ import type {
 import type { UseModelsProps, UseModelsResult, FetchFn } from 'open-model-selector'
 
 // Base model types
-import type { ModelType, BaseModel, Deprecation, AnyModel } from 'open-model-selector'
+import type {
+  ModelType,
+  ModelTypeFilter,
+  BaseModel,
+  Deprecation,
+  AnyModel,
+} from 'open-model-selector'
 
 // Text model types
 import type { TextModel, TextPricing, TextCapabilities, TextConstraints } from 'open-model-selector'
@@ -470,6 +477,7 @@ import type { EmbeddingModel, EmbeddingPricing } from 'open-model-selector'
 import type { TtsModel, TtsPricing } from 'open-model-selector'
 import type { AsrModel, AsrPricing } from 'open-model-selector'
 import type { UpscaleModel, UpscalePricing } from 'open-model-selector'
+import type { RerankModel } from 'open-model-selector'
 
 // Normalizer types (also available from "open-model-selector/utils")
 import type { ModelNormalizer, ResponseExtractor } from 'open-model-selector'
@@ -509,6 +517,15 @@ const myNormalizer: ModelNormalizer = (raw): AnyModel => ({
   value={model}
   onChange={(id) => setModel(id)}
 />
+```
+
+A normalizer may also return a custom type string; custom types show up in the type filter under their raw string:
+
+```ts
+import type { ModelType } from 'open-model-selector'
+
+// `kind` is a string at runtime, so the cast is allowed
+const toType = (raw: Record<string, unknown>) => raw.kind as ModelType
 ```
 
 > You can also compose with the built-in `extractBaseFields` helper for shared fields. The normalizer is stored in a ref — no `useCallback` wrapper needed.
@@ -648,6 +665,7 @@ import {
   normalizeTtsModel,
   normalizeAsrModel,
   normalizeUpscaleModel,
+  normalizeRerankModel,
 } from 'open-model-selector/utils'
 
 // Each accepts a raw object and returns the typed model
@@ -667,19 +685,20 @@ const imageModel = normalizeImageModel(rawApiObject) // → ImageModel
 | `normalizeTtsModel(raw)`       | `TtsModel`       |
 | `normalizeAsrModel(raw)`       | `AsrModel`       |
 | `normalizeUpscaleModel(raw)`   | `UpscaleModel`   |
+| `normalizeRerankModel(raw)`    | `RerankModel`    |
 
 #### Type Inference
 
 `defaultModelNormalizer` uses a **6-tier type resolution strategy** to correctly classify models across providers with different metadata formats:
 
-| Tier | Strategy                                                                | Providers                    |
-| ---- | ----------------------------------------------------------------------- | ---------------------------- |
-| 1    | Direct match against canonical types (`text`, `image`, etc.)            | Venice                       |
-| 2    | Non-text alias mapping (e.g. `"audio"`→`"tts"`, `"transcribe"`→`"asr"`) | Together AI                  |
-| 3    | Architecture-based inference from `output_modalities`                   | OpenRouter                   |
-| 4    | Heuristic pattern matching on model ID                                  | OpenAI, Nvidia, Helicone     |
-| 5    | Text-aliased type (e.g. `"chat"`→`"text"`, `"base"`→`"text"`)           | Together AI, Mistral, Vercel |
-| 6    | Default to `"text"`                                                     | All                          |
+| Tier | Strategy                                                                                          | Providers                    |
+| ---- | ------------------------------------------------------------------------------------------------- | ---------------------------- |
+| 1    | Direct match against canonical types (`text`, `image`, `rerank`, etc.)                            | Venice                       |
+| 2    | Non-text alias mapping (e.g. `"audio"`→`"tts"`, `"transcribe"`→`"asr"`, `"reranking"`→`"rerank"`) | Together AI, Vercel          |
+| 3    | Architecture-based inference from `output_modalities`                                             | OpenRouter                   |
+| 4    | Heuristic pattern matching on model ID                                                            | OpenAI, Nvidia, Helicone     |
+| 5    | Text-aliased type (e.g. `"chat"`→`"text"`, `"base"`→`"text"`)                                     | Together AI, Mistral, Vercel |
+| 6    | Default to `"text"`                                                                               | All                          |
 
 > Text aliases (Tier 5) are checked **after** the ID heuristic (Tier 4) so that e.g. Mistral's `mistral-embed` (type: `"base"`) still gets classified as `"embedding"` via its model ID rather than being swallowed by the `"base"`→`"text"` alias.
 
@@ -693,7 +712,8 @@ import { TYPE_ALIASES } from 'open-model-selector/utils'
 //   language: 'text',    // Vercel AI Gateway, Together AI
 //   base: 'text',        // Mistral AI
 //   moderation: 'text',  // Together AI
-//   rerank: 'text',      // Together AI
+//   rerank: 'rerank',    // Together AI (identity entry, kept for inspection)
+//   reranking: 'rerank', // Vercel AI Gateway
 //   audio: 'tts',        // Together AI (Cartesia Sonic etc.)
 //   transcribe: 'asr',   // Together AI (Whisper etc.)
 // }
@@ -821,6 +841,7 @@ The component implements the [ARIA combobox pattern](https://www.w3.org/WAI/ARIA
 - `aria-haspopup="menu"` + `aria-expanded` on the chip
 - Menu options use `role="menuitemradio"` with `aria-checked` reflecting the active filter
 - Chip `aria-label` reflects the current filter (e.g. `"Filter: Image"`, `"Filter: All types"`)
+- Custom types are listed under their raw string, with a ` (custom)` suffix when it collides with a built-in label
 
 **Keyboard Navigation** (provided by [cmdk](https://cmdk.paco.me/) and [Radix Popover](https://www.radix-ui.com/primitives/docs/components/popover)):
 

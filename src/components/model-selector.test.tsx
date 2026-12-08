@@ -356,6 +356,9 @@ describe('ModelSelector', () => {
   })
 
   describe('Sorting', () => {
+    const optionNames = () =>
+      screen.getAllByText(/^(Claude 3 Opus|GPT-4|Llama 3 70B)$/).map((el) => el.textContent)
+
     it('sorts models by name (A-Z) by default', async () => {
       const user = userEvent.setup()
       render(<ModelSelector models={mockModels} onChange={vi.fn()} />)
@@ -372,7 +375,7 @@ describe('ModelSelector', () => {
     it('calls onSortChange when sort is controlled', async () => {
       const onSortChange = vi.fn()
       const user = userEvent.setup()
-      render(
+      const { rerender } = render(
         <ModelSelector
           models={mockModels}
           onChange={vi.fn()}
@@ -390,6 +393,32 @@ describe('ModelSelector', () => {
       await user.click(sortButton)
 
       expect(onSortChange).toHaveBeenCalledWith('created')
+      // Controlled: the parent did not update sortOrder, so nothing changes.
+      expect(screen.getByLabelText('Sort: name (A–Z)')).toBeInTheDocument()
+      expect(optionNames()).toEqual(['Claude 3 Opus', 'GPT-4', 'Llama 3 70B'])
+
+      // Internal state must not have been written in controlled mode: once the
+      // prop is dropped, the uncontrolled fallback still starts at "name".
+      rerender(<ModelSelector models={mockModels} onChange={vi.fn()} onSortChange={onSortChange} />)
+      expect(screen.getByLabelText('Sort: name (A–Z)')).toBeInTheDocument()
+    })
+
+    it('treats sortOrder={null} as uncontrolled', async () => {
+      const onSortChange = vi.fn()
+      const user = userEvent.setup()
+      render(
+        <ModelSelector
+          models={mockModels}
+          onChange={vi.fn()}
+          sortOrder={null as unknown as 'name'}
+          onSortChange={onSortChange}
+        />,
+      )
+      await user.click(screen.getByRole('combobox'))
+      await user.click(screen.getByLabelText('Sort: name (A–Z)'))
+
+      expect(onSortChange).toHaveBeenCalledWith('created')
+      expect(screen.getByLabelText('Sort: newest first')).toBeInTheDocument()
     })
 
     it('sort button reflects current state via aria-label and aria-pressed', async () => {

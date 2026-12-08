@@ -954,7 +954,7 @@ describe('rerank type', () => {
     )
   })
 
-  it('maps both provider spellings to rerank in TYPE_ALIASES', () => {
+  it('keeps the identity rerank entry and the reranking alias in TYPE_ALIASES', () => {
     expect(TYPE_ALIASES.rerank).toBe('rerank')
     expect(TYPE_ALIASES.reranking).toBe('rerank')
   })

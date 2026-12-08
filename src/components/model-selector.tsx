@@ -179,7 +179,8 @@ function TypeFilterChip({
 export interface ModelSelectorProps {
   /**
    * Static list of models to display. When a non-empty array is provided,
-   * the internal API fetch is disabled and only these models are shown.
+   * the internal API fetch is disabled and only these models are shown
+   * (filtered by `type` when set).
    */
   models?: AnyModel[]
 
@@ -189,7 +190,7 @@ export interface ModelSelectorProps {
   /** API key for authentication. Warning: This is visible in browser DevTools. Consider using a backend proxy. */
   apiKey?: string
 
-  /** Filter results to a specific model type. If omitted, returns all types. */
+  /** Locks the list to one model type; applies to both fetched and static `models`. If omitted, returns all types. */
   type?: ModelType
 
   /**
@@ -412,7 +413,7 @@ export const ModelSelector = React.forwardRef<HTMLDivElement, ModelSelectorProps
     // --- Internal Sort State (Uncontrolled Fallback) ---
     const [internalSortOrder, setInternalSortOrder] = React.useState<'name' | 'created'>('name')
 
-    const sortOrder = controlledSortOrder !== undefined ? controlledSortOrder : internalSortOrder
+    const sortOrder = controlledSortOrder ?? internalSortOrder
 
     // --- Internal Type Filter State (Uncontrolled Fallback) ---
     const [internalTypeFilter, setInternalTypeFilter] = React.useState<ModelTypeFilter | null>(null)
@@ -427,7 +428,7 @@ export const ModelSelector = React.forwardRef<HTMLDivElement, ModelSelectorProps
     )
     const handleSortChange = React.useCallback(
       (newOrder: 'name' | 'created') => {
-        if (controlledSortOrder === undefined) setInternalSortOrder(newOrder)
+        if (controlledSortOrder == null) setInternalSortOrder(newOrder)
         onSortChange?.(newOrder)
       },
       [controlledSortOrder, onSortChange],
@@ -564,8 +565,9 @@ export const ModelSelector = React.forwardRef<HTMLDivElement, ModelSelectorProps
       return preFilterModels.filter((m) => m.type === typeFilter)
     }, [preFilterModels, typeFilter, typeFilterVisible])
 
-    // selectedModel uses the pre-filter catalog so trigger text stays accurate
-    // even if the user hides the current selection's type via the filter.
+    // selectedModel resolves against the `type`-locked catalog (but not the chip
+    // filter), so trigger text stays accurate even if the user hides the current
+    // selection's type via the chip. A `value` outside `type` shows the placeholder.
     const selectedModel = React.useMemo(
       () => preFilterModels.find((model) => model.id === value),
       [preFilterModels, value],

@@ -32,6 +32,7 @@ export { isDeprecated } from './helpers'
 // Re-export model types for normalizer consumers
 export type {
   ModelType,
+  ModelTypeFilter,
   BaseModel,
   Deprecation,
   AnyModel,
@@ -54,8 +55,8 @@ export type {
   AsrModel,
   AsrPricing,
   UpscaleModel,
-  RerankModel,
   UpscalePricing,
+  RerankModel,
 } from '../types'
 
 // Re-export format utilities

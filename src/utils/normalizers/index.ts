@@ -61,6 +61,7 @@ export const TYPE_ALIASES: Record<string, ModelType> = {
   language: 'text', // Vercel AI Gateway, Together AI
   base: 'text', // Mistral AI
   moderation: 'text', // Together AI
+  // Identity entry kept for inspection; `rerank` already matches as a canonical type.
   rerank: 'rerank', // Together AI
   reranking: 'rerank', // Vercel AI Gateway
   audio: 'tts', // Together AI (Cartesia Sonic etc.)
@@ -92,7 +93,7 @@ function inferTypeFromArchitecture(raw: Record<string, unknown>): ModelType | un
 /** Default dispatching model normalizer.
  *  Uses multi-tier type resolution:
  *  1. Explicit `raw.type` field matching our canonical types (Venice, custom providers)
- *  2. Non-text alias mapping for provider-specific vocabulary (Together AI: "audio"→"tts", "rerank"/"reranking"→"rerank")
+ *  2. Non-text alias mapping for provider-specific vocabulary (Together AI: "audio"→"tts", "reranking"→"rerank" (Vercel AI Gateway))
  *  3. Architecture-based inference from `output_modalities` (OpenRouter)
  *  4. Heuristic inference from model ID patterns (OpenAI, Nvidia, etc.)
  *  5. Text-aliased type (Together AI: "chat"→"text", Mistral: "base"→"text")

@@ -328,6 +328,7 @@ export interface ModelSelectorProps {
    * themed wrapper so the portaled content inherits its `--oms-*` variables
    * and `.dark` class. It can be set after mount (for example from a ref
    * callback held in state); the popover moves into it once it is set.
+   * Changing it while the popover is open remounts the popover.
    */
   portalContainer?: HTMLElement | null
 }

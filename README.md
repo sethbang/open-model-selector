@@ -571,9 +571,9 @@ All CSS variables are scoped under `.oms-reset` and use the `--oms-` prefix — 
 }
 ```
 
-`.oms-reset` is the trigger's root. The popover and the row tooltips are portaled out of it, so they take their variables from where they are rendered: `<body>` by default, or the `portalContainer` element. To theme both, set the variables on `.oms-reset` and on an ancestor of the portaled content (for example `html`, or your wrapper when you use `portalContainer`). `.oms-reset` declares its own defaults, so an ancestor's values don't reach the trigger on their own.
+`.oms-reset` is the trigger's root. The popover and the row tooltips are portaled out of it, so they take their variables from where they are rendered: `<body>` by default, or the `portalContainer` element. To theme both, set the variables on `.oms-reset` and on an ancestor of the portaled content (for example `html`, or your wrapper when you use `portalContainer`). `.oms-reset` declares its own defaults (light, OS dark and `.dark`), so an ancestor's values don't reach the trigger on their own: set your variables on `.oms-reset` for the trigger and on an ancestor of the portaled content for the popover and tooltips.
 
-**Popover width:** `--oms-popover-width` sets the popover's width. Unset, the popover matches the trigger's width, at least 300px. Set it on `.oms-popover-content`, on the `portalContainer` element, or on an ancestor of either:
+**Popover width:** `--oms-popover-width` sets the popover's width. Unset, the popover matches the trigger's width. Either way it is at least 300px wide. Set it on `.oms-popover-content`, on the `portalContainer` element, or on an ancestor of either:
 
 ```css
 .oms-popover-content {
@@ -619,7 +619,7 @@ The popover and the row tooltips render through portals: into `<body>` by defaul
 
 1. **`.dark` on `<html>` or `<body>`.** This is Tailwind's `darkMode: "class"` setup. It themes the trigger and the portaled content.
 2. **`prefers-color-scheme`.** With no `.dark` class and no variables set, everything follows the OS colour scheme. There is nothing to configure.
-3. **`portalContainer` inside your themed wrapper.** When the theme class sits on a wrapper instead of `html` or `body`, render an empty element inside the wrapper and pass it as `portalContainer`. The popover and tooltips render inside the wrapper and pick up its class and variables. If the wrapper clips (`overflow: hidden`), leave room for the popover inside it.
+3. **`portalContainer` inside your themed wrapper.** When the theme class sits on a wrapper instead of `html` or `body`, render an empty element inside the wrapper and pass it as `portalContainer`. The popover and tooltips render inside the wrapper and pick up its class and variables. If the wrapper clips (`overflow: hidden`), leave room for the popover and tooltips inside it.
 4. **`--oms-*` on the container or an ancestor.** Content portaled to `<body>` inherits variables set on `html` or `body`. Content in a `portalContainer` inherits them from the container and its ancestors.
 
 ```tsx
@@ -638,16 +638,7 @@ function ThemedPicker({ models }: { models: AnyModel[] }) {
 }
 ```
 
-A `.dark` ancestor applies the built-in dark palette directly on the popover and tooltip, which takes precedence over values they would inherit. To change dark colours, target them directly in a stylesheet loaded after the library's:
-
-```css
-.dark .oms-popover-content,
-.dark .oms-hover-content {
-  --oms-accent: 217 33% 24%;
-}
-```
-
-**Long lists:** model rows use `content-visibility: auto`, so rows outside the visible list skip style, layout and paint until they scroll into view, which cuts the time to open a list of 1,000–3,000 models by roughly 35–50% (Chrome/Edge 85+, Firefox 125+, Safari 18+). Browsers without support simply render every row. If your app needs every row rendered (for example, to measure rows from script), opt out with `.oms-popover-content [cmdk-item][cmdk-item] { content-visibility: visible; }`. If you restyle rows (fonts or padding), set `contain-intrinsic-size` on the same selector so the off-screen placeholder matches your row height. The popover is portaled to `<body>`, so don't prefix the selector with `.oms-reset`.
+**Long lists:** model rows use `content-visibility: auto`, so rows outside the visible list skip style, layout and paint until they scroll into view, which cuts the time to open a list of 1,000–3,000 models by roughly 35–50% (Chrome/Edge 85+, Firefox 125+, Safari 18+). Browsers without support simply render every row. If your app needs every row rendered (for example, to measure rows from script), opt out with `.oms-popover-content [cmdk-item][cmdk-item] { content-visibility: visible; }`. If you restyle rows (fonts or padding), set `contain-intrinsic-size` on the same selector so the off-screen placeholder matches your row height. The popover is portaled out of `.oms-reset` (to `<body>` or your `portalContainer`), so don't prefix the selector with `.oms-reset`.
 
 ### Format Utilities
 

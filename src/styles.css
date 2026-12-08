@@ -121,10 +121,12 @@
 }
 
 /*
- * Class-based dark mode (e.g. Tailwind's `dark` class on <html>). The second
- * rule reaches portaled content that sits under a `.dark` ancestor: `<body>`
- * content needs `.dark` on `html` or `body`, and `portalContainer` content
- * needs it on the container or one of its ancestors.
+ * Class-based dark mode (e.g. Tailwind's `dark` class on <html>). The inline
+ * component gets the public dark values. Portaled content under a `.dark`
+ * ancestor only switches its private defaults, so variables set by the
+ * container or an ancestor still win: `<body>` content needs `.dark` on `html`
+ * or `body`, and `portalContainer` content needs it on the container or one of
+ * its ancestors.
  */
 .dark .oms-reset,
 .oms-reset.dark {
@@ -151,25 +153,25 @@
 
 .dark .oms-popover-content,
 .dark .oms-hover-content {
-  --oms-background: 222.2 84% 4.9%;
-  --oms-foreground: 210 40% 98%;
-  --oms-card: 222.2 84% 4.9%;
-  --oms-card-foreground: 210 40% 98%;
-  --oms-popover: 222.2 84% 4.9%;
-  --oms-popover-foreground: 210 40% 98%;
-  --oms-primary: 210 40% 98%;
-  --oms-primary-foreground: 222.2 47.4% 11.2%;
-  --oms-secondary: 217.2 32.6% 17.5%;
-  --oms-secondary-foreground: 210 40% 98%;
-  --oms-muted: 217.2 32.6% 17.5%;
-  --oms-muted-foreground: 215 20.2% 65.1%;
-  --oms-accent: 217.2 32.6% 17.5%;
-  --oms-accent-foreground: 210 40% 98%;
-  --oms-destructive: 0 62.8% 30.6%;
-  --oms-destructive-foreground: 210 40% 98%;
-  --oms-border: 217.2 32.6% 17.5%;
-  --oms-input: 217.2 32.6% 17.5%;
-  --oms-ring: 212.7 26.8% 83.9%;
+  --oms-d-background: 222.2 84% 4.9%;
+  --oms-d-foreground: 210 40% 98%;
+  --oms-d-card: 222.2 84% 4.9%;
+  --oms-d-card-foreground: 210 40% 98%;
+  --oms-d-popover: 222.2 84% 4.9%;
+  --oms-d-popover-foreground: 210 40% 98%;
+  --oms-d-primary: 210 40% 98%;
+  --oms-d-primary-foreground: 222.2 47.4% 11.2%;
+  --oms-d-secondary: 217.2 32.6% 17.5%;
+  --oms-d-secondary-foreground: 210 40% 98%;
+  --oms-d-muted: 217.2 32.6% 17.5%;
+  --oms-d-muted-foreground: 215 20.2% 65.1%;
+  --oms-d-accent: 217.2 32.6% 17.5%;
+  --oms-d-accent-foreground: 210 40% 98%;
+  --oms-d-destructive: 0 62.8% 30.6%;
+  --oms-d-destructive-foreground: 210 40% 98%;
+  --oms-d-border: 217.2 32.6% 17.5%;
+  --oms-d-input: 217.2 32.6% 17.5%;
+  --oms-d-ring: 212.7 26.8% 83.9%;
 }
 
 /* Utilities */

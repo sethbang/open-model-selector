@@ -150,28 +150,30 @@ describe('styles.css theming contract', () => {
 
     for (const selector of ['.oms-reset', '.oms-popover-content', '.oms-hover-content']) {
       const privateLight = declaredOn(selector, null, isPrivate)
+      // OS dark mode with nothing set upstream: the private defaults switch.
       const privateDark = declaredOn(selector, DARK_MEDIA, isPrivate)
       expect(strip(privateLight, '--oms-d-'), `${selector} light`).toEqual(
         strip(publicLight, '--oms-'),
       )
-      expect(strip(privateDark, '--oms-d-'), `${selector} dark`).toEqual(
+      expect(strip(privateDark, '--oms-d-'), `${selector} OS dark`).toEqual(
+        strip(publicDark, '--oms-'),
+      )
+    }
+    // A `.dark` ancestor switches the portaled content's private defaults too.
+    for (const selector of ['.dark .oms-popover-content', '.dark .oms-hover-content']) {
+      const privateDarkClass = declaredOn(selector, null, isPrivate)
+      expect(strip(privateDarkClass, '--oms-d-'), `${selector}`).toEqual(
         strip(publicDark, '--oms-'),
       )
     }
     expect(strip(publicDarkClass, '--oms-')).toEqual(strip(publicDark, '--oms-'))
   })
 
-  it('no rule that matches portaled content without a .dark ancestor declares a public --oms variable', () => {
-    // Public variables are declared only on the inline root and on portaled
-    // content under an explicit `.dark` ancestor. Anything else would shadow
-    // values the portaled content should inherit from its container.
-    const allowed = new Set([
-      '.oms-reset',
-      '.oms-reset.dark',
-      '.dark .oms-reset',
-      '.dark .oms-popover-content',
-      '.dark .oms-hover-content',
-    ])
+  it('no rule that matches portaled content declares a public --oms variable', () => {
+    // Public variables are declared only on the inline root. Anything on the
+    // portaled content (with or without a `.dark` ancestor) would shadow the
+    // values it should inherit from its container.
+    const allowed = new Set(['.oms-reset', '.oms-reset.dark', '.dark .oms-reset'])
     const problems: string[] = []
     for (const rule of rules) {
       const publicProps = rule.declarations.filter((d) => isPublic(d.prop)).map((d) => d.prop)

@@ -1265,12 +1265,15 @@ export const LargeList: Story = {
 // ─── Portal Container ────────────────────────────────────────────────────────
 
 const near = (actual: number, expected: number) => Math.abs(actual - expected) <= 1
+const CUSTOM_ACCENT = '0 100% 50%'
+const accentOf = (el: HTMLElement) => getComputedStyle(el).getPropertyValue('--oms-accent').trim()
 
 /**
  * `portalContainer` inside a `.dark` wrapper that clips (`overflow: hidden`)
  * and creates a containing block for fixed elements (`transform`). The popover
- * and tooltip render inside the wrapper, take its dark theme and its
- * `--oms-popover-width`, and stay positioned against the trigger.
+ * and tooltip render inside the wrapper, take its dark theme, its custom
+ * `--oms-accent` and its `--oms-popover-width`, and stay positioned against
+ * the trigger.
  */
 export const PortalContainerInDarkTransformedWrapper: Story = {
   parameters: { layout: 'fullscreen' },
@@ -1291,6 +1294,7 @@ export const PortalContainerInDarkTransformedWrapper: Story = {
             boxSizing: 'border-box',
             backgroundColor: 'hsl(222.2 84% 4.9%)',
             '--oms-popover-width': '420px',
+            '--oms-accent': CUSTOM_ACCENT,
           } as CSSProperties
         }
       >
@@ -1314,6 +1318,9 @@ export const PortalContainerInDarkTransformedWrapper: Story = {
     await expect(container.contains(popover)).toBe(true)
     await nextFrames()
 
+    // The wrapper's own variable reaches the popover; the ones it leaves unset
+    // fall back to the dark defaults.
+    await expect(accentOf(popover)).toBe(CUSTOM_ACCENT)
     await expect(getComputedStyle(popover).backgroundColor).toBe('rgb(2, 8, 23)')
     const t = trigger.getBoundingClientRect()
     const p = popover.getBoundingClientRect()
@@ -1329,6 +1336,7 @@ export const PortalContainerInDarkTransformedWrapper: Story = {
     const tooltip = await screen.findByRole('tooltip')
     await expect(container.contains(tooltip)).toBe(true)
     await nextFrames()
+    await expect(accentOf(tooltip)).toBe(CUSTOM_ACCENT)
     await expect(getComputedStyle(tooltip).backgroundColor).toBe('rgb(2, 8, 23)')
     const r = rowTrigger.getBoundingClientRect()
     const tip = tooltip.getBoundingClientRect()

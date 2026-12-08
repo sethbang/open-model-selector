@@ -178,10 +178,11 @@ A new optional prop, `portalContainer`, renders both into an element you choose.
 
 ### Am I affected?
 
-Search your stylesheets for `--oms-`. You are affected if any of these match:
+Search your stylesheets for `--oms-`, and your markup for a `dark` class on an element other than `html` or `body`. You are affected if any of these match:
 
-- You set `--oms-*` on `.oms-popover-content` or `.oms-hover-content`. Without a `.dark` ancestor those values now always win, in OS dark mode too and whatever order the stylesheets load in.
+- You set `--oms-*` on `.oms-popover-content` or `.oms-hover-content`. Those values now always win: in OS dark mode, under a `.dark` ancestor, and whatever order the stylesheets load in.
 - You set `--oms-*` on `:root`, `html`, `body` or another ancestor of `<body>` content. The popover and tooltip now inherit those values.
+- You set `--oms-*` under `.dark` on `html` or `body` (for example `.dark { --oms-accent: … }`). The popover and tooltip now inherit those dark values too; in 0.4.x the built-in dark palette replaced them.
 - You set `--oms-popover-width` anywhere. It now changes the popover width.
 - Your `.dark` class or theme variables sit on a wrapper element instead of `html` or `body`. The popover and tooltip still render into `<body>` and miss them until you pass `portalContainer`.
 
@@ -210,6 +211,10 @@ export function ThemedPicker() {
   )
 }
 ```
+
+### Keep the old behaviour
+
+Scope your `--oms-*` declarations to `.oms-reset`, `.oms-popover-content` and `.oms-hover-content` instead of `:root`, `html`, `body` or a wrapper. The popover and tooltip then ignore values set on their ancestors, as in 0.4.x. Remove any `--oms-popover-width` declaration to keep the trigger width.
 
 <a id="colors"></a>
 

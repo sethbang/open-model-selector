@@ -18,3 +18,12 @@ export function isDeprecated(dateStr: string, now: number = Date.now()): boolean
   const ts = new Date(normalized).getTime()
   return !Number.isNaN(ts) && ts < now
 }
+
+/** Display form of a deprecation date: the leading `YYYY-MM-DD` exactly as the
+ *  provider wrote it, so `"2026-12-23T00:00:00.000Z"` shows as `2026-12-23`.
+ *  It never goes through `Date` or `Intl`, which would shift the day by time
+ *  zone and vary by locale. Anything not starting with a date is returned
+ *  unchanged. Display only: `isDeprecated` still reads the full string. */
+export function formatDeprecationDate(date: string): string {
+  return /^\d{4}-\d{2}-\d{2}/.test(date) ? date.slice(0, 10) : date
+}

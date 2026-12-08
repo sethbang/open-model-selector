@@ -20,6 +20,7 @@ import {
   formatResolutions,
   formatAspectRatios,
 } from '../utils/format'
+import { formatDeprecationDate } from '../utils/helpers'
 import { PortalContainerContext } from './portal-context'
 import {
   AlertTriangle,
@@ -49,7 +50,7 @@ function renderDeprecationWarning(model: AnyModel, past: boolean) {
   return (
     <div className="oms-deprecation-badge">
       <AlertTriangle className="oms-icon" /> {past ? 'Deprecated' : 'Deprecating'}{' '}
-      {model.deprecation.date}
+      {formatDeprecationDate(model.deprecation.date)}
     </div>
   )
 }

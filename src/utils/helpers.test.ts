@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { cn, isDeprecated } from './helpers'
+import { cn, isDeprecated, formatDeprecationDate } from './helpers'
 
 describe('cn', () => {
   it('joins truthy class names', () => {
@@ -71,5 +71,25 @@ describe('isDeprecated', () => {
     expect(isDeprecated('2026-12-08', midnight + 1)).toBe(true)
     expect(isDeprecated('2026-12-08T00:00:00.000Z', midnight + 1)).toBe(true)
     expect(isDeprecated('not-a-date', midnight)).toBe(false)
+  })
+})
+
+describe('formatDeprecationDate', () => {
+  it('keeps only the date of an ISO string with a time', () => {
+    expect(formatDeprecationDate('2026-12-23T00:00:00.000Z')).toBe('2026-12-23')
+  })
+
+  it('does not shift the day for a late time or a zone offset', () => {
+    expect(formatDeprecationDate('2026-12-23T23:59:59-08:00')).toBe('2026-12-23')
+  })
+
+  it('leaves a plain date unchanged', () => {
+    expect(formatDeprecationDate('2026-12-23')).toBe('2026-12-23')
+  })
+
+  it('passes a non-date string through', () => {
+    expect(formatDeprecationDate('soon')).toBe('soon')
+    expect(formatDeprecationDate('Dec 23, 2026')).toBe('Dec 23, 2026')
+    expect(formatDeprecationDate('')).toBe('')
   })
 })

@@ -331,6 +331,14 @@ describe('ModelItem', () => {
       expect(screen.getByText('Deprecating 2020-01-01')).toHaveClass('oms-sr-only')
     })
 
+    it('the screen-reader text shows only the date of an ISO timestamp', () => {
+      renderModelItem({
+        ...defaultProps,
+        model: { ...textModel, deprecation: { date: '2101-01-01T00:00:00.000Z' } },
+      })
+      expect(screen.getByText('Deprecating 2101-01-01')).toHaveClass('oms-sr-only')
+    })
+
     it('ignores the flag on a row without a deprecation date', () => {
       renderModelItem({ ...defaultProps, deprecatedPast: true, model: textModel })
       const option = screen.getByRole('option')

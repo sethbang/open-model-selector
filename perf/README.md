@@ -195,15 +195,15 @@ The gate's markdown (count table with budgets, timing table) goes to
 
 **Report-only mode.** `PERF_COUNT_GATES=report` (or `--report-only`) turns count-gate failures and
 iteration-to-iteration count differences into notices. The wiring self-checks still fail.
-`.github/workflows/perf.yml` currently runs with `PERF_COUNT_GATES=report`, because the budgets
-were recorded on a Mac and CI runs on ubuntu-24.04. A count metric becomes a hard gate once one CI
-run has been compared with the local budgets and the metric is identical in both for that scenario.
-Promote it by removing `PERF_COUNT_GATES: report` from the workflow, after re-baselining or
-dropping any metric that differs. The split is recorded here:
+`.github/workflows/perf.yml` enforces count gates. The budgets were recorded on a Mac, and the
+first CI run (ubuntu-24.04, Node 24, React 19) matched every budgeted count exactly, with no
+variation across iterations. If a count ever differs between macOS and CI, set
+`PERF_COUNT_GATES: report` on the workflow step while you re-baseline or drop that metric.
 
-| Metric                                             | Status                                   |
-| -------------------------------------------------- | ---------------------------------------- |
-| `rowRenders`, `mountedRows`, `domNodes`, `commits` | report-only until compared with a CI run |
+| Metric                                             | Status                     |
+| -------------------------------------------------- | -------------------------- |
+| `rowRenders`, `mountedRows`, `domNodes`, `commits` | enforced locally and in CI |
+| timings (`*Ms`)                                    | reported, never gated      |
 
 ## Bundle size (`scripts/check-size.cjs`)
 

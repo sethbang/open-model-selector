@@ -60,10 +60,8 @@ jobs:
         run: npm run perf:build
 
       - name: Perf guard
-        # Count gates stay report-only until a CI run has been compared with the
-        # locally recorded budgets (perf/README.md, "Gating"). Set to `enforce` then.
-        env:
-          PERF_COUNT_GATES: report
+        # Count gates are enforced: every count matched the locally recorded
+        # budgets exactly on CI (perf/README.md, "Gating").
         run: npm run perf:guard
 
       - name: Upload results

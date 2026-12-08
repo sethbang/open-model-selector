@@ -387,13 +387,13 @@ describe('Nvidia NIM model ID heuristics', () => {
     ).toBe('embedding')
   })
 
-  it('reranking model → should resolve to "text" (closest match)', () => {
+  it('reranking model id → resolves to "rerank"', () => {
     expect(
       resolvedType({
         id: 'nvidia/nv-rerankqa-mistral-4b-v3',
         owned_by: 'nvidia',
       }),
-    ).toBe('text')
+    ).toBe('rerank')
   })
 })
 

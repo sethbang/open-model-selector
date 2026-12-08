@@ -729,6 +729,7 @@ import { inferTypeFromId, MODEL_ID_TYPE_PATTERNS } from 'open-model-selector/uti
 inferTypeFromId('dall-e-3') // "image"
 inferTypeFromId('gpt-image-1') // "image"
 inferTypeFromId('whisper-large-v3') // "asr"
+inferTypeFromId('BAAI/bge-reranker-v2-m3') // "rerank"
 inferTypeFromId('gpt-4o') // undefined (no match → caller defaults to "text")
 ```
 

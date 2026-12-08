@@ -338,6 +338,27 @@ describe('inferTypeFromId', () => {
     expect(inferTypeFromId('claude-3.5-sonnet')).toBeUndefined()
   })
 
+  it.each([
+    'jina-reranker-v2-base-multilingual',
+    'BAAI/bge-reranker-v2-m3',
+    'rerank-v3.5',
+    'cohere/rerank-english-v3.0',
+    'nvidia/nv-rerankqa-mistral-4b-v3',
+    'mixedbread-ai/mxbai-rerank-large-v1',
+  ])('returns rerank for %s', (id) => {
+    expect(inferTypeFromId(id)).toBe('rerank')
+  })
+
+  it('prefers rerank over embedding when both appear in the id', () => {
+    expect(inferTypeFromId('some-embed-reranker')).toBe('rerank')
+  })
+
+  it('does not treat embedding or chat ids as rerank', () => {
+    expect(inferTypeFromId('text-embedding-3-large')).toBe('embedding')
+    expect(inferTypeFromId('gpt-4o')).toBeUndefined()
+    expect(inferTypeFromId('llama-3-70b')).toBeUndefined()
+  })
+
   it('MODEL_ID_TYPE_PATTERNS is exported and non-empty', () => {
     expect(MODEL_ID_TYPE_PATTERNS.length).toBeGreaterThan(0)
   })
@@ -976,5 +997,22 @@ describe('rerank type', () => {
     expect(rerank.context_length).toBe(4096)
     expect(rerank.pricing).toEqual(text.pricing)
     expect(rerank).toEqual({ ...text, type: 'rerank' })
+  })
+
+  it('detects rerank from the model id when the entry has no type', () => {
+    const result = defaultModelNormalizer({
+      id: 'BAAI/bge-reranker-v2-m3',
+      object: 'model',
+      owned_by: 'baai',
+    })
+    expect(result.type).toBe('rerank')
+    expect(result).toEqual({
+      ...normalizeTextModel({ id: 'BAAI/bge-reranker-v2-m3', object: 'model', owned_by: 'baai' }),
+      type: 'rerank',
+    })
+  })
+
+  it('keeps an explicit canonical type over the id heuristic', () => {
+    expect(defaultModelNormalizer({ id: 'foo-reranker', type: 'text' }).type).toBe('text')
   })
 })

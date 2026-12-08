@@ -7,6 +7,8 @@ import type { ModelType } from '../../types'
  *  Patterns are tested in order — first match wins. More specific patterns should
  *  come before broader ones (e.g. "gpt-image" before generic "image"). */
 export const MODEL_ID_TYPE_PATTERNS: Array<[RegExp, ModelType]> = [
+  // Before embedding so ids like "some-embed-reranker" resolve to rerank.
+  [/re-?rank/i, 'rerank'],
   [/\b(embed|embedding|embedqa)\b/i, 'embedding'],
   [/\b(dall-e|stable-diffusion|sdxl|midjourney|flux|imagen)\b/i, 'image'],
   [/\b(gpt-image|image-preview)\b/i, 'image'],

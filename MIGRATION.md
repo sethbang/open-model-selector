@@ -16,7 +16,7 @@ How to use this file: find each row of the summary table that matches your setup
 | Prices for Vercel AI Gateway and Together AI  | Pending.        | none            | [#prices](#prices)                                       |
 | Responses whose items can't be normalized     | Pending.        | small           | [#malformed-responses](#malformed-responses)             |
 | Keyboard keys on the sort and filter controls | Tests only      | none            | [#toolbar-keyboard](#toolbar-keyboard)                   |
-| Text alternatives in model rows               | Pending.        | one line        | [#row-text-alternatives](#row-text-alternatives)         |
+| Text alternatives in model rows               | Tests only      | one line        | [#row-text-alternatives](#row-text-alternatives)         |
 | Theming the popover and tooltip               | Custom themes   | small           | [#portal-theming](#portal-theming)                       |
 | Colours and Windows high-contrast mode        | Pending.        | none            | [#colors](#colors)                                       |
 
@@ -154,15 +154,33 @@ Nothing for normal use. To select the highlighted model from the keyboard, press
 
 ### What changed
 
-Pending.
+Each model row now has visually hidden text for the information it showed only as an icon. Screen readers read this text; sighted users see no change, and row heights stay the same.
+
+- The vision pill reads `Vision`.
+- The reasoning pill reads `Reasoning`.
+- The code pill reads `Code`.
+- The audio pill on video models reads `Audio`.
+- The warning badge next to the name reads `Deprecated` once the deprecation date has passed, and `Deprecating <date>` before it, for example `Deprecating 2026-06-01`.
+
+The text sits in `<span class="oms-sr-only">` elements, so it is part of each row's text and of each option's accessible name.
 
 ### Am I affected?
 
-Pending.
+Only if your tests match a row by its exact text or exact accessible name. Search your tests for `getByRole('option'`, `getByText(` and `toHaveTextContent(` calls that target model rows, and for snapshots of the open list. You are affected if any of them match a full string, such as `{ name: 'GPT-4o' }` or a regex anchored at both ends, for a model that has a capability pill, an audio pill or a deprecation date. If you find none, you are not affected.
 
 ### What to do
 
-Pending.
+Match the start of the name instead of the whole name:
+
+<!-- snippet: option-name-prefix -->
+
+```tsx
+import { screen } from '@testing-library/react'
+
+const option = screen.getByRole('option', { name: /^GPT-4o/ })
+```
+
+For text queries, pass `{ exact: false }` or a regex that is not anchored at the end. Update any snapshot of the open list to include the new words.
 
 <a id="portal-theming"></a>
 

@@ -215,6 +215,46 @@ describe('ModelItem', () => {
     })
   })
 
+  // ─── text alternatives ───────────────────────────────────────────────
+
+  describe('text alternatives', () => {
+    const capableModel: TextModel = {
+      ...textModel,
+      capabilities: { supportsVision: true, supportsReasoning: true, optimizedForCode: true },
+    }
+
+    it('capability pills carry visually hidden names', () => {
+      renderModelItem({ ...defaultProps, model: capableModel })
+      for (const name of ['Vision', 'Reasoning', 'Code']) {
+        expect(screen.getByText(name)).toHaveClass('oms-sr-only')
+      }
+    })
+
+    it('the video audio pill carries a visually hidden name', () => {
+      renderModelItem({ ...defaultProps, model: videoModel })
+      expect(screen.getByText('Audio')).toHaveClass('oms-sr-only')
+    })
+
+    it("the option's accessible name includes its capabilities", () => {
+      renderModelItem({ ...defaultProps, model: capableModel })
+      expect(screen.getByRole('option', { name: /Vision/ })).toBeInTheDocument()
+    })
+
+    it('a past deprecation badge reads "Deprecated"; a future one reads "Deprecating 2101-01-01"', () => {
+      renderModelItem({
+        ...defaultProps,
+        model: { ...textModel, deprecation: { date: '2020-01-01' } },
+      })
+      expect(screen.getByText('Deprecated')).toHaveClass('oms-sr-only')
+      cleanup()
+      renderModelItem({
+        ...defaultProps,
+        model: { ...textModel, deprecation: { date: '2101-01-01' } },
+      })
+      expect(screen.getByText('Deprecating 2101-01-01')).toHaveClass('oms-sr-only')
+    })
+  })
+
   // ─── areModelItemPropsEqual ──────────────────────────────────────────
 
   describe('areModelItemPropsEqual', () => {

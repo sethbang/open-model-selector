@@ -66,18 +66,21 @@ function renderInlineMeta(model: AnyModel): React.ReactNode {
       parts.push(
         <span key="vis" className="oms-pill oms-pill-vision">
           <Eye className="oms-icon" />
+          <span className="oms-sr-only">Vision</span>
         </span>,
       )
     if (caps?.supportsReasoning)
       parts.push(
         <span key="reas" className="oms-pill oms-pill-reasoning">
           <Brain className="oms-icon" />
+          <span className="oms-sr-only">Reasoning</span>
         </span>,
       )
     if (caps?.optimizedForCode)
       parts.push(
         <span key="code" className="oms-pill oms-pill-code">
           <Code className="oms-icon" />
+          <span className="oms-sr-only">Code</span>
         </span>,
       )
   } else if (model.type === 'image') {
@@ -94,6 +97,7 @@ function renderInlineMeta(model: AnyModel): React.ReactNode {
       parts.push(
         <span key="aud" className="oms-pill oms-pill-audio">
           <Volume2 className="oms-icon" />
+          <span className="oms-sr-only">Audio</span>
         </span>,
       )
     }
@@ -153,6 +157,9 @@ export const ModelItem = React.memo(function ModelItem({
               {model.deprecation && (
                 <span className="oms-deprecation-badge">
                   <AlertTriangle className="oms-icon" />
+                  <span className="oms-sr-only">
+                    {deprecatedPast ? 'Deprecated' : `Deprecating ${model.deprecation.date}`}
+                  </span>
                 </span>
               )}
             </span>

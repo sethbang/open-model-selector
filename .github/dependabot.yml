@@ -17,6 +17,7 @@ updates:
         patterns:
           - 'vitest'
           - '@vitest/*'
+          - 'vite'
       lint:
         patterns:
           - 'eslint'

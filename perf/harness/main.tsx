@@ -38,6 +38,8 @@ export interface PerfApi {
   unmount(): void
   resetCounters(): void
   snapshot(): PerfSnapshot
+  /** Rendered model rows: `[role=option]` other than the system-default item. */
+  countRows(): number
   readonly profilingActive: boolean
   readonly variant: Variant
   readonly react: string
@@ -135,9 +137,13 @@ function nextFrame(): Promise<void> {
   return new Promise((resolve) => requestAnimationFrame(() => resolve()))
 }
 
+/** The system-default item is an option but not a model row. */
+const SYSTEM_DEFAULT_LABEL = 'Use System Default'
+
 function countMountedRows(): number {
-  // Rows rendered by ModelItem; the system-default item is not one.
-  return document.querySelectorAll('[cmdk-item]:not([data-value="system_default"])').length
+  return [...document.querySelectorAll('[role="option"]')].filter(
+    (o) => o.textContent?.trim() !== SYSTEM_DEFAULT_LABEL,
+  ).length
 }
 
 const api: PerfApi = {
@@ -170,6 +176,7 @@ const api: PerfApi = {
     actualMs = 0
     rowRenders = 0
   },
+  countRows: countMountedRows,
   snapshot() {
     return {
       commits,

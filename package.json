@@ -60,7 +60,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "prepare": "husky",
-    "perf:build": "PERF_VARIANT=full vite build --config perf/harness/vite.config.ts && PERF_VARIANT=noTooltip vite build --config perf/harness/vite.config.ts",
+    "perf:build": "node perf/harness/build.mjs",
     "perf:guard": "node perf/runner/run.mjs --mode guard",
     "perf:data": "node perf/data/make-dataset.mjs",
     "perf:baseline": "node perf/runner/run.mjs --mode baseline",
@@ -72,6 +72,10 @@
       "prettier --write"
     ],
     "scripts/**/*.cjs": [
+      "eslint --max-warnings=0",
+      "prettier --write"
+    ],
+    "perf/**/*.{mjs,ts,tsx}": [
       "eslint --max-warnings=0",
       "prettier --write"
     ],
@@ -152,7 +156,7 @@
     "tsup": "^9.0.0",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.58.2",
-    "vite": "8.4.1",
+    "vite": "^8.4.1",
     "vitest": "^5.1.2"
   },
   "engines": {

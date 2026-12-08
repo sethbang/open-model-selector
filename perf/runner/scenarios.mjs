@@ -102,10 +102,9 @@ function pageArmKey(timeoutMs) {
     let t0 = 0
     let prevCount = -1
     let quietFrames = 0
-    const matchedRows = () =>
-      [...document.querySelectorAll('[role="option"]')].filter(
-        (o) => o.textContent?.trim() !== 'Use System Default',
-      ).length
+    // One rule for "model rows" in the page and the runner: see countMountedRows
+    // in perf/harness/main.tsx.
+    const matchedRows = () => window.__perf.countRows()
     const tick = () => {
       const listbox = document.querySelector('[role="listbox"]')
       const count = document.querySelectorAll('[role="option"]').length

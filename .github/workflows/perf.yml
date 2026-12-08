@@ -18,9 +18,12 @@ on:
     branches: [main]
   workflow_dispatch: {}
 
+# Push-to-main is intentionally unfiltered: every merge gets a perf record, and
+# only pull requests are path-filtered. Only PR runs are cancelled when
+# superseded, so a main run is never cancelled by a later push.
 concurrency:
   group: perf-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read

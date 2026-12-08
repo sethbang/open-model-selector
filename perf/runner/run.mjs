@@ -70,6 +70,11 @@ function resolveOptions(args) {
   const throttle = Number(args.throttle ?? (profile ? 4 : 1))
   const variants = (args.variants ?? (profile ? 'full,noTooltip' : 'full')).split(',')
   for (const v of variants) if (!VARIANTS.includes(v)) throw new Error(`unknown variant: ${v}`)
+  if (!profile && variants.some((v) => v !== 'full')) {
+    throw new Error(
+      `--mode ${mode} only supports --variants full (the budgets cover variant full); use --mode profile to compare noTooltip`,
+    )
+  }
   if (!(iterations >= 1)) throw new Error('--iterations must be >= 1')
   if (!(throttle >= 1)) throw new Error('--throttle must be >= 1')
   if (!profile && throttle !== 1) {
@@ -153,7 +158,16 @@ async function runPage(page, { n, variant }) {
     if (!scenario.variants.includes(variant) || !scenario.ns.includes(n)) continue
     for (const data of scenario.data) {
       const ctx = { n, variant, data, timeoutMs: scenario.timeoutMs }
-      const out = await scenario.run(page, ctx)
+      let out
+      try {
+        out = await scenario.run(page, ctx)
+      } catch (err) {
+        // Record the failure as a self-check instead of aborting the whole run.
+        // The page state is unknown after a throw, so skip this page's other scenarios.
+        const key = scenarioKey({ scenario: scenario.id, n, variant, data })
+        checks.push(`${key}: ${err?.message ?? err}`)
+        return { runs, checks, profilingActive: null }
+      }
       const run = { scenario: scenario.id, n, variant, data, metrics: out.metrics }
       if (out.keystrokes) run.keystrokes = out.keystrokes
       runs.push(run)
@@ -184,22 +198,30 @@ async function measure(opts) {
             viewport: { width: 1280, height: 800 },
             reducedMotion: 'reduce',
           })
-          const page = await context.newPage()
           const errors = []
-          page.on('pageerror', (e) => errors.push(e))
-          const cdp = await context.newCDPSession(page)
-          await cdp.send('Emulation.setCPUThrottlingRate', { rate: opts.throttle })
-          await page.goto(`http://127.0.0.1:${port}/${variant}/`)
-          await page.waitForFunction(() => window.__perf !== undefined)
-          // Park the pointer so no row tooltip opens by accident.
-          await page.mouse.move(0, 0)
-          react ??= await page.evaluate(() => window.__perf.react)
-          const result = await runPage(page, { n, variant })
-          if (errors.length) throw errors[0]
-          profilingActive &&= result.profilingActive
-          for (const r of result.runs) runs.push({ ...r, iteration })
-          for (const c of result.checks) checks.push(`#${iteration} ${c}`)
-          await context.close()
+          try {
+            const page = await context.newPage()
+            page.on('pageerror', (e) => errors.push(e))
+            const cdp = await context.newCDPSession(page)
+            await cdp.send('Emulation.setCPUThrottlingRate', { rate: opts.throttle })
+            await page.goto(`http://127.0.0.1:${port}/${variant}/`)
+            await page.waitForFunction(() => window.__perf !== undefined)
+            // Park the pointer so no row tooltip opens by accident.
+            await page.mouse.move(0, 0)
+            react ??= await page.evaluate(() => window.__perf.react)
+            const result = await runPage(page, { n, variant })
+            if (errors.length) throw errors[0]
+            // null: a scenario threw before the flag could be read; already a self-check.
+            if (result.profilingActive !== null) profilingActive &&= result.profilingActive
+            for (const r of result.runs) runs.push({ ...r, iteration })
+            for (const c of result.checks) checks.push(`#${iteration} ${c}`)
+          } catch (err) {
+            checks.push(`#${iteration} ${variant}@${n}: ${err?.message ?? err}`)
+            for (const e of errors.filter((x) => x !== err))
+              checks.push(`#${iteration} ${variant}@${n}: page error: ${e.message}`)
+          } finally {
+            await context.close().catch(() => {})
+          }
         }
       }
       iterationWallMs.push(Date.now() - iterStart)

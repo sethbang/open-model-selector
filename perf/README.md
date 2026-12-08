@@ -9,7 +9,7 @@ npm run perf:data     # generate perf/results/data-<n>[-nodesc].json from test-f
 npm run perf:build    # vite build of the harness page, once per variant
 npm run perf:guard    # 5 iterations, n = 300,1000,3000, no CPU throttle, self-checks + count gates
 npm run perf:baseline -- --iterations 5   # re-record perf/budgets.json (React 19 only)
-npm run perf:guard -- --mode profile --throttle 4 --iterations 5   # local tuning, both variants
+node perf/runner/run.mjs --mode profile --throttle 4 --iterations 5   # local tuning, both variants
 node --test perf/runner/gate.test.mjs     # gate unit tests
 npx tsc -p perf       # typecheck the harness page (the root tsconfig excludes perf/)
 
@@ -67,6 +67,7 @@ order. It is printed by `perf:data`, recorded in every result's `env`, and store
 | -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `mount({ n, variant, data?, props? })` | Fetches `data-<n>[-nodesc].json`, then `createRoot` + `<Profiler>` + `<ModelSelector models>` with inline callbacks, a unique `storageKey` and cleared `localStorage`. `data` is `full` (default) or `nodesc`. |
 | `rerender(opts?)`                      | Re-render the parent with the same `models` array and fresh inline callbacks. `{ stable: true }` reuses the previous callbacks (identical row props).                                                          |
+| `countRows()`                          | Number of rendered model rows: `[role=option]` other than "Use System Default". Backs `mountedRows` and `matchedRows`.                                                                                         |
 | `unmount()`, `resetCounters()`         |                                                                                                                                                                                                                |
 | `snapshot()`                           | `{ commits, actualMs, rowRenders, mountedRows, domNodes }`, accumulated since the last reset.                                                                                                                  |
 | `profilingActive`                      | `true` once `<Profiler onRender>` has fired. A plain production react-dom never calls it.                                                                                                                      |
@@ -76,7 +77,7 @@ Metric definitions:
 
 - `commits`, `actualMs`: the number of `<Profiler onRender>` calls and the sum of their `actualDuration`.
 - `rowRenders`: the number of `ModelItem` render-function calls inside the memo boundary.
-- `mountedRows`: the number of rendered model rows, not counting the system-default item. With
+- `mountedRows`: the number of rendered model rows (`[role=option]` other than "Use System Default"). With
   the popover open and no query, this is n today. With the popover closed it is 0, because the
   content is unmounted.
 - `domNodes`: `document.getElementsByTagName('*').length`.
@@ -146,12 +147,20 @@ unmount) before the scenarios.
 --n 300,1000,3000         list sizes
 --iterations <k>
 --throttle <rate>         CDP Emulation.setCPUThrottlingRate (profile mode only)
---variants full,noTooltip
+--variants full,noTooltip  profile mode only (the budgets cover variant full)
 --out <file>              default perf/results/guard.json or profile.json
 --budgets <file>          default perf/budgets.json
 --from <result.json>      baseline mode: build budgets from an existing guard result
 --report-only             self-check and count-gate failures are printed but exit 0
 ```
+
+`perf:guard` as enforced today (5 iterations, all current scenarios, variant `full`) takes about
+6.5 minutes wall time on an M1 Max. The per-iteration times are in `env.iterationWallMs`. The
+budgets in `perf/budgets.json` were recorded on Node 26; the counts do not depend on the Node
+version, because the page runs in Chromium and Node only serves files and drives it.
+
+In guard and baseline mode `--variants` must be `full`: the budgets are recorded for that variant,
+and the runner rejects `noTooltip` there. Use profile mode to compare the two.
 
 **Result JSON:**
 
@@ -204,7 +213,9 @@ and compares the sizes with `perf/size-budget.json`. It exits 1 when:
 - a file is over its budget + max(3%, 512 B) in either encoding;
 - a file has no budget entry, or a budgeted file was not built;
 - `dist/utils.js` or `dist/utils.cjs` imports React (`from "react` or `require("react`, spaces
-  optional), since `open-model-selector/utils` must stay importable from a Server Component.
+  optional), since `open-model-selector/utils` must stay importable from a Server Component;
+- `dist/utils.js` or `dist/utils.cjs` contains a `"use client"` directive, which would turn the
+  RSC-safe entry into a client module.
 
 `npm run perf:size -- --update` rewrites the budget from the current `dist/`. CI runs the check
 after Build on the Node 24 / React 19 leg of `ci.yml` and in `perf.yml`.
@@ -237,17 +248,17 @@ median per keystroke (`keyMs`, including the two quiet frames). The tooltip shar
 - **The tooltip is not a measurable share of first open.** `full` vs `noTooltip` differs by −1% to
   7% of `readyMs`, inside run-to-run noise. The rows themselves are the cost.
 
-## Spike results (2026-12-08, Apple M1 Max, macOS 15 / Darwin 24.6.0)
+## Harness validation (2026-12-08, Apple M1 Max, macOS 15 / Darwin 24.6.0)
 
-These answers come from the first harness, which bundled the fixtures in file order (sizes past the
-deduped count cycled without shuffling). The counts differ slightly from the generated datasets
-used since; the conclusions hold.
+Checks run against an early version of the harness, which bundled the fixtures in file order
+(sizes past the deduped count cycled without shuffling). The counts differ slightly from the
+generated datasets used since; the conclusions hold.
 
 Setup: Node 26.13.0, Playwright 1.65.2 (Chromium 159.0.8154.6, headless), Vite 8.4.1, React
 19.3.1 unless stated. Five runs per question. Values are listed per run in iteration order, or as
 median (min..max).
 
-**(a) `profilingActive` is true on both majors.**
+**Profiling is active on React 18 and 19.** `profilingActive` is true on both majors.
 
 - React 19.3.1: `true` in all 5 guard iterations.
 - React 18.3.1 (`npm install --no-save react@18 react-dom@18`, rebuilt): `true` in all 5 guard
@@ -263,7 +274,7 @@ config aliases both specifiers on 18. Commit counts differ by major:
 
 `rerender` is 1 commit on both majors.
 
-**(b) 4× CPU throttle slows first open by about 2–4×.** These are profile-mode medians over 5
+**A 4× CPU throttle slows first open by about 2–4×.** These are profile-mode medians over 5
 runs at throttle 1 and at throttle 4, variant `full`:
 
 | n    | `openMs` 1× → 4×       | `readyMs` 1× → 4×      | `actualMs` 1× → 4×    |
@@ -276,28 +287,28 @@ At n = 300 the ratio is closer to 2×, because the two fixed quiet frames in `re
 CPU-bound. `noTooltip` behaves the same way, from 2.07× (`readyMs`, n = 300) to 3.95×
 (`openMs`, n = 3000).
 
-**(c) First-open counts at n = 1000 are identical in all 5 runs.** `mountedRows` = 1000,
+**First-open counts are deterministic.** At n = 1000 they are identical in all 5 runs: `mountedRows` = 1000,
 `domNodes` = 14344, `rowRenders` = 1000 and `commits` = 6 in every run. The same holds for every
 count metric at every n, for `full` on both React majors and for `noTooltip` on React 19. The timings vary as usual:
 
 - `actualMs` per run: 46.6, 52.7, 45.1, 31.3, 53.8
 - `readyMs` per run: 174.2, 193.8, 177.5, 175.5, 178.1
 
-**(d) Readiness at n = 3000 finishes well inside 10 s.** `readyMs` per run:
+**Readiness at n = 3000 finishes well inside the 10 s timeout.** `readyMs` per run:
 
 | Throttle     | Run 1 | Run 2 | Run 3 | Run 4 | Run 5 |
 | ------------ | ----- | ----- | ----- | ----- | ----- |
 | none (guard) | 474   | 462   | 458   | 478   | 475   |
 | 4× (profile) | 1877  | 1809  | 1884  | 1785  | 1848  |
 
-**(e) One full guard iteration takes about 7.8 s.** That is 3 sizes × `full` × 4 scenarios, plus
+**One guard iteration took about 7.8 s when it covered four scenarios.** That was 3 sizes × `full` × 4 scenarios, plus
 a warm-up and a fresh context per size.
 
-- React 19 iterations: 7926, 7842, 7804, 7876, 7832 ms (39.3 s for the 5-iteration run).
+- React 19 iterations: 7926, 7842, 7804, 7876, 7832 ms.
 - React 18 iterations: 7746, 7661, 7786, 7721, 7677 ms.
 - Profile mode with both variants: about 15.4 s per iteration at 1× and about 25.8 s at 4×.
 
-**(f) The row counter discriminates.** With the popover open, `rerender()` with fresh inline
+**The row counter discriminates.** With the popover open, `rerender()` with fresh inline
 callbacks (today's code) gives `rowRenders` = n in all 5 runs at every n (300, 1000, 3000).
 `rerender({ stable: true })` with identical props gives `rowRenders` = 0 in all 5 runs at every n.
 
@@ -306,17 +317,18 @@ callbacks (today's code) gives `rowRenders` = n in all 5 runs at every n (300, 1
 
 A wrapper around the memoised export would have read n in both cases.
 
-### Deviations and fallbacks
+### Implementation notes
 
-- **Vite version.** `vite` is pinned at exactly `8.4.1`, the version Storybook and Vitest already
-  install. An older pin would downgrade the copy those tools share.
+- **Vite version.** `vite` is a direct devDependency at `^8.4.1`, the version Storybook and Vitest
+  already install, so the harness shares their copy. Dependabot updates it together with the
+  Vitest group.
 - **React 18 aliasing.** The exact-specifier alias alone would bundle two react-dom copies on
   React 18, because React 18's `client.js` re-exports bare `react-dom`. So the config also aliases
   bare `react-dom` when the installed major is 18. This was verified by building and running on
   18.3.1.
 - **`rerender` signature.** `rerender()` takes an optional `{ stable: true }`. This is the
-  identical-props control for (f), because functions can't be passed in through `page.evaluate`.
-- **Datasets moved out of the page bundle.** The first harness bundled and cycled the fixtures in
+  identical-props control for the row-counter check above, because functions can't be passed in through `page.evaluate`.
+- **Datasets moved out of the page bundle.** The early harness bundled and cycled the fixtures in
   the page. The page now fetches the generated `data-<n>[-nodesc].json`, so the data is shared
   with the runner's `datasetSha` and can carry the `nodesc` variant.
 - **`mount` is a self-check, not a scenario.** Its `rowRenders` = 0 check runs inside `open`, whose

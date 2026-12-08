@@ -1,13 +1,13 @@
 // Production build of the perf harness page. Never served by the dev server:
 // the dev JSX transform targets `jsxDEV`, which production React does not ship.
 //
-//   PERF_VARIANT=full|noTooltip vite build --config perf/harness/vite.config.ts
+//   npm run perf:build   (node perf/harness/build.mjs, which sets PERF_VARIANT per build)
 //
 // Output goes to perf/results/harness-<variant>/ (gitignored).
 import { createRequire } from 'node:module'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { defineConfig, type Alias, type Plugin } from 'vite'
+import { defineConfig, normalizePath, type Alias, type Plugin } from 'vite'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const repoRoot = path.resolve(here, '../..')
@@ -46,7 +46,8 @@ const profilingAliases: Alias[] =
         { find: /^react-dom$/, replacement: 'react-dom/profiling' },
       ]
 
-const MODEL_ITEM_FILE = path.join(repoRoot, 'src/components/model-item.tsx')
+// Vite module ids use forward slashes on every platform.
+const MODEL_ITEM_FILE = normalizePath(path.join(repoRoot, 'src/components/model-item.tsx'))
 const ROW_COUNTER_ANCHOR = '}: ModelItemProps) {'
 
 /**
@@ -56,11 +57,12 @@ const ROW_COUNTER_ANCHOR = '}: ModelItemProps) {'
  * component would render on every parent render and always read n.
  */
 function rowRenderCounter(): Plugin {
+  let transformed = false
   return {
     name: 'perf-row-render-counter',
     enforce: 'pre',
     transform(code, id) {
-      if (id.split('?')[0] !== MODEL_ITEM_FILE) return null
+      if (normalizePath(id.split('?')[0]) !== MODEL_ITEM_FILE) return null
       const hits = code.split(ROW_COUNTER_ANCHOR).length - 1
       if (hits !== 1) {
         throw new Error(
@@ -68,6 +70,7 @@ function rowRenderCounter(): Plugin {
             'The ModelItem signature changed; update the anchor so rowRenders keeps counting renders inside the memo boundary.',
         )
       }
+      transformed = true
       return {
         code: code.replace(
           ROW_COUNTER_ANCHOR,
@@ -76,18 +79,40 @@ function rowRenderCounter(): Plugin {
         map: null,
       }
     },
+    buildEnd(error) {
+      if (error || transformed) return
+      throw new Error(
+        'perf-row-render-counter: model-item.tsx was never transformed, so rowRenders would read 0. ' +
+          'The module id no longer matches MODEL_ITEM_FILE.',
+      )
+    },
   }
 }
 
 /** `noTooltip` variant: ModelItem imports a passthrough instead of the real tooltip. */
 function tooltipPassthrough(): Plugin {
   const stub = path.join(here, 'stubs/tooltip-passthrough.tsx')
+  let resolved = false
   return {
     name: 'perf-tooltip-passthrough',
     enforce: 'pre',
     resolveId(source, importer) {
-      if (source === './model-tooltip' && importer?.split('?')[0] === MODEL_ITEM_FILE) return stub
+      if (
+        source === './model-tooltip' &&
+        importer !== undefined &&
+        normalizePath(importer.split('?')[0]) === MODEL_ITEM_FILE
+      ) {
+        resolved = true
+        return stub
+      }
       return null
+    },
+    buildEnd(error) {
+      if (error || resolved) return
+      throw new Error(
+        'perf-tooltip-passthrough: model-item.tsx never imported "./model-tooltip", so the noTooltip ' +
+          'variant would still render the real tooltip. Update the stubbed specifier.',
+      )
     },
   }
 }

@@ -6,8 +6,9 @@
 // Measures every dist/*.{js,cjs,css} file gzipped (level 9) and brotli-compressed
 // (quality 11). Exits 1 when a file is over budget + max(3%, 512 B) in either
 // encoding, when a file has no budget entry (or a budgeted file is missing),
-// or when dist/utils.js or dist/utils.cjs imports React: `open-model-selector/utils`
-// must stay safe to import from a React Server Component.
+// or when dist/utils.js or dist/utils.cjs imports React or carries a "use client"
+// directive: `open-model-selector/utils` must stay safe to import from a React
+// Server Component.
 const fs = require('fs')
 const path = require('path')
 const zlib = require('zlib')
@@ -24,6 +25,9 @@ const SLACK_MIN_BYTES = 512
 // spaces so minified output is caught too. Also matches react-dom and friends.
 const REACT_IMPORT =
   /from\s*["']react|\bimport\s*["']react|\bimport\(\s*["']react|require\(\s*["']react/
+// A "use client" directive (either quote style) as a statement: at the start of
+// the file or of a line, after optional whitespace, with an optional semicolon.
+const USE_CLIENT = /(^|\n)\s*["']use client["']\s*;?/
 // Only the utils entry files are inspected. tsup emits no shared chunks for
 // them today; if splitting starts producing chunk files, inspect those too.
 const RSC_SAFE = ['utils.js', 'utils.cjs']
@@ -55,6 +59,11 @@ for (const f of RSC_SAFE) {
   const file = path.join(dist, f)
   if (fs.existsSync(file) && REACT_IMPORT.test(fs.readFileSync(file, 'utf8'))) {
     failures.push(`dist/${f} imports react; the utils entry must stay free of React`)
+  }
+  if (fs.existsSync(file) && USE_CLIENT.test(fs.readFileSync(file, 'utf8'))) {
+    failures.push(
+      `dist/${f} contains a "use client" directive; the utils entry must stay usable from Server Components`,
+    )
   }
 }
 

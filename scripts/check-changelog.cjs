@@ -1,65 +1,67 @@
 const { execFileSync } = require('child_process')
 
-let lastTag
-try {
-  lastTag = execFileSync('git', ['describe', '--tags', '--abbrev=0'], {
-    stdio: ['pipe', 'pipe', 'ignore'],
-  })
-    .toString()
-    .trim()
-} catch {
-  // No tags yet — skip the check
-  process.exit(0)
+function escapeRegExp(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
 
-let diff
-try {
-  diff = execFileSync('git', [
-    'log',
-    '--name-only',
-    '--pretty=format:',
-    `${lastTag}..HEAD`,
-  ]).toString()
-} catch {
-  // Can't check — don't block versioning
-  process.exit(0)
-}
-
-if (!diff.includes('CHANGELOG.md')) {
-  // Block `npm version` so that a git tag is never created without a
-  // corresponding CHANGELOG.md entry.  The "version" lifecycle runs after
-  // the version bump in package.json but *before* the git commit & tag,
-  // so a non-zero exit code here prevents the tag from being created.
-  console.error(
-    '\x1b[31m✖ Error: CHANGELOG.md has not been modified since ' +
-      lastTag +
-      '.\x1b[0m\n' +
-      '  Please add an entry to CHANGELOG.md describing the changes in this release,\n' +
-      '  then run \x1b[36mnpm version\x1b[0m again.',
-  )
-  process.exitCode = 1
-} else {
-  // Verify that CHANGELOG.md contains a version heading matching package.json.
-  // This prevents trivial whitespace-only edits from satisfying the check above.
-  const fs = require('fs')
-  const pkg = require('../package.json')
-  try {
-    const path = require('path')
-    const changelog = fs.readFileSync(path.join(__dirname, '..', 'CHANGELOG.md'), 'utf8')
-
-    if (!changelog.includes('## [' + pkg.version + ']')) {
-      console.error(
-        '\x1b[31m✖ Error: CHANGELOG.md does not contain a ## [' +
-          pkg.version +
-          '] heading.\x1b[0m\n' +
-          '  Please add a "## [' +
-          pkg.version +
-          ']" section to CHANGELOG.md,\n' +
-          '  then run \x1b[36mnpm version\x1b[0m again.',
-      )
-      process.exitCode = 1
+/**
+ * Pure check: did the diff since the last tag add a `## [<version>]` heading?
+ * Fails closed: a missing tag, an unreadable diff, or no added heading is not ok.
+ */
+function checkChangelog({ lastTag, changelogDiff, version }) {
+  if (!lastTag) {
+    return {
+      ok: false,
+      message:
+        'No previous git tag was found, so CHANGELOG.md cannot be compared against a release. Fetch tags (git fetch --tags) and run npm version again.',
     }
+  }
+  if (changelogDiff === null || changelogDiff === undefined) {
+    return {
+      ok: false,
+      message: `Could not read the CHANGELOG.md diff since ${lastTag}.`,
+    }
+  }
+  const heading = new RegExp('^\\+## \\[' + escapeRegExp(version) + '\\]', 'm')
+  if (!heading.test(changelogDiff)) {
+    return {
+      ok: false,
+      message:
+        `CHANGELOG.md has no "## [${version}]" heading added since ${lastTag}. ` +
+        `Add a "## [${version}]" section describing this release, then run npm version again.`,
+    }
+  }
+  return { ok: true, message: `CHANGELOG.md adds a "## [${version}]" section since ${lastTag}.` }
+}
+
+function git(args) {
+  try {
+    return execFileSync('git', args, {
+      stdio: ['ignore', 'pipe', 'ignore'],
+      maxBuffer: 64 * 1024 * 1024,
+    })
+      .toString()
+      .trim()
   } catch {
-    // If CHANGELOG.md can't be read, don't block versioning
+    return null
   }
 }
+
+function main() {
+  const version = require('../package.json').version
+  const lastTag = git(['describe', '--tags', '--abbrev=0']) || null
+  // `git diff <tag>` compares the working tree, so uncommitted edits count.
+  const changelogDiff = lastTag ? git(['diff', lastTag, '--', 'CHANGELOG.md']) : null
+  const result = checkChangelog({ lastTag, changelogDiff, version })
+  if (!result.ok) {
+    // The "version" lifecycle runs after the package.json bump but before the
+    // git commit and tag, so a non-zero exit prevents tagging without an entry.
+    console.error('\x1b[31m✖ Error: ' + result.message + '\x1b[0m')
+    process.exit(1)
+  }
+  console.log('✅ ' + result.message)
+}
+
+module.exports = { checkChangelog }
+
+if (require.main === module) main()

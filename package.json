@@ -51,7 +51,7 @@
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "test:watch": "vitest",
-    "prepublishOnly": "npm run typecheck && npm run test && npm run build",
+    "prepublishOnly": "npm run lint && npm run typecheck && npm test && npm run build && npm run check:esm && npm run check:migration",
     "preversion": "npm run typecheck && npm run test && npm run build",
     "version": "node scripts/check-changelog.cjs",
     "postversion": "git push --follow-tags",

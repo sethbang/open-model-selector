@@ -1,6 +1,6 @@
 import type { TtsModel } from '../../types'
 import { extractBaseFields, toStrArray } from './base'
-import { isPerMillionPricing, readInputOutputPricing } from './pricing'
+import { isPerMillionPricing, perMillionUsd, readInputOutputPricing } from './pricing'
 
 /** Read a top-level `pricing.input` only when it is per token (Vercel AI Gateway).
  *  Per-character and per-second speech prices, and Together AI's audio `input`
@@ -20,17 +20,12 @@ export function normalizeTtsModel(raw: Record<string, unknown>): TtsModel {
   const specPricing = spec?.pricing as Record<string, unknown> | undefined
 
   // TTS pricing: spec.pricing.input.usd (per-million-token, Venice), else a per-token top-level price.
-  const input = specPricing?.input as { usd?: number } | undefined
 
   return {
     ...base,
     type: 'tts',
     pricing: {
-      input: specPricing
-        ? input?.usd !== undefined
-          ? input.usd / 1_000_000
-          : undefined
-        : readPerTokenTtsInput(raw),
+      input: specPricing ? perMillionUsd(specPricing.input) : readPerTokenTtsInput(raw),
     },
     voices: toStrArray(spec?.voices),
   }

@@ -1,5 +1,6 @@
 import type { ImageModel } from '../../types'
 import { extractBaseFields, toBool, toNum, toStr, toStrArray } from './base'
+import { toFiniteNum } from './pricing'
 
 /** Normalize a raw API response object into an ImageModel. */
 export function normalizeImageModel(raw: Record<string, unknown>): ImageModel {
@@ -9,22 +10,24 @@ export function normalizeImageModel(raw: Record<string, unknown>): ImageModel {
   const constraints = spec?.constraints as Record<string, unknown> | undefined
 
   // Extract generation pricing — { usd, diem } → number
-  const generation = pricing?.generation as { usd?: number } | undefined
+  const generation = pricing?.generation as { usd?: unknown } | undefined
 
   // Extract upscale pricing — nested under pricing.upscale.2x / .4x
-  const upscale = pricing?.upscale as Record<string, { usd?: number }> | undefined
+  const upscale = pricing?.upscale as Record<string, { usd?: unknown } | undefined> | undefined
 
   // Extract resolution-based pricing — each entry is { usd, diem }, NOT a flat number.
   // Raw API shape: { "1K": { "usd": 0.18, "diem": 0.18 }, "2K": { ... } }
-  // Normalized shape: { "1K": 0.18, "2K": 0.24 }
-  const rawResolutions = pricing?.resolutions as Record<string, { usd?: number }> | undefined
+  // Normalized shape: { "1K": 0.18, "2K": 0.24 }. An entry whose usd is not numeric is skipped.
+  const rawResolutions = pricing?.resolutions as Record<string, unknown> | undefined
   let normalizedResolutions: Record<string, number> | undefined
   if (rawResolutions && typeof rawResolutions === 'object') {
     normalizedResolutions = {}
     for (const [key, value] of Object.entries(rawResolutions)) {
-      if (value && typeof value === 'object' && 'usd' in value) {
-        normalizedResolutions[key] = value.usd ?? 0
-      }
+      const usd =
+        value && typeof value === 'object'
+          ? toFiniteNum((value as { usd?: unknown }).usd)
+          : undefined
+      if (usd !== undefined) normalizedResolutions[key] = usd
     }
   }
 
@@ -32,9 +35,9 @@ export function normalizeImageModel(raw: Record<string, unknown>): ImageModel {
     ...base,
     type: 'image',
     pricing: {
-      generation: generation?.usd,
-      upscale_2x: upscale?.['2x']?.usd,
-      upscale_4x: upscale?.['4x']?.usd,
+      generation: toFiniteNum(generation?.usd),
+      upscale_2x: toFiniteNum(upscale?.['2x']?.usd),
+      upscale_4x: toFiniteNum(upscale?.['4x']?.usd),
       resolutions: normalizedResolutions,
     },
     constraints: constraints

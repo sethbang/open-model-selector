@@ -9,6 +9,7 @@ import {
   type ModelNormalizer,
   type ResponseExtractor,
 } from '../utils/normalizers/index'
+import { toId } from '../utils/normalizers/base'
 import { rethrowUnlessMissingProcess } from '../utils/env'
 
 /** A fetch-compatible function signature. Used for SSR, testing, or proxy scenarios. */
@@ -142,29 +143,49 @@ export function useModels(props: UseModelsProps): UseModelsResult {
         }
 
         const extractor = extractorRef.current ?? defaultResponseExtractor
-        const rawModels = extractor(json as Record<string, unknown> | unknown[]).filter(
-          (item): item is Record<string, unknown> =>
-            item !== null && typeof item === 'object' && !Array.isArray(item),
-        )
+        const rawModels: unknown = extractor(json as Record<string, unknown> | unknown[])
+        if (!Array.isArray(rawModels)) {
+          throw new Error('Invalid response: responseExtractor must return an array')
+        }
 
+        // An item fails when it is not an object, when the normalizer throws, or when the
+        // result has no usable id (see toId). Failed items are skipped and counted.
         const normalizer = normalizerRef.current ?? defaultModelNormalizer
         const normalized: AnyModel[] = []
-        for (const raw of rawModels) {
+        let failed = 0
+        let firstError: unknown
+        for (const raw of rawModels as unknown[]) {
           try {
-            const model = normalizer(raw)
-            if (model && model.id) {
-              normalized.push(model)
+            if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) {
+              throw new Error('Model item is not an object')
             }
-          } catch (error) {
-            // Skip models that fail normalization
-            try {
-              if (process.env.NODE_ENV !== 'production') {
-                const modelId = raw.id ?? raw.model_id ?? 'unknown'
-                console.warn(`[open-model-selector] Failed to normalize model "${modelId}":`, error)
-              }
-            } catch (guardError) {
-              rethrowUnlessMissingProcess(guardError)
+            const model = normalizer(raw as Record<string, unknown>)
+            const id = toId(model?.id)
+            if (id === undefined) throw new Error('Model missing required id field')
+            normalized.push(id === model.id ? model : { ...model, id })
+          } catch (itemError) {
+            if (failed === 0) firstError = itemError
+            failed++
+          }
+        }
+
+        const total = rawModels.length
+        if (total > 0 && failed === total) {
+          throw new Error(
+            `None of the ${total} models in the response could be normalized. Each item needs a string "id"; pass a responseExtractor or normalizer that provides one.`,
+          )
+        }
+
+        if (failed > 0) {
+          try {
+            if (process.env.NODE_ENV !== 'production') {
+              console.warn(
+                `[open-model-selector] Skipped ${failed} of ${total} models that could not be normalized.`,
+                firstError,
+              )
             }
+          } catch (guardError) {
+            rethrowUnlessMissingProcess(guardError)
           }
         }
 

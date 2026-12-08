@@ -3,6 +3,7 @@ import { render, screen, cleanup } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Command as CommandPrimitive } from 'cmdk'
 import { ModelItem, areModelItemPropsEqual } from './model-item'
+import { normalizeImageModel } from '../utils/normalizers'
 import type {
   TextModel,
   ImageModel,
@@ -152,6 +153,22 @@ describe('ModelItem', () => {
       expect(meta).toBeTruthy()
       expect(meta).toBe(textMeta)
       expect(meta).toContain('128k')
+    })
+
+    it('a row with string image prices renders', () => {
+      const model = normalizeImageModel({
+        id: 'acme-image',
+        type: 'image',
+        model_spec: {
+          pricing: {
+            generation: { usd: '0.04' },
+            upscale: { '2x': { usd: '0.02' } },
+            resolutions: { '1K': { usd: '0.18' } },
+          },
+        },
+      })
+      expect(() => renderModelItem({ ...defaultProps, model })).not.toThrow()
+      expect(screen.getByText('$0.04')).toBeInTheDocument()
     })
 
     it('renders pricing for image models', () => {

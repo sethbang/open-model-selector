@@ -800,3 +800,147 @@ describe('prices', () => {
     expect(Object.values(megapixel.pricing).filter((v) => v !== undefined)).toEqual([])
   })
 })
+
+describe('malformed-responses', () => {
+  const { defaultModelNormalizer } = utils
+  const { responseExtractor } = loadSnippet('malformed-responses-extractor') as {
+    responseExtractor: (body: Record<string, unknown> | unknown[]) => Record<string, unknown>[]
+  }
+  const { normalizeEach } = loadSnippet('malformed-responses-normalize-each') as {
+    normalizeEach: (items: unknown[]) => AnyModel[]
+  }
+  const pricing = (raw: Record<string, unknown>) =>
+    (defaultModelNormalizer(raw) as unknown as { pricing: Record<string, unknown> }).pricing
+
+  it('reads string usd prices as numbers', () => {
+    expect(
+      pricing({
+        id: 'acme-image-1',
+        type: 'image',
+        model_spec: {
+          pricing: {
+            generation: { usd: '0.04' },
+            upscale: { '2x': { usd: '0.02' } },
+            resolutions: { '1K': { usd: '0.18' } },
+          },
+        },
+      }),
+    ).toEqual({
+      generation: 0.04,
+      upscale_2x: 0.02,
+      upscale_4x: undefined,
+      resolutions: { '1K': 0.18 },
+    })
+    expect(
+      pricing({
+        id: 'acme-stt-1',
+        type: 'asr',
+        model_spec: { pricing: { per_audio_second: { usd: '0.006' } } },
+      }).per_audio_second,
+    ).toBe(0.006)
+  })
+
+  it('gives no text, embedding or TTS price for a usd that is null or not numeric', () => {
+    expect(
+      pricing({
+        id: 'acme-chat-1',
+        type: 'text',
+        model_spec: { pricing: { input: { usd: null }, output: { usd: 'n/a' } } },
+      }),
+    ).toMatchObject({ prompt: undefined, completion: undefined })
+    expect(
+      pricing({
+        id: 'acme-embed-1',
+        type: 'embedding',
+        model_spec: { pricing: { input: { usd: null }, output: { usd: 'n/a' } } },
+      }),
+    ).toEqual({ input: undefined, output: undefined })
+    expect(
+      pricing({ id: 'acme-tts-1', type: 'tts', model_spec: { pricing: { input: { usd: null } } } })
+        .input,
+    ).toBeUndefined()
+  })
+
+  it('leaves out a resolution whose usd is null or not numeric', () => {
+    expect(
+      pricing({
+        id: 'acme-image-2',
+        type: 'image',
+        model_spec: {
+          pricing: {
+            resolutions: { '1K': { usd: null }, '2K': { usd: 'n/a' }, '4K': { usd: 0.3 } },
+          },
+        },
+      }).resolutions,
+    ).toEqual({ '4K': 0.3 })
+  })
+
+  it('keeps a finite numeric id as a string and treats NaN, Infinity and blank ids as missing', () => {
+    expect(defaultModelNormalizer({ id: 42 }).id).toBe('42')
+    expect(defaultModelNormalizer({ id: NaN, model_id: 'acme-chat-1' }).id).toBe('acme-chat-1')
+    for (const id of [NaN, Infinity, '   ', { name: 'acme' }]) {
+      expect(() => defaultModelNormalizer({ id })).toThrow('Model missing required id field')
+    }
+  })
+
+  it('gives no price for an infinite or blank usd', () => {
+    for (const usd of ['Infinity', '1e400', '   ']) {
+      expect(
+        pricing({
+          id: 'acme-image-3',
+          type: 'image',
+          model_spec: { pricing: { generation: { usd } } },
+        }).generation,
+      ).toBeUndefined()
+      expect(
+        pricing({ id: 'acme-chat-2', type: 'text', model_spec: { pricing: { input: { usd } } } })
+          .prompt,
+      ).toBeUndefined()
+    }
+  })
+
+  it('gives an empty provider for an object owned_by or organization', () => {
+    expect(defaultModelNormalizer({ id: 'acme-chat-1', owned_by: { name: 'acme' } }).provider).toBe(
+      '',
+    )
+    expect(
+      defaultModelNormalizer({ id: 'acme-chat-1', organization: { name: 'acme' } }).provider,
+    ).toBe('')
+  })
+
+  it('the extractor snippet sets id from name when id is missing', () => {
+    const items = responseExtractor({
+      models: [{ name: 'acme-chat-1' }, { id: 7 }, { id: 'acme-chat-2', name: 'Chat 2' }],
+    })
+    expect(items.map((item) => item.id)).toEqual(['acme-chat-1', 7, 'acme-chat-2'])
+    expect(items.map((raw) => defaultModelNormalizer(raw).id)).toEqual([
+      'acme-chat-1',
+      '7',
+      'acme-chat-2',
+    ])
+  })
+
+  it('the normalize-each snippet skips items that cannot be normalized', () => {
+    expect(
+      normalizeEach([{ id: 'acme-chat-1' }, { name: 'acme-chat-2' }, null, 'acme', [1]]).map(
+        (m) => m.id,
+      ),
+    ).toEqual(['acme-chat-1'])
+  })
+
+  it('quotes the messages useModels uses', () => {
+    const hook = readFileSync(new URL('../src/hooks/use-models.ts', import.meta.url), 'utf8')
+    const section = MIGRATION.slice(
+      MIGRATION.indexOf('<a id="malformed-responses">'),
+      MIGRATION.indexOf('<a id="toolbar-keyboard">'),
+    )
+    const error =
+      'models in the response could be normalized. Each item needs a string "id"; pass a responseExtractor or normalizer that provides one.'
+    expect(hook).toContain(`None of the \${total} ${error}`)
+    expect(section).toContain(`None of the 3 ${error}`)
+    expect(hook).toContain('models that could not be normalized.`')
+    expect(section).toContain('Skipped 1 of 3 models that could not be normalized.')
+    expect(hook).toContain("'Invalid response: responseExtractor must return an array'")
+    expect(section).toContain('Invalid response: responseExtractor must return an array')
+  })
+})

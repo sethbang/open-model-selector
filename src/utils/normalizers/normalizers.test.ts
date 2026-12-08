@@ -1240,3 +1240,204 @@ describe('clearSharedCreated', () => {
     expect(clearSharedCreated(three, 4)).toBe(three)
   })
 })
+
+// ─── Malformed items ────────────────────────────────────────────────────────
+
+describe('malformed items', () => {
+  it('string usd values in image pricing become numbers', () => {
+    const result = normalizeImageModel(
+      veniceRaw('acme-image', 'image', {
+        pricing: {
+          generation: { usd: '0.04' },
+          upscale: { '2x': { usd: '0.02' } },
+          resolutions: { '1K': { usd: '0.18' } },
+        },
+      }),
+    )
+    expect(result.pricing.generation).toBe(0.04)
+    expect(result.pricing.upscale_2x).toBe(0.02)
+    expect(result.pricing.resolutions).toEqual({ '1K': 0.18 })
+  })
+
+  it('a resolution price that is not numeric is skipped', () => {
+    const result = normalizeImageModel(
+      veniceRaw('acme-image', 'image', {
+        pricing: { resolutions: { '1K': { usd: 'n/a' }, '2K': { usd: null }, '4K': { usd: 0.3 } } },
+      }),
+    )
+    expect(result.pricing.resolutions).toEqual({ '4K': 0.3 })
+  })
+
+  it('string per_audio_second becomes a number', () => {
+    const result = normalizeAsrModel(
+      veniceRaw('acme-asr', 'asr', { pricing: { per_audio_second: { usd: '0.006' } } }),
+    )
+    expect(result.pricing.per_audio_second).toBe(0.006)
+  })
+
+  it('string usd values in upscale, embedding, tts and text pricing become numbers', () => {
+    expect(
+      normalizeUpscaleModel(
+        veniceRaw('acme-up', 'upscale', { pricing: { generation: { usd: '0.02' } } }),
+      ).pricing.generation,
+    ).toBe(0.02)
+    expect(
+      normalizeEmbeddingModel(
+        veniceRaw('acme-embed', 'embedding', {
+          pricing: { input: { usd: '1' }, output: { usd: '2' } },
+        }),
+      ).pricing,
+    ).toEqual({ input: 1e-6, output: 2e-6 })
+    expect(
+      normalizeTtsModel(veniceRaw('acme-tts', 'tts', { pricing: { input: { usd: '3' } } })).pricing
+        .input,
+    ).toBe(3e-6)
+    expect(
+      normalizeTextModel(
+        veniceRaw('acme-text', 'text', {
+          pricing: {
+            input: { usd: '1' },
+            output: { usd: '2' },
+            cache_input: { usd: '0.5' },
+            cache_write: { usd: '4' },
+          },
+        }),
+      ).pricing,
+    ).toEqual({ prompt: 1e-6, completion: 2e-6, cache_input: 5e-7, cache_write: 4e-6 })
+  })
+
+  it('a usd value that is not numeric gives no price', () => {
+    expect(
+      normalizeTextModel(veniceRaw('acme-text', 'text', { pricing: { input: { usd: { a: 1 } } } }))
+        .pricing.prompt,
+    ).toBeUndefined()
+    expect(
+      normalizeImageModel(
+        veniceRaw('acme-image', 'image', { pricing: { generation: { usd: 'n/a' } } }),
+      ).pricing.generation,
+    ).toBeUndefined()
+  })
+
+  it('a finite numeric raw id is kept as a string', () => {
+    expect(extractBaseFields({ id: 42 }).id).toBe('42')
+    expect(defaultModelNormalizer({ id: 42 }).id).toBe('42')
+    expect(defaultModelNormalizer({ id: 0 }).id).toBe('0')
+    expect(defaultModelNormalizer({ model_id: 7 }).id).toBe('7')
+  })
+
+  it('a NaN, Infinity, blank or object id is treated as missing', () => {
+    for (const id of [NaN, Infinity, -Infinity, '', '   ', { a: 1 }, true, null]) {
+      expect(() => extractBaseFields({ id })).toThrow('Model missing required id field')
+      expect(() => defaultModelNormalizer({ id })).toThrow('Model missing required id field')
+    }
+  })
+
+  it('an infinite or blank price gives no price', () => {
+    for (const usd of ['Infinity', JSON.parse('1e400') as number, '1e400', '', '   ', true, [5]]) {
+      const image = normalizeImageModel(
+        veniceRaw('acme-image', 'image', {
+          pricing: {
+            generation: { usd },
+            upscale: { '2x': { usd }, '4x': { usd } },
+            resolutions: { '1K': { usd } },
+          },
+        }),
+      )
+      expect(image.pricing).toEqual({
+        generation: undefined,
+        upscale_2x: undefined,
+        upscale_4x: undefined,
+        resolutions: {},
+      })
+      expect(
+        normalizeUpscaleModel(veniceRaw('acme-up', 'upscale', { pricing: { generation: { usd } } }))
+          .pricing.generation,
+      ).toBeUndefined()
+      expect(
+        normalizeAsrModel(veniceRaw('acme-asr', 'asr', { pricing: { per_audio_second: { usd } } }))
+          .pricing.per_audio_second,
+      ).toBeUndefined()
+      expect(
+        normalizeInpaintModel(veniceRaw('acme-inp', 'inpaint', { pricing: { inpaint: { usd } } }))
+          .pricing.generation,
+      ).toBeUndefined()
+      expect(
+        normalizeTextModel(veniceRaw('acme-text', 'text', { pricing: { input: { usd } } })).pricing
+          .prompt,
+      ).toBeUndefined()
+      expect(
+        normalizeEmbeddingModel(veniceRaw('acme-emb', 'embedding', { pricing: { input: { usd } } }))
+          .pricing.input,
+      ).toBeUndefined()
+      expect(
+        normalizeTtsModel(veniceRaw('acme-tts', 'tts', { pricing: { input: { usd } } })).pricing
+          .input,
+      ).toBeUndefined()
+      expect(
+        normalizeTextModel({ id: 'acme-or', pricing: { prompt: usd, completion: usd } }).pricing,
+      ).toMatchObject({ prompt: undefined, completion: undefined })
+      expect(
+        normalizeTextModel({
+          id: 'acme/v',
+          type: 'language',
+          pricing: { input: usd, output: '0.000002' },
+        }).pricing,
+      ).toMatchObject({ prompt: undefined, completion: 2e-6 })
+    }
+  })
+
+  it('model_id is used when id is not usable', () => {
+    expect(defaultModelNormalizer({ id: NaN, model_id: 'acme-model' }).id).toBe('acme-model')
+    expect(defaultModelNormalizer({ id: '  ', model_id: 'acme-model' }).id).toBe('acme-model')
+    expect(defaultModelNormalizer({ id: 42, model_id: 'acme-model' }).id).toBe('42')
+  })
+
+  it('an object owned_by yields an empty provider', () => {
+    expect(extractBaseFields({ id: 'm', owned_by: { name: 'acme' } }).provider).toBe('')
+  })
+
+  it('a pricing value that is not an object does not throw', () => {
+    for (const pricing of ['free', 0.5, true, ['a']]) {
+      const result = normalizeTextModel({ id: 'acme-text', pricing })
+      expect(result.pricing).toEqual({
+        prompt: undefined,
+        completion: undefined,
+        cache_input: undefined,
+        cache_write: undefined,
+      })
+    }
+  })
+
+  it('junk in place of objects does not throw', () => {
+    const junk = [null, 'x', 3, true, [], ['x']]
+    for (const v of junk) {
+      const item = {
+        id: 'acme-model',
+        type: v,
+        model_spec: v,
+        pricing: v,
+        metadata: v,
+        cost: v,
+        architecture: v,
+        modalities: v,
+        output_modalities: v,
+        owned_by: v,
+        organization: v,
+        deprecation: v,
+        created: v,
+      }
+      expect(() => defaultModelNormalizer(item)).not.toThrow()
+      for (const type of ['image', 'upscale', 'asr', 'embedding', 'tts', 'video', 'inpaint']) {
+        expect(() => defaultModelNormalizer({ ...item, type })).not.toThrow()
+        expect(() =>
+          defaultModelNormalizer({ ...item, type, model_spec: { pricing: v, constraints: v } }),
+        ).not.toThrow()
+      }
+    }
+  })
+
+  it('a type that names an Object.prototype key resolves to text', () => {
+    expect(defaultModelNormalizer({ id: 'acme-model', type: 'constructor' }).type).toBe('text')
+    expect(defaultModelNormalizer({ id: 'acme-model', type: 'toString' }).type).toBe('text')
+  })
+})

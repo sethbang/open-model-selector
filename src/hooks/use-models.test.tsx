@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { renderHook, waitFor } from '@testing-library/react'
 import { useModels } from './use-models'
+import type { AnyModel } from '../types'
 
 // --- Test Fixtures ---
 
@@ -637,10 +638,215 @@ describe('useModels', () => {
     expect(result.current.models.find((m) => m.id === 'gpt-4')).toBeDefined()
     expect(result.current.models.find((m) => m.id === 'wan-video')).toBeDefined()
 
-    // console.warn should have been called for the failing model
-    expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('dall-e-3'), expect.any(Error))
+    // One warning for the whole response, with the count and the first error
+    expect(warnSpy).toHaveBeenCalledTimes(1)
+    expect(warnSpy).toHaveBeenCalledWith(
+      '[open-model-selector] Skipped 1 of 3 models that could not be normalized.',
+      expect.objectContaining({ message: 'Cannot normalize this model' }),
+    )
 
     warnSpy.mockRestore()
+  })
+
+  it('useModels reports an error when every item lacks an id', async () => {
+    const fetcher = vi.fn(
+      async () =>
+        new Response(JSON.stringify({ models: [{ name: 'a' }, { name: 'b' }, { name: 'c' }] }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+    )
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+    const { result } = renderHook(() =>
+      useModels({ baseUrl: 'https://api.example.com/v1', fetcher }),
+    )
+
+    await waitFor(() => {
+      expect(result.current.loading).toBe(false)
+    })
+
+    expect(result.current.models).toEqual([])
+    expect(result.current.error).toBeInstanceOf(Error)
+    expect(result.current.error!.message).toBe(
+      'None of the 3 models in the response could be normalized. Each item needs a string "id"; pass a responseExtractor or normalizer that provides one.',
+    )
+    expect(warnSpy).not.toHaveBeenCalled()
+  })
+
+  it('useModels keeps valid items and warns once with a count', async () => {
+    const fetcher = createFetchMock([{ id: 'acme-a' }, { name: 'no id' }, { id: 'acme-b' }])
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+    const { result } = renderHook(() =>
+      useModels({ baseUrl: 'https://api.example.com/v1', fetcher }),
+    )
+
+    await waitFor(() => {
+      expect(result.current.loading).toBe(false)
+    })
+
+    expect(result.current.error).toBeNull()
+    expect(result.current.models.map((m) => m.id)).toEqual(['acme-a', 'acme-b'])
+    expect(warnSpy).toHaveBeenCalledTimes(1)
+    expect(warnSpy).toHaveBeenCalledWith(
+      '[open-model-selector] Skipped 1 of 3 models that could not be normalized.',
+      expect.objectContaining({ message: 'Model missing required id field' }),
+    )
+  })
+
+  it('useModels treats an empty data array as an empty list, not an error', async () => {
+    const fetcher = createFetchMock([])
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+    const { result } = renderHook(() =>
+      useModels({ baseUrl: 'https://api.example.com/v1', fetcher }),
+    )
+
+    await waitFor(() => {
+      expect(result.current.loading).toBe(false)
+    })
+
+    expect(result.current.models).toEqual([])
+    expect(result.current.error).toBeNull()
+    expect(warnSpy).not.toHaveBeenCalled()
+  })
+
+  it('useModels counts items that are not objects as failed', async () => {
+    const fetcher = createFetchMock([null, 'acme-a', 42])
+
+    const { result } = renderHook(() =>
+      useModels({ baseUrl: 'https://api.example.com/v1', fetcher }),
+    )
+
+    await waitFor(() => {
+      expect(result.current.loading).toBe(false)
+    })
+
+    expect(result.current.models).toEqual([])
+    expect(result.current.error!.message).toMatch(/^None of the 3 models/)
+  })
+
+  it('useModels keeps a finite numeric id from a custom normalizer as a string', async () => {
+    const fetcher = createFetchMock([{ id: 'acme-a' }])
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+    const { result } = renderHook(() =>
+      useModels({
+        baseUrl: 'https://api.example.com/v1',
+        fetcher,
+        normalizer: () =>
+          ({
+            id: 42,
+            name: 'x',
+            type: 'text',
+            provider: '',
+            created: 0,
+            is_favorite: false,
+            pricing: {},
+          }) as unknown as AnyModel,
+      }),
+    )
+
+    await waitFor(() => {
+      expect(result.current.loading).toBe(false)
+    })
+
+    expect(result.current.error).toBeNull()
+    expect(result.current.models.map((m) => m.id)).toEqual(['42'])
+    expect(warnSpy).not.toHaveBeenCalled()
+  })
+
+  it('useModels counts a custom normalizer result with an unusable id as failed', async () => {
+    const ids: unknown[] = ['acme-ok', undefined, null, '', '   ', NaN, Infinity, { a: 1 }, true]
+    const fetcher = createFetchMock(ids.map((_, i) => ({ id: `item-${i}` })))
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+    const { result } = renderHook(() =>
+      useModels({
+        baseUrl: 'https://api.example.com/v1',
+        fetcher,
+        normalizer: (raw) =>
+          ({
+            id: ids[Number(String(raw.id).slice(5))],
+            name: 'x',
+            type: 'text',
+            provider: '',
+            created: 0,
+            is_favorite: false,
+            pricing: {},
+          }) as unknown as AnyModel,
+      }),
+    )
+
+    await waitFor(() => {
+      expect(result.current.loading).toBe(false)
+    })
+
+    expect(result.current.error).toBeNull()
+    expect(result.current.models.map((m) => m.id)).toEqual(['acme-ok'])
+    expect(warnSpy).toHaveBeenCalledWith(
+      '[open-model-selector] Skipped 8 of 9 models that could not be normalized.',
+      expect.any(Error),
+    )
+  })
+
+  it('useModels reports an error when a custom responseExtractor throws', async () => {
+    const fetcher = createFetchMock([{ id: 'acme-a' }])
+
+    const { result } = renderHook(() =>
+      useModels({
+        baseUrl: 'https://api.example.com/v1',
+        fetcher,
+        responseExtractor: () => {
+          throw new Error('extractor failed')
+        },
+      }),
+    )
+
+    await waitFor(() => {
+      expect(result.current.loading).toBe(false)
+    })
+
+    expect(result.current.models).toEqual([])
+    expect(result.current.error!.message).toBe('extractor failed')
+  })
+
+  it('useModels reports an error when a custom responseExtractor returns no array', async () => {
+    const fetcher = createFetchMock([{ id: 'acme-a' }])
+
+    const { result } = renderHook(() =>
+      useModels({
+        baseUrl: 'https://api.example.com/v1',
+        fetcher,
+        responseExtractor: () => ({ id: 'acme-a' }) as unknown as Record<string, unknown>[],
+      }),
+    )
+
+    await waitFor(() => {
+      expect(result.current.loading).toBe(false)
+    })
+
+    expect(result.current.models).toEqual([])
+    expect(result.current.error!.message).toBe(
+      'Invalid response: responseExtractor must return an array',
+    )
+  })
+
+  it('useModels renders string prices as numbers', async () => {
+    const fetcher = createFetchMock([
+      { id: 'acme-image', type: 'image', model_spec: { pricing: { generation: { usd: '0.04' } } } },
+    ])
+
+    const { result } = renderHook(() =>
+      useModels({ baseUrl: 'https://api.example.com/v1', fetcher }),
+    )
+
+    await waitFor(() => {
+      expect(result.current.models).toHaveLength(1)
+    })
+    const model = result.current.models[0]
+    expect(model.type === 'image' && model.pricing.generation).toBe(0.04)
   })
 
   // 25. Network-level fetch failure (TypeError: Failed to fetch)

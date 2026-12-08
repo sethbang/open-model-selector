@@ -66,7 +66,8 @@
     "perf:guard": "node perf/runner/run.mjs --mode guard",
     "perf:data": "node perf/data/make-dataset.mjs",
     "perf:baseline": "node perf/runner/run.mjs --mode baseline",
-    "perf:size": "node scripts/check-size.cjs"
+    "perf:size": "node scripts/check-size.cjs",
+    "check:esm": "node scripts/check-esm-env.mjs"
   },
   "lint-staged": {
     "src/**/*.{ts,tsx}": [

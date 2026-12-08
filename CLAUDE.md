@@ -21,6 +21,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 | Capture real provider `/models` responses into `test-fixtures/providers/` | `node scripts/capture-provider-snapshots.cjs` (reads `.env`)   |
 | Bundle-size budget for `dist/` (gzip + brotli; `-- --update` rewrites it) | `npm run build && npm run perf:size`                           |
 | Check `MIGRATION.md` layout and typecheck its `ts`/`tsx` blocks           | `npm run build && npm run check:migration`                     |
+| Check `dist/` loads with no `process` global (browser, no bundler)        | `npm run build && npm run check:esm`                           |
 | Generate perf datasets into `perf/results/`                               | `npm run perf:data`                                            |
 | Build the perf harness page (production React)                            | `npm run perf:build`                                           |
 | Perf guard: scenarios + count gates against `perf/budgets.json`           | `npm run perf:guard`                                           |

@@ -8,6 +8,7 @@ import { buildSearchIndex, createModelFilter } from './model-search'
 import { useModels, type UseModelsProps } from '../hooks/use-models'
 import { useStableCallback } from '../hooks/use-stable-callback'
 import { cn } from '../utils/helpers'
+import { isDev } from '../utils/env'
 import { ModelItem } from './model-item'
 import { Check, ChevronsUpDown, ChevronDown, Search, Loader2 } from './icons'
 
@@ -19,7 +20,7 @@ const EMPTY_MODELS: AnyModel[] = []
 
 /** @internal Dev-mode warning when onChange is omitted */
 const defaultOnChange: (modelId: string, model: AnyModel | null) => void = (() => {
-  if (process.env.NODE_ENV !== 'production') {
+  if (isDev) {
     let warned = false
     return (_modelId: string, _model: AnyModel | null) => {
       if (!warned) {
@@ -378,12 +379,7 @@ export const ModelSelector = React.forwardRef<HTMLDivElement, ModelSelectorProps
     // Dev-mode warn-once-per-instance when neither data source is provided.
     // Tracked via ref so each mount gets its own flag (test-friendly).
     const emptyConfigWarnedRef = React.useRef(false)
-    if (
-      process.env.NODE_ENV !== 'production' &&
-      !baseUrl &&
-      models.length === 0 &&
-      !emptyConfigWarnedRef.current
-    ) {
+    if (isDev && !baseUrl && models.length === 0 && !emptyConfigWarnedRef.current) {
       emptyConfigWarnedRef.current = true
       console.warn(
         '[open-model-selector] ModelSelector: rendered with no `models` and no `baseUrl`. ' +

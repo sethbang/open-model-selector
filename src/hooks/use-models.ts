@@ -8,6 +8,7 @@ import {
   type ModelNormalizer,
   type ResponseExtractor,
 } from '../utils/normalizers/index'
+import { isDev } from '../utils/env'
 
 /** A fetch-compatible function signature. Used for SSR, testing, or proxy scenarios. */
 type FetchFn = (url: string, init?: RequestInit) => Promise<Response>
@@ -153,7 +154,7 @@ export function useModels(props: UseModelsProps): UseModelsResult {
             }
           } catch (error) {
             // Skip models that fail normalization
-            if (process.env.NODE_ENV !== 'production') {
+            if (isDev) {
               const modelId = raw.id ?? raw.model_id ?? 'unknown'
               console.warn(`[open-model-selector] Failed to normalize model "${modelId}":`, error)
             }

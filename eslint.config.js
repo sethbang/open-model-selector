@@ -121,6 +121,20 @@ export default [
     },
   },
   {
+    // Node ESM scripts (run directly by Node, not bundled).
+    files: ['scripts/**/*.mjs'],
+    languageOptions: {
+      sourceType: 'module',
+      globals: {
+        process: 'readonly',
+        console: 'readonly',
+        setTimeout: 'readonly',
+        clearTimeout: 'readonly',
+        queueMicrotask: 'readonly',
+      },
+    },
+  },
+  {
     // Perf harness page (browser, built by Vite; never part of the package).
     files: ['perf/harness/**/*.{ts,tsx}'],
     plugins: {

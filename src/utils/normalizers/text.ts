@@ -19,8 +19,7 @@ export function normalizeTextModel(raw: Record<string, unknown>): TextModel {
   // 5. fallback to empty
   const rawPricing = raw.pricing as Record<string, unknown> | undefined
   const metaPricing = (raw.metadata as Record<string, unknown> | undefined)?.pricing as
-    | Record<string, unknown>
-    | undefined
+    Record<string, unknown> | undefined
   const costPricing = raw.cost as Record<string, unknown> | undefined
 
   let prompt: number | undefined

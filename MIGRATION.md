@@ -31,7 +31,7 @@ How to use this file: find each row of the summary table that matches your setup
 | Provider          | Models                                                                                                                                         | Count | Before  | After   |
 | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ----- | ------- | ------- |
 | Vercel AI Gateway | `type: "transcription"`, e.g. `openai/gpt-4o-transcribe`                                                                                       | 18    | `text`  | `asr`   |
-| Vercel AI Gateway | `type: "speech"`, e.g. `elevenlabs/eleven-v3`                                                                                                  | 20    | `text`  | `tts`   |
+| Vercel AI Gateway | `type: "speech"`, e.g. `elevenlabs/eleven-v3`, including the music and sound-effect models typed `speech`                                      | 20    | `text`  | `tts`   |
 | Vercel AI Gateway | `modalities.output` has `text` and `image`, and the ID is an image ID, e.g. `google/gemini-3-pro-image`                                        | 5     | `text`  | `image` |
 | OpenRouter        | `architecture.output_modalities` has `text` and `image`, and the ID is an image ID, e.g. `google/gemini-3-pro-image`, `openai/gpt-5.4-image-2` | 7     | `text`  | `image` |
 | Google AI         | IDs ending in `-image` or containing `nano-banana`, e.g. `models/gemini-3-pro-image`                                                           | 6     | `text`  | `image` |
@@ -45,13 +45,13 @@ The rules behind the table apply to every provider:
 
 - `type: "transcription"` resolves to `asr` and `type: "speech"` resolves to `tts`.
 - The output modalities are read from the first of `architecture.output_modalities`, `output_modalities` and `modalities.output`. Only `audio` or only `speech` gives `tts`. Only `transcription` gives `asr`. `image` without `text` gives `image`. `text` and `image` together give `image` when the ID is an image ID and `text` otherwise, and the ID patterns are not checked after that.
-- An image ID contains `gpt-image` or `nano-banana`, or ends a word with `-image` or `-image-preview`. In 0.4.x only `gpt-image` and `image-preview` counted.
+- An image ID contains `gpt-image` or `nano-banana`, or contains `-image` or `-image-preview` not followed by `-to-`. So `gemini-3-pro-image` and `gpt-5.4-image-2` are image IDs, and `kling-v3-pro-image-to-video` is not. In 0.4.x only `gpt-image` and `image-preview` counted.
 - An ID containing the word `transcribe` resolves to `asr`.
 - `video` followed by `-detector` in an ID no longer resolves to `video`.
 
 A moved model shows the fields of its new type. A model that leaves `text` no longer shows a per-token price or a context length in its row.
 
-These models keep the type 0.4.x gave them: models whose kind has no built-in type (Vercel `evaluation`, `realtime` and `extraction`, Venice `music` and `decision`, Mistral OCR, Google Lyria), and models with `text` and `image` output and no image ID, such as `openrouter/auto`.
+These models keep the type 0.4.x gave them: models whose kind has no built-in type (Vercel `evaluation`, `realtime` and `extraction`, Venice `music` and `decision`, Mistral OCR, Google Lyria), and models with `text` and `image` output, no image ID and an ID that matches no other type pattern, such as `openrouter/auto`.
 
 ### Am I affected?
 
@@ -64,7 +64,7 @@ You are affected when both of these are true:
 grep -rnE 'type="text"|TextModelSelector|\.type === .text.' src
 ```
 
-If it prints nothing, no model leaves your lists. Lists filtered to `image`, `asr` or `tts`, such as `<ImageModelSelector>`, gain the moved models, and a list without a type filter shows the moved models with their new type badge and row details.
+If it prints nothing, no model leaves your lists, except `nvidia/ai-synthetic-video-detector`, which leaves `video` lists. Lists filtered to `image`, `asr` or `tts`, such as `<ImageModelSelector>`, gain the moved models, and a list without a type filter shows the moved models with their new type badge and row details.
 
 ### What to do
 

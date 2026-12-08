@@ -48,7 +48,14 @@ function loadSnippet(name: string): Record<string, unknown> {
     jsx: 'automatic',
   })
   const mod = { exports: {} as Record<string, unknown> }
-  const snippetRequire = (id: string): unknown => (id in MODULES ? MODULES[id] : require(id))
+  const snippetRequire = (id: string): unknown => {
+    if (id in MODULES) return MODULES[id]
+    // Never resolve the package itself through a possibly stale dist/.
+    if (id === 'open-model-selector' || id.startsWith('open-model-selector/')) {
+      throw new Error(`snippet "${name}" imports ${id}, which the claims test does not map`)
+    }
+    return require(id)
+  }
   new Function('require', 'module', 'exports', code)(snippetRequire, mod, mod.exports)
   return mod.exports
 }

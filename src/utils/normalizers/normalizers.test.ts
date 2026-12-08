@@ -274,6 +274,16 @@ describe('extractBaseFields', () => {
 // ═══════════════════════════════════════════════════════════════════════════
 
 describe('inferTypeFromId', () => {
+  it('an image-to-video id resolves to video', () => {
+    expect(inferTypeFromId('kling-v3-pro-image-to-video')).toBe('video')
+  })
+
+  it('an image-edit id resolves to image', () => {
+    // An image-edit model outputs images, so the image pattern wins over the
+    // later "kling" video pattern.
+    expect(inferTypeFromId('kling-v4-image-edit')).toBe('image')
+  })
+
   it('infers "embedding" from text-embedding-ada-002', () => {
     expect(inferTypeFromId('text-embedding-ada-002')).toBe('embedding')
   })

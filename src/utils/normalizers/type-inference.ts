@@ -1,9 +1,10 @@
 import type { ModelType } from '../../types'
 
 /** The image-id entry of `MODEL_ID_TYPE_PATTERNS`. The modality tier also uses it to
- *  decide whether a text+image model is an image model. */
+ *  decide whether a text+image model is an image model. `-image` not followed by
+ *  `-to-` keeps ids like `kling-v3-pro-image-to-video` on the video pattern. */
 export const IMAGE_ID_ENTRY: [RegExp, ModelType] = [
-  /\b(gpt-image|nano-banana)\b|-image(?:-preview)?\b/i,
+  /\b(gpt-image|nano-banana)\b|-image(?:-preview)?\b(?!-to-)/i,
   'image',
 ]
 

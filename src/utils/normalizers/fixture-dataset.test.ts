@@ -9,7 +9,17 @@
 import { describe, it, expect } from 'vitest'
 import { defaultModelNormalizer } from './index'
 
-const KNOWN_TYPES = ['text', 'image', 'video', 'embedding', 'tts', 'asr', 'upscale', 'inpaint']
+const KNOWN_TYPES = [
+  'text',
+  'image',
+  'video',
+  'embedding',
+  'tts',
+  'asr',
+  'upscale',
+  'inpaint',
+  'rerank',
+]
 
 interface DatasetFile {
   provider: string

@@ -21,6 +21,7 @@ export {
   normalizeTtsModel,
   normalizeAsrModel,
   normalizeUpscaleModel,
+  normalizeRerankModel,
 } from './normalizers/index'
 
 export type { ModelNormalizer, ResponseExtractor } from './normalizers/index'
@@ -31,6 +32,7 @@ export { isDeprecated } from './helpers'
 // Re-export model types for normalizer consumers
 export type {
   ModelType,
+  ModelTypeFilter,
   BaseModel,
   Deprecation,
   AnyModel,
@@ -54,6 +56,7 @@ export type {
   AsrPricing,
   UpscaleModel,
   UpscalePricing,
+  RerankModel,
 } from '../types'
 
 // Re-export format utilities

@@ -11,6 +11,7 @@ import type {
   TtsModel,
   AsrModel,
   UpscaleModel,
+  RerankModel,
 } from '../types'
 
 // --- Test Fixtures ---
@@ -119,6 +120,18 @@ describe('ModelItem', () => {
     it('renders provider for every model type', () => {
       renderModelItem({ ...defaultProps, model: imageModel })
       expect(screen.getByText('test-provider')).toBeInTheDocument()
+    })
+
+    it('rerank row shows the same context length and provider as the equivalent text model', () => {
+      const rerankModel: RerankModel = { ...textModel, id: 'rerank-model', type: 'rerank' }
+      const { container: textContainer } = renderModelItem({ ...defaultProps, model: textModel })
+      const textMeta = textContainer.querySelector('.oms-item-meta')?.textContent
+      cleanup()
+      const { container } = renderModelItem({ ...defaultProps, model: rerankModel })
+      const meta = container.querySelector('.oms-item-meta')?.textContent
+      expect(meta).toBeTruthy()
+      expect(meta).toBe(textMeta)
+      expect(meta).toContain('128k')
     })
 
     it('renders pricing for image models', () => {

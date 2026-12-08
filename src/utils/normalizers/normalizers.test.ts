@@ -10,6 +10,8 @@ import {
   normalizeTtsModel,
   normalizeAsrModel,
   normalizeUpscaleModel,
+  normalizeRerankModel,
+  TYPE_ALIASES,
   inferTypeFromId,
   MODEL_ID_TYPE_PATTERNS,
 } from './index'
@@ -936,5 +938,43 @@ describe('normalizeUpscaleModel', () => {
     expect(result.id).toBe('upscale-bare')
     expect(result.pricing.generation).toBeUndefined()
     expect(result.is_favorite).toBe(false)
+  })
+})
+
+describe('rerank type', () => {
+  it('resolves type "rerank" to the rerank type', () => {
+    expect(defaultModelNormalizer({ id: 'Salesforce/Llama-Rank-V1', type: 'rerank' }).type).toBe(
+      'rerank',
+    )
+  })
+
+  it('resolves type "reranking" to the rerank type', () => {
+    expect(defaultModelNormalizer({ id: 'cohere/rerank-v3.5', type: 'reranking' }).type).toBe(
+      'rerank',
+    )
+  })
+
+  it('keeps the identity rerank entry and the reranking alias in TYPE_ALIASES', () => {
+    expect(TYPE_ALIASES.rerank).toBe('rerank')
+    expect(TYPE_ALIASES.reranking).toBe('rerank')
+  })
+
+  it('normalizeRerankModel keeps name, provider, context length and pricing from the text normalizer', () => {
+    const input = {
+      id: 'cohere/rerank-v3.5',
+      name: 'Rerank 3.5',
+      owned_by: 'cohere',
+      context_length: 4096,
+      pricing: { prompt: '0.000002', completion: '0' },
+    }
+    const text = normalizeTextModel(input)
+    const rerank = normalizeRerankModel(input)
+    expect(rerank.type).toBe('rerank')
+    expect(rerank.name).toBe(text.name)
+    expect(rerank.provider).toBe(text.provider)
+    expect(rerank.context_length).toBe(text.context_length)
+    expect(rerank.context_length).toBe(4096)
+    expect(rerank.pricing).toEqual(text.pricing)
+    expect(rerank).toEqual({ ...text, type: 'rerank' })
   })
 })

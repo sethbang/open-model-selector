@@ -356,7 +356,8 @@ exports[`fixture dataset > together > together: type distribution 1`] = `
   "asr": 7,
   "embedding": 1,
   "image": 26,
-  "text": 199,
+  "rerank": 2,
+  "text": 197,
   "tts": 15,
   "video": 26,
 }
@@ -464,7 +465,8 @@ exports[`fixture dataset > vercel > vercel: type distribution 1`] = `
   "asr": 2,
   "embedding": 28,
   "image": 43,
-  "text": 414,
+  "rerank": 9,
+  "text": 405,
   "tts": 7,
   "video": 37,
 }

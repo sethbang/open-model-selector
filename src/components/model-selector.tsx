@@ -3,7 +3,7 @@
 import * as React from 'react'
 import { Command as CommandPrimitive, useCommandState } from 'cmdk'
 import * as PopoverPrimitive from '@radix-ui/react-popover'
-import type { AnyModel, ModelType } from '../types'
+import type { AnyModel, ModelType, ModelTypeFilter } from '../types'
 import { useModels, type UseModelsProps } from '../hooks/use-models'
 import { cn } from '../utils/helpers'
 import { ModelItem } from './model-item'
@@ -72,9 +72,9 @@ function TypeFilterChip({
   availableTypes,
   onChange,
 }: {
-  value: ModelType | null
-  availableTypes: ModelType[]
-  onChange: (next: ModelType | null) => void
+  value: ModelTypeFilter | null
+  availableTypes: ModelTypeFilter[]
+  onChange: (next: ModelTypeFilter | null) => void
 }) {
   const [menuOpen, setMenuOpen] = React.useState(false)
   const chipRef = React.useRef<HTMLButtonElement>(null)
@@ -93,7 +93,7 @@ function TypeFilterChip({
     return () => document.removeEventListener('mousedown', onDocClick)
   }, [menuOpen])
 
-  const handleSelect = (next: ModelType | null) => {
+  const handleSelect = (next: ModelTypeFilter | null) => {
     onChange(next)
     setMenuOpen(false)
     // Restore focus to the chip so keyboard users can continue without jumping.
@@ -114,8 +114,8 @@ function TypeFilterChip({
     }
   }
 
-  const label = value ? `Filter: ${TYPE_FILTER_LABELS[value]}` : 'Filter: All types'
-  const shortLabel = value ? TYPE_FILTER_LABELS[value] : 'All'
+  const label = value ? `Filter: ${typeFilterLabel(value)}` : 'Filter: All types'
+  const shortLabel = value ? typeFilterLabel(value) : 'All'
 
   return (
     <div className="oms-typefilter-wrap">
@@ -159,7 +159,7 @@ function TypeFilterChip({
               onClick={() => handleSelect(t)}
               className="oms-typefilter-menuitem"
             >
-              {TYPE_FILTER_LABELS[t]}
+              {typeFilterLabel(t)}
             </button>
           ))}
         </div>
@@ -179,7 +179,8 @@ function TypeFilterChip({
 export interface ModelSelectorProps {
   /**
    * Static list of models to display. When a non-empty array is provided,
-   * the internal API fetch is disabled and only these models are shown.
+   * the internal API fetch is disabled and only these models are shown
+   * (filtered by `type` when set).
    */
   models?: AnyModel[]
 
@@ -189,7 +190,7 @@ export interface ModelSelectorProps {
   /** API key for authentication. Warning: This is visible in browser DevTools. Consider using a backend proxy. */
   apiKey?: string
 
-  /** Filter results to a specific model type. If omitted, returns all types. */
+  /** Locks the list to one model type; applies to both fetched and static `models`. If omitted, returns all types. */
   type?: ModelType
 
   /**
@@ -236,7 +237,10 @@ export interface ModelSelectorProps {
   /** Current sort order for models. If provided, component operates in controlled mode for sorting. */
   sortOrder?: 'name' | 'created'
 
-  /** Callback fired when sort order changes. Only relevant if `sortOrder` is controlled. */
+  /**
+   * Callback fired when sort order changes. It fires in both controlled and
+   * uncontrolled modes; without `sortOrder` the component also applies the change itself.
+   */
   onSortChange?: (order: 'name' | 'created') => void
 
   /** Popover placement relative to the trigger. @default "bottom" */
@@ -269,10 +273,13 @@ export interface ModelSelectorProps {
    * filter chip in this state and emits `onTypeFilterChange` on user interaction.
    * Omit for uncontrolled (internal state).
    */
-  typeFilter?: ModelType | null
+  typeFilter?: ModelTypeFilter | null
 
-  /** Callback fired when the user changes the in-menu type filter. */
-  onTypeFilterChange?: (next: ModelType | null) => void
+  /**
+   * Callback fired when the user changes the in-menu type filter. It fires in
+   * both controlled and uncontrolled modes.
+   */
+  onTypeFilterChange?: (next: ModelTypeFilter | null) => void
 
   /**
    * Force-hide the in-menu type filter chip. By default the chip is shown
@@ -289,6 +296,7 @@ const TYPE_FILTER_ORDER: ModelType[] = [
   'video',
   'inpaint',
   'embedding',
+  'rerank',
   'tts',
   'asr',
   'upscale',
@@ -299,9 +307,25 @@ const TYPE_FILTER_LABELS: Record<ModelType, string> = {
   video: 'Video',
   inpaint: 'Inpaint',
   embedding: 'Embedding',
+  rerank: 'Rerank',
   tts: 'TTS',
   asr: 'ASR',
   upscale: 'Upscale',
+}
+
+const isBuiltInType = (t: string): t is ModelType =>
+  Object.prototype.hasOwnProperty.call(TYPE_FILTER_LABELS, t)
+
+const BUILT_IN_LABELS = new Set<string>(Object.values(TYPE_FILTER_LABELS))
+
+/**
+ * Menu label for a type. Built-in types use their display label; custom types
+ * show their raw string, with a " (custom)" suffix when that string would
+ * collide with a built-in label (for example a raw "Text").
+ */
+function typeFilterLabel(t: ModelTypeFilter): string {
+  if (isBuiltInType(t)) return TYPE_FILTER_LABELS[t]
+  return BUILT_IN_LABELS.has(t) ? `${t} (custom)` : t
 }
 
 /**
@@ -392,25 +416,22 @@ export const ModelSelector = React.forwardRef<HTMLDivElement, ModelSelectorProps
     const sortOrder = controlledSortOrder ?? internalSortOrder
 
     // --- Internal Type Filter State (Uncontrolled Fallback) ---
-    const [internalTypeFilter, setInternalTypeFilter] = React.useState<ModelType | null>(null)
+    const [internalTypeFilter, setInternalTypeFilter] = React.useState<ModelTypeFilter | null>(null)
     const typeFilter =
       controlledTypeFilter !== undefined ? controlledTypeFilter : internalTypeFilter
     const setTypeFilter = React.useCallback(
-      (next: ModelType | null) => {
-        if (onTypeFilterChange) onTypeFilterChange(next)
-        else setInternalTypeFilter(next)
+      (next: ModelTypeFilter | null) => {
+        if (controlledTypeFilter === undefined) setInternalTypeFilter(next)
+        onTypeFilterChange?.(next)
       },
-      [onTypeFilterChange],
+      [controlledTypeFilter, onTypeFilterChange],
     )
     const handleSortChange = React.useCallback(
       (newOrder: 'name' | 'created') => {
-        if (onSortChange) {
-          onSortChange(newOrder)
-        } else {
-          setInternalSortOrder(newOrder)
-        }
+        if (controlledSortOrder == null) setInternalSortOrder(newOrder)
+        onSortChange?.(newOrder)
       },
-      [onSortChange],
+      [controlledSortOrder, onSortChange],
     )
 
     // --- Internal Favorites State (Uncontrolled Fallback) ---
@@ -475,6 +496,11 @@ export const ModelSelector = React.forwardRef<HTMLDivElement, ModelSelectorProps
 
       let list = Array.from(map.values())
 
+      // `type` locks the list to one model type, for static models as well as fetched ones.
+      if (type !== undefined) {
+        list = list.filter((m) => m.type === type)
+      }
+
       // Filter out deprecated models (past date) when showDeprecated is false
       if (!showDeprecated) {
         list = list.filter((m) => {
@@ -502,13 +528,31 @@ export const ModelSelector = React.forwardRef<HTMLDivElement, ModelSelectorProps
       }
 
       return [...nonDeprecated, ...deprecated]
-    }, [models, fetchedModels, sortOrder, localFavorites, onToggleFavorite, showDeprecated, now])
+    }, [
+      models,
+      fetchedModels,
+      type,
+      sortOrder,
+      localFavorites,
+      onToggleFavorite,
+      showDeprecated,
+      now,
+    ])
 
     // Available types for the filter menu — taken from pre-filter catalog so
     // options stay stable even after the user narrows to a single type.
     const availableTypes = React.useMemo(() => {
-      const present = new Set<ModelType>(preFilterModels.map((m) => m.type))
-      return TYPE_FILTER_ORDER.filter((t) => present.has(t))
+      const present = new Set<string>()
+      for (const m of preFilterModels) {
+        // Custom normalizers can emit any string at runtime.
+        const t: unknown = m.type
+        if (typeof t === 'string' && t !== '') present.add(t)
+      }
+      const builtIn: ModelTypeFilter[] = TYPE_FILTER_ORDER.filter((t) => present.has(t))
+      const custom = [...present]
+        .filter((t) => !isBuiltInType(t))
+        .sort((a, b) => a.localeCompare(b))
+      return [...builtIn, ...custom]
     }, [preFilterModels])
 
     // The in-menu filter is hidden when the `type` prop locks the list,
@@ -521,8 +565,9 @@ export const ModelSelector = React.forwardRef<HTMLDivElement, ModelSelectorProps
       return preFilterModels.filter((m) => m.type === typeFilter)
     }, [preFilterModels, typeFilter, typeFilterVisible])
 
-    // selectedModel uses the pre-filter catalog so trigger text stays accurate
-    // even if the user hides the current selection's type via the filter.
+    // selectedModel resolves against the `type`-locked catalog (but not the chip
+    // filter), so trigger text stays accurate even if the user hides the current
+    // selection's type via the chip. A `value` outside `type` shows the placeholder.
     const selectedModel = React.useMemo(
       () => preFilterModels.find((model) => model.id === value),
       [preFilterModels, value],

@@ -27,6 +27,18 @@ function textModel(id: string, name: string, extra: Partial<TextModel> = {}): Te
   }
 }
 
+function imageModel(id: string, name: string): AnyModel {
+  return {
+    id,
+    name,
+    provider: 'acme',
+    created: 1700000000,
+    type: 'image',
+    is_favorite: false,
+    pricing: {},
+  } as unknown as AnyModel
+}
+
 // Deliberately NOT in name order, so name-sorting is observable.
 const FIVE_MODELS: TextModel[] = [
   textModel('m-echo', 'Echo', { created: 1700000001 }),
@@ -157,25 +169,23 @@ describe('ModelSelector characterization', () => {
   })
 
   describe('type routing', () => {
-    it('[known bug] type="image" with static models still lists text models', async () => {
+    it('type="image" filters a static models list to image models', async () => {
       const user = userEvent.setup()
       render(
         <ModelSelector
           type="image"
-          models={FIVE_MODELS}
+          models={[...FIVE_MODELS, imageModel('m-pic', 'Pic')]}
           showSystemDefault={false}
           onChange={vi.fn()}
         />,
       )
       await open(user)
 
-      // Currently `type` only affects fetched models; static models are not filtered.
-      // The fix should make this list empty (flip to toEqual([])).
-      expect(optionValues()).toHaveLength(5)
-      expect(FIVE_MODELS.every((m) => m.type === 'text')).toBe(true)
+      expect(optionValues()).toEqual(['m-pic'])
+      expect(screen.queryByRole('button', { name: /^Filter:/ })).not.toBeInTheDocument()
     })
 
-    it('custom type from normalizer: row renders with raw type badge and is absent from filter menu', async () => {
+    it('custom type from normalizer: row renders with raw type badge and appears in the filter menu', async () => {
       const fetcher = vi.fn(async () => {
         return new Response(
           JSON.stringify({
@@ -223,17 +233,20 @@ describe('ModelSelector characterization', () => {
         within(menu)
           .getAllByRole('menuitemradio')
           .map((i) => i.textContent),
-      ).toEqual(['All types', 'Text', 'Image'])
+      ).toEqual(['All types', 'Text', 'Image', 'hologram'])
     })
   })
 
   describe('sort / selection', () => {
-    it('[known bug] onSortChange without sortOrder: clicking sort does not change order', async () => {
+    it('onSortChange without sortOrder: clicking sort changes order and fires the callback', async () => {
       const onSortChange = vi.fn()
       const user = userEvent.setup()
       render(
         <ModelSelector
-          models={FIVE_MODELS}
+          models={[
+            textModel('m-alpha', 'Alpha', { created: 1 }),
+            textModel('m-bravo', 'Bravo', { created: 2 }),
+          ]}
           showSystemDefault={false}
           onSortChange={onSortChange}
           onChange={vi.fn()}
@@ -241,14 +254,13 @@ describe('ModelSelector characterization', () => {
       )
       await open(user)
       const before = optionValues()
-      expect(before).toEqual(['m-alpha', 'm-bravo', 'm-charlie', 'm-delta', 'm-echo'])
+      expect(before).toEqual(['m-alpha', 'm-bravo'])
 
       await user.click(screen.getByRole('button', { name: 'Sort: name (A–Z)' }))
 
       expect(onSortChange).toHaveBeenCalledWith('created')
-      // Currently the callback doubles as the mode switch: internal state is never updated.
-      expect(optionValues()).toEqual(before)
-      expect(screen.getByRole('button', { name: 'Sort: name (A–Z)' })).toBeInTheDocument()
+      expect(optionValues()).toEqual(['m-bravo', 'm-alpha'])
+      expect(screen.getByRole('button', { name: 'Sort: newest first' })).toBeInTheDocument()
     })
 
     it('[known bug] opening with value set does not mark that option aria-selected', async () => {

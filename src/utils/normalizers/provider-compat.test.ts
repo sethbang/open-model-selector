@@ -116,14 +116,14 @@ describe('Together AI type vocabulary', () => {
     ).toBe('text')
   })
 
-  it('type: "rerank" → should resolve to "text" (closest match)', () => {
+  it('type: "rerank" → should resolve to "rerank"', () => {
     expect(
       resolvedType({
         id: 'Salesforce/Llama-Rank',
         type: 'rerank',
         display_name: 'Llama Rank',
       }),
-    ).toBe('text')
+    ).toBe('rerank')
   })
 
   it('type: "transcribe" → should resolve to "asr"', () => {

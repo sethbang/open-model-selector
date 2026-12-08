@@ -24,6 +24,7 @@ export type { UseModelsProps, UseModelsResult, FetchFn } from './hooks/use-model
 // Type exports
 export type {
   ModelType,
+  ModelTypeFilter,
   BaseModel,
   Deprecation,
   AnyModel,
@@ -47,6 +48,7 @@ export type {
   AsrPricing,
   UpscaleModel,
   UpscalePricing,
+  RerankModel,
 } from './types'
 
 // Normalizer utilities
@@ -69,6 +71,7 @@ export {
   normalizeTtsModel,
   normalizeAsrModel,
   normalizeUpscaleModel,
+  normalizeRerankModel,
 } from './utils/normalizers/index'
 
 export type { ModelNormalizer, ResponseExtractor } from './utils/normalizers/index'

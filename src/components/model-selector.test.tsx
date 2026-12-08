@@ -356,6 +356,9 @@ describe('ModelSelector', () => {
   })
 
   describe('Sorting', () => {
+    const optionNames = () =>
+      screen.getAllByText(/^(Claude 3 Opus|GPT-4|Llama 3 70B)$/).map((el) => el.textContent)
+
     it('sorts models by name (A-Z) by default', async () => {
       const user = userEvent.setup()
       render(<ModelSelector models={mockModels} onChange={vi.fn()} />)
@@ -372,7 +375,7 @@ describe('ModelSelector', () => {
     it('calls onSortChange when sort is controlled', async () => {
       const onSortChange = vi.fn()
       const user = userEvent.setup()
-      render(
+      const { rerender } = render(
         <ModelSelector
           models={mockModels}
           onChange={vi.fn()}
@@ -390,6 +393,32 @@ describe('ModelSelector', () => {
       await user.click(sortButton)
 
       expect(onSortChange).toHaveBeenCalledWith('created')
+      // Controlled: the parent did not update sortOrder, so nothing changes.
+      expect(screen.getByLabelText('Sort: name (A–Z)')).toBeInTheDocument()
+      expect(optionNames()).toEqual(['Claude 3 Opus', 'GPT-4', 'Llama 3 70B'])
+
+      // Internal state must not have been written in controlled mode: once the
+      // prop is dropped, the uncontrolled fallback still starts at "name".
+      rerender(<ModelSelector models={mockModels} onChange={vi.fn()} onSortChange={onSortChange} />)
+      expect(screen.getByLabelText('Sort: name (A–Z)')).toBeInTheDocument()
+    })
+
+    it('treats sortOrder={null} as uncontrolled', async () => {
+      const onSortChange = vi.fn()
+      const user = userEvent.setup()
+      render(
+        <ModelSelector
+          models={mockModels}
+          onChange={vi.fn()}
+          sortOrder={null as unknown as 'name'}
+          onSortChange={onSortChange}
+        />,
+      )
+      await user.click(screen.getByRole('combobox'))
+      await user.click(screen.getByLabelText('Sort: name (A–Z)'))
+
+      expect(onSortChange).toHaveBeenCalledWith('created')
+      expect(screen.getByLabelText('Sort: newest first')).toBeInTheDocument()
     })
 
     it('sort button reflects current state via aria-label and aria-pressed', async () => {
@@ -1012,6 +1041,90 @@ describe('ModelSelector', () => {
       await user.click(screen.getByRole('button', { name: /Filter:/ }))
       expect(screen.getByRole('menuitemradio', { name: 'Text' })).toBeInTheDocument()
       expect(screen.getByRole('menuitemradio', { name: 'Image' })).toBeInTheDocument()
+    })
+
+    describe('custom types from a normalizer', () => {
+      const custom = (id: string, type: string): AnyModel =>
+        ({
+          id,
+          name: id,
+          provider: 'acme',
+          created: 1_700_000_000,
+          type,
+          is_favorite: false,
+          pricing: {},
+        }) as unknown as AnyModel
+      const rowIds = () => screen.getAllByRole('option').map((o) => o.getAttribute('data-value'))
+
+      it('custom normalizer type "speech synthesis" appears in the filter menu after built-in types and filters to exactly its models', async () => {
+        const user = userEvent.setup()
+        render(
+          <ModelSelector
+            models={[
+              custom('a-text', 'text'),
+              custom('b-img', 'image'),
+              custom('c-zeta', 'zeta'),
+              custom('d-speech', 'speech synthesis'),
+              custom('e-speech', 'speech synthesis'),
+            ]}
+            showSystemDefault={false}
+            onChange={vi.fn()}
+          />,
+        )
+        await user.click(screen.getByRole('combobox'))
+        await user.click(screen.getByRole('button', { name: /Filter:/ }))
+        expect(screen.getAllByRole('menuitemradio').map((i) => i.textContent)).toEqual([
+          'All types',
+          'Text',
+          'Image',
+          'speech synthesis',
+          'zeta',
+        ])
+
+        await user.click(screen.getByRole('menuitemradio', { name: 'speech synthesis' }))
+        expect(rowIds()).toEqual(['d-speech', 'e-speech'])
+        expect(screen.getByRole('button', { name: 'Filter: speech synthesis' })).toBeInTheDocument()
+      })
+
+      it('custom type "Text" is listed separately as "Text (custom)"', async () => {
+        const user = userEvent.setup()
+        render(
+          <ModelSelector
+            models={[custom('a-text', 'text'), custom('b-raw', 'Text')]}
+            showSystemDefault={false}
+            onChange={vi.fn()}
+          />,
+        )
+        await user.click(screen.getByRole('combobox'))
+        await user.click(screen.getByRole('button', { name: /Filter:/ }))
+        expect(screen.getAllByRole('menuitemradio').map((i) => i.textContent)).toEqual([
+          'All types',
+          'Text',
+          'Text (custom)',
+        ])
+
+        await user.click(screen.getByRole('menuitemradio', { name: 'Text (custom)' }))
+        expect(rowIds()).toEqual(['b-raw'])
+      })
+
+      it('onTypeFilterChange without typeFilter: choosing a type filters the list and fires the callback', async () => {
+        const onTypeFilterChange = vi.fn()
+        const user = userEvent.setup()
+        render(
+          <ModelSelector
+            models={multiTypeModels}
+            showSystemDefault={false}
+            onTypeFilterChange={onTypeFilterChange}
+            onChange={vi.fn()}
+          />,
+        )
+        await user.click(screen.getByRole('combobox'))
+        await user.click(screen.getByRole('button', { name: /Filter:/ }))
+        await user.click(screen.getByRole('menuitemradio', { name: 'Image' }))
+
+        expect(onTypeFilterChange).toHaveBeenCalledWith('image')
+        expect(rowIds()).toEqual(['flux-dev', 'sdxl'])
+      })
     })
   })
 })

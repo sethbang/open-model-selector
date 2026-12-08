@@ -52,6 +52,7 @@ jobs:
 
       - name: Check MIGRATION.md snippets
         run: npm run check:migration
+
       - name: Check the ESM build runs without process
         run: npm run check:esm
 

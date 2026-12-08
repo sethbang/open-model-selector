@@ -10,6 +10,7 @@ import { useStableCallback } from '../hooks/use-stable-callback'
 import { cn } from '../utils/helpers'
 import { rethrowUnlessMissingProcess } from '../utils/env'
 import { ModelItem } from './model-item'
+import { PortalContainerContext } from './portal-context'
 import { Check, ChevronsUpDown, ChevronDown, Search, Loader2 } from './icons'
 
 /** Sentinel value representing system default model selection */
@@ -320,6 +321,15 @@ export interface ModelSelectorProps {
    * two or more distinct types.
    */
   showTypeFilter?: boolean
+
+  /**
+   * Element the popover and the row tooltips render into. `undefined` or
+   * `null` renders them into `document.body`. Put the element inside your
+   * themed wrapper so the portaled content inherits its `--oms-*` variables
+   * and `.dark` class. It can be set after mount (for example from a ref
+   * callback held in state); the popover moves into it once it is set.
+   */
+  portalContainer?: HTMLElement | null
 }
 
 // Canonical ordering for the type filter menu.
@@ -397,6 +407,7 @@ export const ModelSelector = React.forwardRef<HTMLDivElement, ModelSelectorProps
       typeFilter: controlledTypeFilter,
       onTypeFilterChange,
       showTypeFilter,
+      portalContainer,
     },
     ref,
   ) {
@@ -676,7 +687,7 @@ export const ModelSelector = React.forwardRef<HTMLDivElement, ModelSelectorProps
             </button>
           </PopoverPrimitive.Trigger>
 
-          <PopoverPrimitive.Portal>
+          <PopoverPrimitive.Portal container={portalContainer}>
             <PopoverPrimitive.Content
               id={listboxId}
               className="oms-popover-content"
@@ -717,49 +728,64 @@ export const ModelSelector = React.forwardRef<HTMLDivElement, ModelSelectorProps
 
                 <SearchResultAnnouncer />
 
-                <CommandPrimitive.List>
-                  {loading && (
-                    <div role="status" aria-live="polite" className="oms-loading-state">
-                      <Loader2 className="oms-icon oms-spin" /> Loading...
-                    </div>
-                  )}
+                {/* Row tooltips portal into the same container as the popover. */}
+                <PortalContainerContext.Provider value={portalContainer ?? null}>
+                  <CommandPrimitive.List>
+                    {loading && (
+                      <div role="status" aria-live="polite" className="oms-loading-state">
+                        <Loader2 className="oms-icon oms-spin" /> Loading...
+                      </div>
+                    )}
 
-                  {error && (
-                    <div role="alert" className="oms-error-state">
-                      Error: {error.message}
-                    </div>
-                  )}
+                    {error && (
+                      <div role="alert" className="oms-error-state">
+                        Error: {error.message}
+                      </div>
+                    )}
 
-                  {!loading && !error && (
-                    <CommandPrimitive.Empty className="oms-empty-state">
-                      No model found.
-                    </CommandPrimitive.Empty>
-                  )}
+                    {!loading && !error && (
+                      <CommandPrimitive.Empty className="oms-empty-state">
+                        No model found.
+                      </CommandPrimitive.Empty>
+                    )}
 
-                  {showSystemDefault && (
-                    <CommandPrimitive.Group>
-                      <CommandPrimitive.Item
-                        value={SYSTEM_DEFAULT_VALUE}
-                        onSelect={() => handleModelSelect(SYSTEM_DEFAULT_VALUE)}
-                      >
-                        <div className="oms-item-content">
-                          <div className="oms-item-left">
-                            <Check
-                              className="oms-icon"
-                              style={{ opacity: value === SYSTEM_DEFAULT_VALUE ? 1 : 0 }}
-                            />
-                            <span>Use System Default</span>
+                    {showSystemDefault && (
+                      <CommandPrimitive.Group>
+                        <CommandPrimitive.Item
+                          value={SYSTEM_DEFAULT_VALUE}
+                          onSelect={() => handleModelSelect(SYSTEM_DEFAULT_VALUE)}
+                        >
+                          <div className="oms-item-content">
+                            <div className="oms-item-left">
+                              <Check
+                                className="oms-icon"
+                                style={{ opacity: value === SYSTEM_DEFAULT_VALUE ? 1 : 0 }}
+                              />
+                              <span>Use System Default</span>
+                            </div>
                           </div>
-                        </div>
-                      </CommandPrimitive.Item>
-                    </CommandPrimitive.Group>
-                  )}
+                        </CommandPrimitive.Item>
+                      </CommandPrimitive.Group>
+                    )}
 
-                  {showSystemDefault && <CommandPrimitive.Separator />}
+                    {showSystemDefault && <CommandPrimitive.Separator />}
 
-                  {favorites.length > 0 && (
-                    <CommandPrimitive.Group heading="Favorites">
-                      {favorites.map((model) => (
+                    {favorites.length > 0 && (
+                      <CommandPrimitive.Group heading="Favorites">
+                        {favorites.map((model) => (
+                          <ModelItem
+                            key={model.id}
+                            model={model}
+                            isSelected={value === model.id}
+                            onSelect={handleModelSelect}
+                            onToggleFavorite={handleToggleFavorite}
+                          />
+                        ))}
+                      </CommandPrimitive.Group>
+                    )}
+
+                    <CommandPrimitive.Group heading="All Models">
+                      {otherModels.map((model) => (
                         <ModelItem
                           key={model.id}
                           model={model}
@@ -769,20 +795,8 @@ export const ModelSelector = React.forwardRef<HTMLDivElement, ModelSelectorProps
                         />
                       ))}
                     </CommandPrimitive.Group>
-                  )}
-
-                  <CommandPrimitive.Group heading="All Models">
-                    {otherModels.map((model) => (
-                      <ModelItem
-                        key={model.id}
-                        model={model}
-                        isSelected={value === model.id}
-                        onSelect={handleModelSelect}
-                        onToggleFavorite={handleToggleFavorite}
-                      />
-                    ))}
-                  </CommandPrimitive.Group>
-                </CommandPrimitive.List>
+                  </CommandPrimitive.List>
+                </PortalContainerContext.Provider>
               </CommandPrimitive>
             </PopoverPrimitive.Content>
           </PopoverPrimitive.Portal>

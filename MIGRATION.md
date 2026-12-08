@@ -17,7 +17,7 @@ How to use this file: find each row of the summary table that matches your setup
 | Responses whose items can't be normalized     | Pending.        | small           | [#malformed-responses](#malformed-responses)             |
 | Keyboard keys on the sort and filter controls | Tests only      | none            | [#toolbar-keyboard](#toolbar-keyboard)                   |
 | Text alternatives in model rows               | Pending.        | one line        | [#row-text-alternatives](#row-text-alternatives)         |
-| Theming the popover and tooltip               | Pending.        | small           | [#portal-theming](#portal-theming)                       |
+| Theming the popover and tooltip               | Custom themes   | small           | [#portal-theming](#portal-theming)                       |
 | Colours and Windows high-contrast mode        | Pending.        | none            | [#colors](#colors)                                       |
 
 <a id="model-types"></a>
@@ -170,15 +170,46 @@ Pending.
 
 ### What changed
 
-Pending.
+The popover (`.oms-popover-content`) and the model tooltip (`.oms-hover-content`) no longer declare the light theme variables on themselves. They inherit `--oms-*` from where they are rendered and fall back to the built-in light or dark defaults only when nothing upstream sets a value. In 0.4.x they redeclared the defaults, so values set on `html`, `body` or a wrapper never reached them.
+
+A new optional prop, `portalContainer`, renders both into an element you choose. Without it they still render into `<body>`.
+
+`--oms-popover-width` now sets the popover width. In 0.4.x the trigger width always won and the variable had no effect. Unset, the popover still matches the trigger width, at least 300px.
 
 ### Am I affected?
 
-Pending.
+Search your stylesheets for `--oms-`. You are affected if any of these match:
+
+- You set `--oms-*` on `.oms-popover-content` or `.oms-hover-content`. Without a `.dark` ancestor those values now always win, in OS dark mode too and whatever order the stylesheets load in.
+- You set `--oms-*` on `:root`, `html`, `body` or another ancestor of `<body>` content. The popover and tooltip now inherit those values.
+- You set `--oms-popover-width` anywhere. It now changes the popover width.
+- Your `.dark` class or theme variables sit on a wrapper element instead of `html` or `body`. The popover and tooltip still render into `<body>` and miss them until you pass `portalContainer`.
 
 ### What to do
 
-Pending.
+- Check the popover and tooltip in light and dark mode. If they pick up variables that were meant for something else, scope those declarations to `.oms-reset`.
+- If you set `--oms-popover-width` and want the 0.4.x width (the trigger width), remove the declaration.
+- If your theme lives on a wrapper, render an empty element inside the wrapper and pass it as `portalContainer`. Hold it in state so the selector re-renders once the element exists:
+
+<!-- snippet: portal-container -->
+
+```tsx
+import { useState } from 'react'
+import { ModelSelector, type AnyModel } from 'open-model-selector'
+
+declare const models: AnyModel[]
+
+export function ThemedPicker() {
+  const [portal, setPortal] = useState<HTMLElement | null>(null)
+  const [value, setValue] = useState('')
+  return (
+    <div className="dark">
+      <ModelSelector models={models} value={value} onChange={setValue} portalContainer={portal} />
+      <div ref={setPortal} />
+    </div>
+  )
+}
+```
 
 <a id="colors"></a>
 

@@ -1,3 +1,4 @@
+import * as React from 'react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, waitFor, cleanup } from '@testing-library/react'
 import { renderToString } from 'react-dom/server'
@@ -1202,6 +1203,80 @@ describe('ModelSelector', () => {
         await user.keyboard(key)
         expect(selected()).toBe(before)
       }
+    })
+  })
+
+  describe('portalContainer', () => {
+    let container: HTMLDivElement
+
+    beforeEach(() => {
+      container = document.createElement('div')
+      container.setAttribute('data-testid', 'portal-slot')
+      document.body.appendChild(container)
+    })
+
+    afterEach(() => {
+      cleanup()
+      container.remove()
+    })
+
+    async function hoverFirstRow(user: ReturnType<typeof userEvent.setup>, root: HTMLElement) {
+      const trigger = root.querySelector<HTMLElement>('[role="listbox"] .oms-tooltip-trigger')!
+      await user.hover(trigger)
+      return screen.findByRole('tooltip')
+    }
+
+    it('with portalContainer the popover and tooltip render inside it', async () => {
+      const user = userEvent.setup()
+      render(<ModelSelector models={mockModels} portalContainer={container} />)
+      await user.click(screen.getByRole('combobox'))
+      const listbox = await screen.findByRole('listbox')
+      expect(container.contains(listbox)).toBe(true)
+
+      const tooltip = await hoverFirstRow(user, container)
+      expect(container.contains(tooltip)).toBe(true)
+    })
+
+    it('portalContainer set after mount moves the popover into it', async () => {
+      const user = userEvent.setup()
+      const { rerender } = render(<ModelSelector models={mockModels} portalContainer={null} />)
+      await user.click(screen.getByRole('combobox'))
+      const before = await screen.findByRole('listbox')
+      expect(container.contains(before)).toBe(false)
+      expect(document.body.contains(before)).toBe(true)
+
+      rerender(<ModelSelector models={mockModels} portalContainer={container} />)
+      await waitFor(() => expect(container.contains(screen.getByRole('listbox'))).toBe(true))
+    })
+
+    it('a container held in state and set by a ref callback receives the popover', async () => {
+      function Harness() {
+        const [slot, setSlot] = React.useState<HTMLElement | null>(null)
+        return (
+          <>
+            <ModelSelector models={mockModels} portalContainer={slot} />
+            <div data-testid="state-slot" ref={setSlot} />
+          </>
+        )
+      }
+      const user = userEvent.setup()
+      render(<Harness />)
+      await user.click(screen.getByRole('combobox'))
+      const listbox = await screen.findByRole('listbox')
+      expect(screen.getByTestId('state-slot').contains(listbox)).toBe(true)
+    })
+
+    it('without portalContainer the popover and tooltip portal to body', async () => {
+      const user = userEvent.setup()
+      render(<ModelSelector models={mockModels} />)
+      await user.click(screen.getByRole('combobox'))
+      const listbox = await screen.findByRole('listbox')
+      expect(container.contains(listbox)).toBe(false)
+      const wrapper = listbox.closest('[data-radix-popper-content-wrapper]')!
+      expect(wrapper.parentElement).toBe(document.body)
+
+      const tooltip = await hoverFirstRow(user, document.body)
+      expect(tooltip.parentElement).toBe(document.body)
     })
   })
 })

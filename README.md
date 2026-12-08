@@ -284,6 +284,7 @@ The component forwards `ref` to the root `<div>`.
 | `typeFilter`         | `ModelTypeFilter \| null`                                | —                                 | Controlled in-menu type filter; controlled when `typeFilter !== undefined`. Accepts built-in types and custom type strings.                                                                                                                                                                    |
 | `onTypeFilterChange` | `(next: ModelTypeFilter \| null) => void`                | —                                 | Callback fired when the user changes the in-menu type filter. Fires in both modes; required to update a controlled `typeFilter`.                                                                                                                                                               |
 | `showTypeFilter`     | `boolean`                                                | —                                 | Force-hide the in-menu type filter chip. Auto-hidden when `type` is set or the catalog contains fewer than 2 types. Custom types appear under their raw string (with a ` (custom)` suffix when it collides with a built-in label), so the chip can show for one built-in plus one custom type. |
+| `portalContainer`    | `HTMLElement \| null`                                    | —                                 | Element the popover and the row tooltips render into. Unset or `null` renders them into `<body>`. Put it inside your themed wrapper so they inherit its `.dark` class and `--oms-*` variables; see [Dark mode and portaled content](#dark-mode-and-portaled-content).                          |
 
 > Inline `onChange`, `onToggleFavorite`, `onSortChange`, and `onTypeFilterChange` handlers are fine. The latest one is always called, and rows don't re-render when its identity changes, so `useCallback` isn't needed.
 
@@ -567,7 +568,16 @@ All CSS variables are scoped under `.oms-reset` and use the `--oms-` prefix — 
 .oms-reset {
   --oms-primary: 210 100% 50%;
   --oms-radius: 0.75rem;
-  --oms-popover-width: 400px;
+}
+```
+
+`.oms-reset` is the trigger's root. The popover and the row tooltips are portaled out of it, so they take their variables from where they are rendered: `<body>` by default, or the `portalContainer` element. To theme both, set the variables on `.oms-reset` and on an ancestor of the portaled content (for example `html`, or your wrapper when you use `portalContainer`). `.oms-reset` declares its own defaults, so an ancestor's values don't reach the trigger on their own.
+
+**Popover width:** `--oms-popover-width` sets the popover's width. Unset, the popover matches the trigger's width, at least 300px. Set it on `.oms-popover-content`, on the `portalContainer` element, or on an ancestor of either:
+
+```css
+.oms-popover-content {
+  --oms-popover-width: 420px;
 }
 ```
 
@@ -583,7 +593,7 @@ All CSS variables are scoped under `.oms-reset` and use the `--oms-` prefix — 
 | `--oms-border`           | `214.3 31.8% 91.4%` | Border color              |
 | `--oms-destructive`      | `0 84.2% 60.2%`     | Error/destructive color   |
 | `--oms-radius`           | `0.5rem`            | Border radius             |
-| `--oms-popover-width`    | `300px`             | Popover width             |
+| `--oms-popover-width`    | trigger, min 300px  | Popover width             |
 
 > **Important:** CSS variable values must be space-separated HSL triplets (e.g., `220 14% 96%`), **not** hex, rgb, or named colors. The component uses these values inside `hsl()` wrappers internally, following the Shadcn/ui convention. This allows alpha composition: `hsl(var(--oms-accent) / 0.5)`.
 >
@@ -601,24 +611,41 @@ All CSS variables are scoped under `.oms-reset` and use the `--oms-` prefix — 
 > }
 > ```
 
-**Dark mode:**
+<a id="dark-mode-and-portaled-content"></a>
 
-The component supports two dark mode strategies:
+**Dark mode and portaled content:**
 
-1. **Automatic** — `@media (prefers-color-scheme: dark)` works out of the box with no configuration.
-2. **Class-based** — Add a `.dark` class to any ancestor element. Compatible with Tailwind's `darkMode: "class"`.
+The popover and the row tooltips render through portals: into `<body>` by default, or into the element you pass as `portalContainer`. They never declare the public `--oms-*` variables themselves, so they take their theme from where they are rendered. Use one of these:
 
-```html
-<!-- Automatic: just works with OS dark mode -->
-<ModelSelector ... />
+1. **`.dark` on `<html>` or `<body>`.** This is Tailwind's `darkMode: "class"` setup. It themes the trigger and the portaled content.
+2. **`prefers-color-scheme`.** With no `.dark` class and no variables set, everything follows the OS colour scheme. There is nothing to configure.
+3. **`portalContainer` inside your themed wrapper.** When the theme class sits on a wrapper instead of `html` or `body`, render an empty element inside the wrapper and pass it as `portalContainer`. The popover and tooltips render inside the wrapper and pick up its class and variables. If the wrapper clips (`overflow: hidden`), leave room for the popover inside it.
+4. **`--oms-*` on the container or an ancestor.** Content portaled to `<body>` inherits variables set on `html` or `body`. Content in a `portalContainer` inherits them from the container and its ancestors.
 
-<!-- Manual: add .dark class to any ancestor -->
-<div class="dark">
-  <ModelSelector ... />
-</div>
+```tsx
+import { useState } from 'react'
+import { ModelSelector, type AnyModel } from 'open-model-selector'
+
+function ThemedPicker({ models }: { models: AnyModel[] }) {
+  const [portal, setPortal] = useState<HTMLElement | null>(null)
+  const [value, setValue] = useState('')
+  return (
+    <div className="dark">
+      <ModelSelector models={models} value={value} onChange={setValue} portalContainer={portal} />
+      <div ref={setPortal} />
+    </div>
+  )
+}
 ```
 
-> Portal-safe — the dark theme is also applied to popover and tooltip content that renders outside the component tree via Radix portals.
+A `.dark` ancestor applies the built-in dark palette directly on the popover and tooltip, which takes precedence over values they would inherit. To change dark colours, target them directly in a stylesheet loaded after the library's:
+
+```css
+.dark .oms-popover-content,
+.dark .oms-hover-content {
+  --oms-accent: 217 33% 24%;
+}
+```
 
 **Long lists:** model rows use `content-visibility: auto`, so rows outside the visible list skip style, layout and paint until they scroll into view, which cuts the time to open a list of 1,000–3,000 models by roughly 35–50% (Chrome/Edge 85+, Firefox 125+, Safari 18+). Browsers without support simply render every row. If your app needs every row rendered (for example, to measure rows from script), opt out with `.oms-popover-content [cmdk-item][cmdk-item] { content-visibility: visible; }`. If you restyle rows (fonts or padding), set `contain-intrinsic-size` on the same selector so the off-screen placeholder matches your row height. The popover is portaled to `<body>`, so don't prefix the selector with `.oms-reset`.
 

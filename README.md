@@ -97,7 +97,7 @@ import 'open-model-selector/styles.css'
 
 ### Node.js requirement
 
-Node.js **>=18.0.0** is required.
+Node.js **>=20** is required.
 
 ---
 

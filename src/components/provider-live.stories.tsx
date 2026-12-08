@@ -9,8 +9,12 @@ import type { AnyModel, ModelType } from '../types'
 // .storybook/main.ts) to bypass CORS restrictions. The proxy rewrites
 // `/proxy/<slug>/*` → the real upstream endpoint.
 //
-// API keys are loaded from .env via Vite's `define` (also in main.ts) and
-// injected as `import.meta.env.STORYBOOK_*` at build time.
+// API keys are read from .env by the dev proxy (also in main.ts), which adds
+// the `Authorization` header server-side. Keys never enter the browser bundle;
+// only boolean `import.meta.env.STORYBOOK_HAS_<PROVIDER>_KEY` flags are defined.
+//
+// These stories hit real APIs, so they are tagged `!test` and excluded from
+// `npm test`. They run only in `npm run storybook`.
 // ─────────────────────────────────────────────────────────────────────────────
 
 interface ProviderConfig {
@@ -19,8 +23,8 @@ interface ProviderConfig {
   shortName: string
   /** Local proxy path — Vite rewrites this to the real upstream */
   baseUrl: string
-  /** API key loaded from .env (empty string if not set) */
-  apiKey: string
+  /** Whether a key for this provider is configured in .env (the key itself never reaches the browser) */
+  hasKey: boolean
   /** Whether this provider requires an API key to list models */
   requiresKey: boolean
   /** Extra query params (e.g., Venice needs type=all) */
@@ -34,7 +38,7 @@ const PROVIDERS: Record<string, ProviderConfig> = {
     name: 'Venice AI',
     shortName: 'Venice',
     baseUrl: '/proxy/venice',
-    apiKey: (import.meta.env.STORYBOOK_VENICE_KEY as string) ?? '',
+    hasKey: Boolean(import.meta.env.STORYBOOK_HAS_VENICE_KEY),
     requiresKey: false,
     queryParams: { type: 'all' },
     expectedModels: '~98 (text, image, video, embedding, tts, asr, upscale, inpaint)',
@@ -43,7 +47,7 @@ const PROVIDERS: Record<string, ProviderConfig> = {
     name: 'OpenRouter',
     shortName: 'OpenRouter',
     baseUrl: '/proxy/openrouter',
-    apiKey: (import.meta.env.STORYBOOK_OPENROUTER_KEY as string) ?? '',
+    hasKey: Boolean(import.meta.env.STORYBOOK_HAS_OPENROUTER_KEY),
     requiresKey: false,
     expectedModels: '~342 (mostly text, some image via architecture.output_modalities)',
   },
@@ -51,7 +55,7 @@ const PROVIDERS: Record<string, ProviderConfig> = {
     name: 'Together AI',
     shortName: 'Together',
     baseUrl: '/proxy/together',
-    apiKey: (import.meta.env.STORYBOOK_TOGETHER_KEY as string) ?? '',
+    hasKey: Boolean(import.meta.env.STORYBOOK_HAS_TOGETHER_KEY),
     requiresKey: true,
     expectedModels: '~260 (chat, image, video, audio, embedding, moderation, rerank)',
   },
@@ -59,7 +63,7 @@ const PROVIDERS: Record<string, ProviderConfig> = {
     name: 'OpenAI',
     shortName: 'OpenAI',
     baseUrl: '/proxy/openai',
-    apiKey: (import.meta.env.STORYBOOK_OPENAI_KEY as string) ?? '',
+    hasKey: Boolean(import.meta.env.STORYBOOK_HAS_OPENAI_KEY),
     requiresKey: true,
     expectedModels: '~120 (text, image, tts, asr, embedding — inferred from model ID)',
   },
@@ -67,7 +71,7 @@ const PROVIDERS: Record<string, ProviderConfig> = {
     name: 'Mistral AI',
     shortName: 'Mistral',
     baseUrl: '/proxy/mistral',
-    apiKey: (import.meta.env.STORYBOOK_MISTRAL_KEY as string) ?? '',
+    hasKey: Boolean(import.meta.env.STORYBOOK_HAS_MISTRAL_KEY),
     requiresKey: true,
     expectedModels: '~57 (all type:"base" — embedding detected via ID)',
   },
@@ -75,7 +79,7 @@ const PROVIDERS: Record<string, ProviderConfig> = {
     name: 'Groq',
     shortName: 'Groq',
     baseUrl: '/proxy/groq',
-    apiKey: (import.meta.env.STORYBOOK_GROQ_KEY as string) ?? '',
+    hasKey: Boolean(import.meta.env.STORYBOOK_HAS_GROQ_KEY),
     requiresKey: true,
     expectedModels: '~20 (text models, fast inference)',
   },
@@ -83,7 +87,7 @@ const PROVIDERS: Record<string, ProviderConfig> = {
     name: 'Nvidia NIM',
     shortName: 'Nvidia',
     baseUrl: '/proxy/nvidia',
-    apiKey: (import.meta.env.STORYBOOK_NVIDIA_KEY as string) ?? '',
+    hasKey: Boolean(import.meta.env.STORYBOOK_HAS_NVIDIA_KEY),
     requiresKey: true,
     expectedModels: '~186 (text, embedding — embedqa detected via ID)',
   },
@@ -91,7 +95,7 @@ const PROVIDERS: Record<string, ProviderConfig> = {
     name: 'Cerebras',
     shortName: 'Cerebras',
     baseUrl: '/proxy/cerebras',
-    apiKey: (import.meta.env.STORYBOOK_CEREBRAS_KEY as string) ?? '',
+    hasKey: Boolean(import.meta.env.STORYBOOK_HAS_CEREBRAS_KEY),
     requiresKey: true,
     expectedModels: '~4 (text models, ultra-fast inference)',
   },
@@ -99,7 +103,7 @@ const PROVIDERS: Record<string, ProviderConfig> = {
     name: 'DeepSeek',
     shortName: 'DeepSeek',
     baseUrl: '/proxy/deepseek',
-    apiKey: (import.meta.env.STORYBOOK_DEEPSEEK_KEY as string) ?? '',
+    hasKey: Boolean(import.meta.env.STORYBOOK_HAS_DEEPSEEK_KEY),
     requiresKey: true,
     expectedModels: '~2 (deepseek-chat, deepseek-reasoner)',
   },
@@ -107,7 +111,7 @@ const PROVIDERS: Record<string, ProviderConfig> = {
     name: 'Google AI Studio',
     shortName: 'Google AI',
     baseUrl: '/proxy/google',
-    apiKey: (import.meta.env.STORYBOOK_GOOGLE_KEY as string) ?? '',
+    hasKey: Boolean(import.meta.env.STORYBOOK_HAS_GOOGLE_KEY),
     requiresKey: true,
     expectedModels: '~46 (Gemini models via OpenAI-compatible endpoint)',
   },
@@ -115,7 +119,7 @@ const PROVIDERS: Record<string, ProviderConfig> = {
     name: 'SambaNova',
     shortName: 'SambaNova',
     baseUrl: '/proxy/sambanova',
-    apiKey: (import.meta.env.STORYBOOK_SAMBANOVA_KEY as string) ?? '',
+    hasKey: Boolean(import.meta.env.STORYBOOK_HAS_SAMBANOVA_KEY),
     requiresKey: true,
     expectedModels: '~17 (text models with pricing)',
   },
@@ -123,7 +127,7 @@ const PROVIDERS: Record<string, ProviderConfig> = {
     name: 'Helicone',
     shortName: 'Helicone',
     baseUrl: '/proxy/helicone',
-    apiKey: (import.meta.env.STORYBOOK_HELICONE_KEY as string) ?? '',
+    hasKey: Boolean(import.meta.env.STORYBOOK_HAS_HELICONE_KEY),
     requiresKey: false,
     expectedModels: '~106 (OpenAI proxy, type inferred from ID)',
   },
@@ -131,7 +135,7 @@ const PROVIDERS: Record<string, ProviderConfig> = {
     name: 'Vercel AI Gateway',
     shortName: 'Vercel',
     baseUrl: '/proxy/vercel',
-    apiKey: (import.meta.env.STORYBOOK_VERCEL_KEY as string) ?? '',
+    hasKey: Boolean(import.meta.env.STORYBOOK_HAS_VERCEL_KEY),
     requiresKey: false,
     expectedModels: '~194 (language, embedding, image — explicit type field)',
   },
@@ -222,7 +226,6 @@ function ProviderStoryRenderer({
     <>
       <ModelSelector
         baseUrl={p.baseUrl}
-        apiKey={p.apiKey || undefined}
         {...(p.queryParams ? { queryParams: p.queryParams } : {})}
         {...(type ? { type } : {})}
         value={value}
@@ -236,7 +239,7 @@ function ProviderStoryRenderer({
         provider={p.name}
         value={value}
         requiresKey={p.requiresKey}
-        hasKey={!!p.apiKey}
+        hasKey={p.hasKey}
         expectedModels={type ? undefined : p.expectedModels}
       />
       {showDetail && <SelectedModelDetail model={selectedModel} />}
@@ -281,7 +284,7 @@ const meta: Meta<typeof ModelSelector> = {
       </div>
     ),
   ],
-  tags: ['autodocs'],
+  tags: ['autodocs', '!test'],
 }
 export default meta
 
@@ -425,7 +428,6 @@ export const FreeProviderComparison: Story = {
           <h4 style={{ margin: '0 0 8px', fontSize: 13, color: '#ccc' }}>Venice AI</h4>
           <ModelSelector
             baseUrl={PROVIDERS.venice.baseUrl}
-            apiKey={PROVIDERS.venice.apiKey || undefined}
             queryParams={PROVIDERS.venice.queryParams}
             value={veniceValue}
             onChange={setVeniceValue}
@@ -440,7 +442,6 @@ export const FreeProviderComparison: Story = {
           <h4 style={{ margin: '0 0 8px', fontSize: 13, color: '#ccc' }}>OpenRouter</h4>
           <ModelSelector
             baseUrl={PROVIDERS.openrouter.baseUrl}
-            apiKey={PROVIDERS.openrouter.apiKey || undefined}
             value={openrouterValue}
             onChange={setOpenrouterValue}
             placeholder="OpenRouter..."
@@ -454,7 +455,6 @@ export const FreeProviderComparison: Story = {
           <h4 style={{ margin: '0 0 8px', fontSize: 13, color: '#ccc' }}>Vercel AI Gateway</h4>
           <ModelSelector
             baseUrl={PROVIDERS.vercel.baseUrl}
-            apiKey={PROVIDERS.vercel.apiKey || undefined}
             value={vercelValue}
             onChange={setVercelValue}
             placeholder="Vercel..."
@@ -468,7 +468,6 @@ export const FreeProviderComparison: Story = {
           <h4 style={{ margin: '0 0 8px', fontSize: 13, color: '#ccc' }}>Helicone</h4>
           <ModelSelector
             baseUrl={PROVIDERS.helicone.baseUrl}
-            apiKey={PROVIDERS.helicone.apiKey || undefined}
             value={heliconeValue}
             onChange={setHeliconeValue}
             placeholder="Helicone..."

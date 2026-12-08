@@ -59,7 +59,7 @@ The public-facing flow is `fetch /models` → `responseExtractor` → `normalize
 
 ### Storybook as testing harness
 
-Stories in `src/components/*.stories.tsx` are executed as browser tests by Vitest. `provider-live.stories.tsx` hits real APIs through Vite dev-server proxies defined in `.storybook/main.ts` (`/proxy/openai`, `/proxy/venice`, …) — this is how CORS is bypassed for live-data stories. API keys are injected at build time as `import.meta.env.STORYBOOK_<PROVIDER>_KEY`; `.storybook/main.ts` maps the `.env` names to those Storybook-prefixed ones via `config.define`.
+Stories in `src/components/*.stories.tsx` are executed as browser tests by Vitest, except `provider-live.stories.tsx`, which is tagged `['autodocs', '!test']` so `npm test` stays hermetic (no network, no keys) — it runs only under `npm run storybook`. It hits real APIs through Vite dev-server proxies defined in `.storybook/main.ts` (`/proxy/openai`, `/proxy/venice`, …) — this is how CORS is bypassed for live-data stories. API keys are read from `.env` by `.storybook/main.ts` and added server-side as an `Authorization: Bearer` header on each proxy entry; they are never defined into the browser bundle. Only boolean `import.meta.env.STORYBOOK_HAS_<PROVIDER>_KEY` flags are exposed, which drive the stories' "no key configured" UI.
 
 ### CI matrix
 

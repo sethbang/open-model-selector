@@ -15,23 +15,23 @@ declare const process: {
 /**
  * Vite import.meta.env declarations.
  *
- * Storybook injects STORYBOOK_* env vars via Vite's `define` config
+ * Storybook defines boolean STORYBOOK_HAS_*_KEY flags via Vite's `define` config (never the keys)
  * (see .storybook/main.ts). These are only available in Storybook context.
  */
 interface ImportMetaEnv {
-  readonly STORYBOOK_VENICE_KEY: string
-  readonly STORYBOOK_OPENROUTER_KEY: string
-  readonly STORYBOOK_TOGETHER_KEY: string
-  readonly STORYBOOK_OPENAI_KEY: string
-  readonly STORYBOOK_MISTRAL_KEY: string
-  readonly STORYBOOK_GROQ_KEY: string
-  readonly STORYBOOK_NVIDIA_KEY: string
-  readonly STORYBOOK_CEREBRAS_KEY: string
-  readonly STORYBOOK_DEEPSEEK_KEY: string
-  readonly STORYBOOK_GOOGLE_KEY: string
-  readonly STORYBOOK_SAMBANOVA_KEY: string
-  readonly STORYBOOK_HELICONE_KEY: string
-  readonly STORYBOOK_VERCEL_KEY: string
+  readonly STORYBOOK_HAS_VENICE_KEY: boolean
+  readonly STORYBOOK_HAS_OPENROUTER_KEY: boolean
+  readonly STORYBOOK_HAS_TOGETHER_KEY: boolean
+  readonly STORYBOOK_HAS_OPENAI_KEY: boolean
+  readonly STORYBOOK_HAS_MISTRAL_KEY: boolean
+  readonly STORYBOOK_HAS_GROQ_KEY: boolean
+  readonly STORYBOOK_HAS_NVIDIA_KEY: boolean
+  readonly STORYBOOK_HAS_CEREBRAS_KEY: boolean
+  readonly STORYBOOK_HAS_DEEPSEEK_KEY: boolean
+  readonly STORYBOOK_HAS_GOOGLE_KEY: boolean
+  readonly STORYBOOK_HAS_SAMBANOVA_KEY: boolean
+  readonly STORYBOOK_HAS_HELICONE_KEY: boolean
+  readonly STORYBOOK_HAS_VERCEL_KEY: boolean
 }
 
 interface ImportMeta {

@@ -30,25 +30,25 @@ const { extractSnippets } = require('./migration-snippets.cjs') as {
 
 const MIGRATION = readFileSync(new URL('../MIGRATION.md', import.meta.url), 'utf8')
 
-// The React entry is only imported when a snippet needs it, so snippets that use
+const SNIPPETS = extractSnippets(MIGRATION)
+
+// The React entry is imported only when some snippet uses it, so snippets that use
 // `open-model-selector/utils` alone never load the components.
-async function loadSnippet(name: string): Promise<Record<string, unknown>> {
-  const snippet = extractSnippets(MIGRATION).find((s) => s.name === name)
+const MODULES: Record<string, unknown> = { 'open-model-selector/utils': utils }
+if (SNIPPETS.some((s) => /from\s+['"]open-model-selector['"]/.test(s.code))) {
+  MODULES['open-model-selector'] = await import('../src/index')
+}
+
+function loadSnippet(name: string): Record<string, unknown> {
+  const snippet = SNIPPETS.find((s) => s.name === name)
   if (!snippet) throw new Error(`MIGRATION.md has no snippet named "${name}"`)
-  const modules: Record<string, unknown> = { 'open-model-selector/utils': utils }
-  if (/from\s+['"]open-model-selector['"]/.test(snippet.code)) {
-    modules['open-model-selector'] = await import('../src/index')
-  }
   const { code } = esbuild.transformSync(snippet.code, {
     loader: snippet.lang,
     format: 'cjs',
     jsx: 'automatic',
   })
   const mod = { exports: {} as Record<string, unknown> }
-  const snippetRequire = (id: string): unknown => {
-    if (id in modules) return modules[id]
-    return require(id)
-  }
+  const snippetRequire = (id: string): unknown => (id in MODULES ? MODULES[id] : require(id))
   new Function('require', 'module', 'exports', code)(snippetRequire, mod, mod.exports)
   return mod.exports
 }
@@ -136,6 +136,10 @@ describe('model-types', () => {
     [{ id: 'openai/gpt-realtime', type: 'realtime' }, 'text'],
     [{ id: 'mistral-ocr-3', type: 'base' }, 'text'],
     [{ id: 'models/lyria-3.5' }, 'text'],
+    [{ id: 'scaledown/extract-1', type: 'extraction' }, 'text'],
+    [{ id: 'elevenlabs-music', type: 'music' }, 'text'],
+    [{ id: 'elevenlabs-tts-multilingual-v2', type: 'music' }, 'tts'],
+    [{ id: 'clef-api', type: 'decision' }, 'text'],
     [{ id: 'whisper-1' }, 'asr'],
     [{ id: 'tts-1' }, 'tts'],
     [{ id: 'bfl/flux-kontext-max', type: 'image' }, 'image'],
@@ -147,8 +151,8 @@ describe('model-types', () => {
     expect(typeOf(defaultModelNormalizer, raw)).toBe(type)
   })
 
-  it('the "Keep the old behaviour" normalizer returns each moved model to text', async () => {
-    const { normalizer } = (await loadSnippet('model-types-keep')) as {
+  it('the "Keep the old behaviour" normalizer returns each moved model to text', () => {
+    const { normalizer } = loadSnippet('model-types-keep') as {
       normalizer: (raw: Record<string, unknown>) => AnyModel
     }
     for (const [provider, raw, before] of rows) {
@@ -158,6 +162,38 @@ describe('model-types', () => {
     }
     for (const [raw, type] of unchanged) {
       expect(typeOf(normalizer, raw), JSON.stringify(raw)).toBe(type)
+    }
+  })
+
+  it('a model that leaves text loses its per-token price and context length', () => {
+    const { normalizer } = loadSnippet('model-types-keep') as {
+      normalizer: (raw: Record<string, unknown>) => AnyModel
+    }
+    const dataset = loadDataset()
+    const row = (provider: string, id: string) =>
+      dataset.find((d) => d.provider === provider)!.data.find((raw) => raw.id === id)!
+    // [raw, fields the 0.4.x text row showed]
+    const cases: Array<[Record<string, unknown>, Array<'price' | 'context'>]> = [
+      [row('groq', 'canopylabs/orpheus-v1-english'), ['price', 'context']],
+      [row('openrouter', 'google/gemini-3-pro-image'), ['price', 'context']],
+      [row('vercel', 'google/gemini-3-pro-image'), ['context']],
+    ]
+    const fields = (model: AnyModel) => {
+      const m = model as unknown as {
+        context_length?: number
+        pricing?: { prompt?: number }
+      }
+      return { price: m.pricing?.prompt, context: m.context_length }
+    }
+    for (const [raw, shown] of cases) {
+      const now = defaultModelNormalizer(raw)
+      const old = normalizer(raw)
+      expect(now.type).not.toBe('text')
+      expect(old.type).toBe('text')
+      for (const field of shown) {
+        expect(typeof fields(old)[field], `${raw.id} ${field}`).toBe('number')
+        expect(fields(now)[field], `${raw.id} ${field}`).toBeUndefined()
+      }
     }
   })
 
@@ -172,8 +208,8 @@ describe('model-types', () => {
     nvidia: { 'video->text': 1 },
   }
 
-  it('the table counts match the dataset, and the wrapper undoes every move but one', async () => {
-    const { normalizer } = (await loadSnippet('model-types-keep')) as {
+  it('the table counts match the dataset, and the wrapper undoes every move but one', () => {
+    const { normalizer } = loadSnippet('model-types-keep') as {
       normalizer: (raw: Record<string, unknown>) => AnyModel
     }
     const seen: Record<string, Record<string, number>> = {}

@@ -261,9 +261,9 @@ describe('OpenRouter architecture-based type detection', () => {
     ).toBe('text')
   })
 
-  it('text+image output model → should resolve to "text" (primary is text)', () => {
-    // Models with both text and image output are primarily text models
-    // (same logic as text+audio above). Image-only output → "image".
+  it('text+image output model with no image id → should resolve to "text"', () => {
+    // A text+image model is an image model only when its id is an image id.
+    // Image-only output → "image".
     expect(
       resolvedType({
         id: 'google/gemini-2.0-flash-exp:free',

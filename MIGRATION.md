@@ -64,7 +64,7 @@ You are affected when both of these are true:
 grep -rnE 'type="text"|TextModelSelector|\.type === .text.' src
 ```
 
-If it prints nothing, you are not affected.
+If it prints nothing, no model leaves your lists. Lists filtered to `image`, `asr` or `tts`, such as `<ImageModelSelector>`, gain the moved models, and a list without a type filter shows the moved models with their new type badge and row details.
 
 ### What to do
 

@@ -325,6 +325,8 @@ describe('extractBaseFields', () => {
       { deprecated_at: 9e15 },
       { deprecated_at: '1798675200000' },
       { deprecation: { date: 5 } },
+      { model_spec: { deprecation: { date: '' } } },
+      { model_spec: { deprecation: { date: '  ' } } },
     ]) {
       expect(
         extractBaseFields({ id: 'x', ...raw }).deprecation,

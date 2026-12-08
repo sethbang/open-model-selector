@@ -327,6 +327,8 @@ There is no way back to the 0.4.x values. The current time and a shared placehol
 
 Strings are kept as sent. Null and empty values are skipped.
 
+An empty `model_spec.deprecation.date` gave `{ date: '' }` and an empty "Deprecating" badge in 0.4.x. 0.5.0 skips it, so `deprecation` is absent.
+
 In the library's test catalog as shipped with 0.5.0, a deprecation badge now appears on 74 more rows:
 
 | Provider          | Field             | Rows with a date |

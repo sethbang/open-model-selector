@@ -513,6 +513,8 @@ describe('deprecation-dates', () => {
     expect(dateOf({ id: 'acme-1', deprecation: { date: 'e' } })).toBe('e')
     expect(dateOf({ id: 'acme-1', shutdown_date: 'not a date' })).toBe('not a date')
     expect(dateOf({ id: 'acme-1', shutdown_date: null, deprecation: null })).toBeUndefined()
+    // 0.4.x gave { date: '' } here; 0.5.0 skips an empty date.
+    expect(dateOf({ id: 'acme-1', model_spec: { deprecation: { date: '' } } })).toBeUndefined()
   })
 
   it('a date-only string is past one millisecond after 00:00 UTC on its day', () => {

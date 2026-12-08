@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { useState } from 'react'
+import { useState, type CSSProperties } from 'react'
 import { expect, screen, waitFor } from 'storybook/test'
 import { ModelSelector, SYSTEM_DEFAULT_VALUE } from './model-selector'
 import { TextModelSelector } from './text-model-selector'
@@ -1259,6 +1259,123 @@ export const LargeList: Story = {
     } finally {
       style.remove()
     }
+  },
+}
+
+// ─── Portal Container ────────────────────────────────────────────────────────
+
+const near = (actual: number, expected: number) => Math.abs(actual - expected) <= 1
+const CUSTOM_ACCENT = '0 100% 50%'
+const accentOf = (el: HTMLElement) => getComputedStyle(el).getPropertyValue('--oms-accent').trim()
+
+/**
+ * `portalContainer` inside a `.dark` wrapper that clips (`overflow: hidden`)
+ * and creates a containing block for fixed elements (`transform`). The popover
+ * and tooltip render inside the wrapper, take its dark theme, its custom
+ * `--oms-accent` and its `--oms-popover-width`, and stay positioned against
+ * the trigger.
+ */
+export const PortalContainerInDarkTransformedWrapper: Story = {
+  parameters: { layout: 'fullscreen' },
+  render: () => {
+    const [value, setValue] = useState('')
+    const [container, setContainer] = useState<HTMLElement | null>(null)
+    return (
+      <div
+        data-testid="dark-wrapper"
+        className="dark"
+        style={
+          {
+            overflow: 'hidden',
+            transform: 'translateZ(0)',
+            width: 640,
+            height: 560,
+            padding: 16,
+            boxSizing: 'border-box',
+            backgroundColor: 'hsl(222.2 84% 4.9%)',
+            '--oms-popover-width': '420px',
+            '--oms-accent': CUSTOM_ACCENT,
+          } as CSSProperties
+        }
+      >
+        <ModelSelector
+          models={MOCK_MODELS}
+          value={value}
+          onChange={setValue}
+          portalContainer={container}
+        />
+        <div data-testid="portal-container" ref={setContainer} />
+      </div>
+    )
+  },
+  play: async ({ canvas, userEvent }) => {
+    const wrapper = canvas.getByTestId('dark-wrapper')
+    const container = canvas.getByTestId('portal-container')
+    const trigger = canvas.getByRole('combobox')
+    await userEvent.click(trigger)
+    const listbox = await screen.findByRole('listbox')
+    const popover = listbox.closest<HTMLElement>('.oms-popover-content')!
+    await expect(container.contains(popover)).toBe(true)
+    await nextFrames()
+
+    // The wrapper's own variable reaches the popover; the ones it leaves unset
+    // fall back to the dark defaults.
+    await expect(accentOf(popover)).toBe(CUSTOM_ACCENT)
+    await expect(getComputedStyle(popover).backgroundColor).toBe('rgb(2, 8, 23)')
+    const t = trigger.getBoundingClientRect()
+    const p = popover.getBoundingClientRect()
+    const w = wrapper.getBoundingClientRect()
+    await expect(near(p.top, t.bottom + 4)).toBe(true)
+    await expect(near(p.left, t.left)).toBe(true)
+    await expect(p.top >= w.top && p.left >= w.left).toBe(true)
+    await expect(p.bottom <= w.bottom && p.right <= w.right).toBe(true)
+    await expect(p.width).toBe(420)
+
+    const rowTrigger = listbox.querySelector<HTMLElement>('.oms-tooltip-trigger')!
+    await userEvent.hover(rowTrigger)
+    const tooltip = await screen.findByRole('tooltip')
+    await expect(container.contains(tooltip)).toBe(true)
+    await nextFrames()
+    await expect(accentOf(tooltip)).toBe(CUSTOM_ACCENT)
+    await expect(getComputedStyle(tooltip).backgroundColor).toBe('rgb(2, 8, 23)')
+    const r = rowTrigger.getBoundingClientRect()
+    const tip = tooltip.getBoundingClientRect()
+    await expect(near(tip.top, r.top)).toBe(true)
+    await expect(near(tip.left, r.right + 5) || near(tip.left, r.left - tip.width - 5)).toBe(true)
+  },
+}
+
+/**
+ * `portalContainer` in a plain, unthemed element. The popover keeps the light
+ * defaults and the default width: the trigger width, at least 300px.
+ */
+export const PortalContainerUnthemed: Story = {
+  render: () => {
+    const [value, setValue] = useState('')
+    const [container, setContainer] = useState<HTMLElement | null>(null)
+    return (
+      <div>
+        <ModelSelector
+          models={MOCK_MODELS}
+          value={value}
+          onChange={setValue}
+          portalContainer={container}
+        />
+        <div data-testid="portal-container" ref={setContainer} />
+      </div>
+    )
+  },
+  play: async ({ canvas, userEvent }) => {
+    const container = canvas.getByTestId('portal-container')
+    const trigger = canvas.getByRole('combobox')
+    await userEvent.click(trigger)
+    const listbox = await screen.findByRole('listbox')
+    const popover = listbox.closest<HTMLElement>('.oms-popover-content')!
+    await expect(container.contains(popover)).toBe(true)
+    await nextFrames()
+    await expect(getComputedStyle(popover).backgroundColor).toBe('rgb(255, 255, 255)')
+    const expected = Math.max(trigger.getBoundingClientRect().width, 300)
+    await expect(near(popover.getBoundingClientRect().width, expected)).toBe(true)
   },
 }
 

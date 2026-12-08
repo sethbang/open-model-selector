@@ -1,6 +1,14 @@
 'use client'
 
-import React, { useState, useRef, useCallback, useEffect, useLayoutEffect, useId } from 'react'
+import React, {
+  useState,
+  useRef,
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useId,
+} from 'react'
 import { createPortal } from 'react-dom'
 import type { AnyModel } from '../types'
 import {
@@ -13,6 +21,7 @@ import {
   formatAspectRatios,
 } from '../utils/format'
 import { isDeprecated } from '../utils/helpers'
+import { PortalContainerContext } from './portal-context'
 import {
   AlertTriangle,
   Lock,
@@ -445,6 +454,7 @@ export function ModelTooltip({ model, children }: ModelTooltipProps) {
   const closeTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const triggerRef = useRef<HTMLDivElement>(null)
   const contentRef = useRef<HTMLDivElement>(null)
+  const portalContainer = useContext(PortalContainerContext)
 
   const show = useCallback(() => {
     clearTimeout(closeTimer.current)
@@ -466,29 +476,38 @@ export function ModelTooltip({ model, children }: ModelTooltipProps) {
     [visible],
   )
 
-  // Position the tooltip to the right of the trigger
+  // Position the tooltip to the right of the trigger. Everything is computed
+  // in viewport coordinates. Inside an ancestor with a transform (or filter,
+  // contain, ...) `position: fixed` is relative to that ancestor instead of the
+  // viewport, so measure where left/top 0 actually lands and subtract it.
   useIsomorphicLayoutEffect(() => {
     if (visible && triggerRef.current && contentRef.current) {
       const rect = triggerRef.current.getBoundingClientRect()
       const content = contentRef.current
       content.style.position = 'fixed'
-      content.style.left = `${rect.right + 5}px`
-      content.style.top = `${rect.top}px`
+      content.style.left = '0px'
+      content.style.top = '0px'
+      const origin = content.getBoundingClientRect()
+      const offsetX = origin.left
+      const offsetY = origin.top
 
+      let x = rect.right + 5
+      let y = rect.top
       // If it overflows the viewport right edge, flip to left side
-      const contentRect = content.getBoundingClientRect()
-      if (contentRect.right > window.innerWidth) {
-        content.style.left = `${rect.left - contentRect.width - 5}px`
+      if (x + origin.width > window.innerWidth) {
+        x = rect.left - origin.width - 5
       }
       // If it overflows the viewport bottom, shift up
-      if (contentRect.bottom > window.innerHeight) {
-        content.style.top = `${window.innerHeight - contentRect.height - 8}px`
+      if (y + origin.height > window.innerHeight) {
+        y = window.innerHeight - origin.height - 8
       }
+      content.style.left = `${x - offsetX}px`
+      content.style.top = `${y - offsetY}px`
     }
   }, [visible])
 
   // Hide tooltip when any ancestor scrolls (W-8 fix)
-  // The tooltip uses position:fixed and is portalled to document.body, so
+  // The tooltip uses position:fixed and is portalled out of the list, so
   // scrolling the list moves the trigger but leaves the tooltip floating.
   // Using capture:true catches scroll events from any scrollable container.
   useEffect(() => {
@@ -552,7 +571,7 @@ export function ModelTooltip({ model, children }: ModelTooltipProps) {
               {renderTooltipContent(model)}
             </div>
           </div>,
-          document.body,
+          portalContainer ?? document.body,
         )}
     </>
   )

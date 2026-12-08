@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, act, cleanup } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ModelTooltip } from './model-tooltip'
+import { PortalContainerContext } from './portal-context'
 import type {
   TextModel,
   ImageModel,
@@ -955,6 +956,108 @@ describe('ModelTooltip', () => {
       await user.keyboard('{Escape}')
 
       expect(screen.queryByText(textModel.name)).not.toBeInTheDocument()
+    })
+  })
+
+  // ----------------------------------------------------------------
+  // Portal target and positioning
+  // ----------------------------------------------------------------
+
+  describe('Portal target', () => {
+    it('portals to body without a container in context', async () => {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+      render(
+        <ModelTooltip model={textModel}>
+          <span data-testid="tooltip-trigger">trigger</span>
+        </ModelTooltip>,
+      )
+      await showTooltip(user)
+      expect(screen.getByRole('tooltip').parentElement).toBe(document.body)
+    })
+
+    it('portals into the container from context', async () => {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+      const container = document.createElement('div')
+      document.body.appendChild(container)
+      try {
+        render(
+          <PortalContainerContext.Provider value={container}>
+            <ModelTooltip model={textModel}>
+              <span data-testid="tooltip-trigger">trigger</span>
+            </ModelTooltip>
+          </PortalContainerContext.Provider>,
+        )
+        await showTooltip(user)
+        expect(screen.getByRole('tooltip').parentElement).toBe(container)
+      } finally {
+        cleanup()
+        container.remove()
+      }
+    })
+  })
+
+  describe('Positioning inside an offset containing block', () => {
+    // A transformed ancestor makes `position: fixed` relative to that ancestor
+    // instead of the viewport. Model it as a fixed offset between the CSS
+    // left/top written on the tooltip and its viewport rect.
+    const OFFSET_X = 30
+    const OFFSET_Y = 40
+    const WIDTH = 320
+    const HEIGHT = 100
+
+    function stubRects(trigger: { left: number; right: number; top: number }) {
+      return vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+        this: HTMLElement,
+      ) {
+        if (this.getAttribute('role') === 'tooltip') {
+          const left = (parseFloat(this.style.left) || 0) + OFFSET_X
+          const top = (parseFloat(this.style.top) || 0) + OFFSET_Y
+          return DOMRect.fromRect({ x: left, y: top, width: WIDTH, height: HEIGHT })
+        }
+        if (this.classList.contains('oms-tooltip-trigger')) {
+          return DOMRect.fromRect({
+            x: trigger.left,
+            y: trigger.top,
+            width: trigger.right - trigger.left,
+            height: 30,
+          })
+        }
+        return DOMRect.fromRect({ x: 0, y: 0, width: 0, height: 0 })
+      })
+    }
+
+    afterEach(() => {
+      vi.restoreAllMocks()
+    })
+
+    it('places the tooltip right of the trigger, corrected for the offset', async () => {
+      stubRects({ left: 100, right: 200, top: 50 })
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+      render(
+        <ModelTooltip model={textModel}>
+          <span data-testid="tooltip-trigger">trigger</span>
+        </ModelTooltip>,
+      )
+      await showTooltip(user)
+      const tooltip = screen.getByRole('tooltip')
+      expect(tooltip.style.position).toBe('fixed')
+      expect(tooltip.style.left).toBe(`${200 + 5 - OFFSET_X}px`)
+      expect(tooltip.style.top).toBe(`${50 - OFFSET_Y}px`)
+    })
+
+    it('flips left and shifts up in viewport coordinates, corrected for the offset', async () => {
+      const top = window.innerHeight - 50
+      stubRects({ left: window.innerWidth - 200, right: window.innerWidth - 100, top })
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+      render(
+        <ModelTooltip model={textModel}>
+          <span data-testid="tooltip-trigger">trigger</span>
+        </ModelTooltip>,
+      )
+      await showTooltip(user)
+      const tooltip = screen.getByRole('tooltip')
+      expect(tooltip.style.left).toBe(`${window.innerWidth - 200 - WIDTH - 5 - OFFSET_X}px`)
+      expect(tooltip.style.top).toBe(`${window.innerHeight - HEIGHT - 8 - OFFSET_Y}px`)
     })
   })
 })

@@ -1,0 +1,5 @@
+{
+  "extends": "../tsconfig.json",
+  "include": ["harness/main.tsx", "harness/stubs", "harness/env.d.ts", "../src/env.d.ts"],
+  "exclude": []
+}

@@ -9,7 +9,13 @@ import prettier from 'eslint-config-prettier'
 
 export default [
   {
-    ignores: ['dist/**', 'storybook-static/**', 'coverage/**', 'node_modules/**'],
+    ignores: [
+      'dist/**',
+      'storybook-static/**',
+      'coverage/**',
+      'node_modules/**',
+      'perf/results/**',
+    ],
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,
@@ -112,6 +118,52 @@ export default [
     },
     rules: {
       '@typescript-eslint/no-require-imports': 'off',
+    },
+  },
+  {
+    // Perf harness page (browser, built by Vite; never part of the package).
+    files: ['perf/harness/**/*.{ts,tsx}'],
+    plugins: {
+      react,
+      'react-hooks': reactHooks,
+    },
+    languageOptions: {
+      parserOptions: { ecmaFeatures: { jsx: true } },
+      globals: {
+        window: 'readonly',
+        document: 'readonly',
+        localStorage: 'readonly',
+        performance: 'readonly',
+        requestAnimationFrame: 'readonly',
+        globalThis: 'readonly',
+        process: 'readonly',
+      },
+    },
+    settings: { react: { version: 'detect' } },
+    rules: {
+      'react-hooks/rules-of-hooks': 'error',
+      'react-hooks/exhaustive-deps': 'warn',
+      'react/react-in-jsx-scope': 'off',
+      // The harness reaches into a counter the build injects into library code.
+      '@typescript-eslint/no-explicit-any': 'off',
+    },
+  },
+  {
+    // Perf runner (Node ESM). Functions passed to page.evaluate run in the browser.
+    files: ['perf/runner/**/*.mjs'],
+    languageOptions: {
+      sourceType: 'module',
+      globals: {
+        process: 'readonly',
+        console: 'readonly',
+        URL: 'readonly',
+        setTimeout: 'readonly',
+        window: 'readonly',
+        document: 'readonly',
+        performance: 'readonly',
+        requestAnimationFrame: 'readonly',
+        MutationObserver: 'readonly',
+      },
     },
   },
   prettier,

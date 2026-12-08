@@ -15,7 +15,7 @@ How to use this file: find each row of the summary table that matches your setup
 | Deprecation dates                             | Pending.        | none / one line | [#deprecation-dates](#deprecation-dates)                 |
 | Prices for Vercel AI Gateway and Together AI  | Pending.        | none            | [#prices](#prices)                                       |
 | Responses whose items can't be normalized     | Pending.        | small           | [#malformed-responses](#malformed-responses)             |
-| Keyboard keys on the sort and filter controls | Pending.        | none            | [#toolbar-keyboard](#toolbar-keyboard)                   |
+| Keyboard keys on the sort and filter controls | Tests only      | none            | [#toolbar-keyboard](#toolbar-keyboard)                   |
 | Text alternatives in model rows               | Pending.        | one line        | [#row-text-alternatives](#row-text-alternatives)         |
 | Theming the popover and tooltip               | Pending.        | small           | [#portal-theming](#portal-theming)                       |
 | Colours and Windows high-contrast mode        | Pending.        | none            | [#colors](#colors)                                       |
@@ -138,15 +138,15 @@ Pending.
 
 ### What changed
 
-Pending.
+The Enter, ArrowUp, ArrowDown, Home and End keys now stay with the sort button, the type filter chip and the items in the filter menu. Before, the list handled these keys for every control inside the popover. Pressing Enter on the sort button or the filter chip selected the highlighted model and closed the popover. Arrow, Home and End keys on those controls moved the highlighted row. Now Enter on the sort button toggles the sort, Enter on the chip opens the filter menu, and Enter on a menu item applies that filter. The popover stays open and `onChange` does not fire. The highlighted row does not move.
 
 ### Am I affected?
 
-Pending.
+Only if your tests or your users relied on the old behaviour: a test that presses Enter on the sort button or the filter chip and expects `onChange` to fire. Search your tests for key presses on those controls. If you find none, you are not affected.
 
 ### What to do
 
-Pending.
+Nothing for normal use. To select the highlighted model from the keyboard, press Enter while focus is in the search field. In a test, focus the search field before you press Enter.
 
 <a id="row-text-alternatives"></a>
 

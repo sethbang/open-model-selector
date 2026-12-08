@@ -71,6 +71,24 @@ function SearchResultAnnouncer() {
   )
 }
 
+/**
+ * @internal cmdk's root key handler acts on Enter, Arrow, Home and End for every
+ * descendant, so a keypress on the sort button or the filter controls would
+ * select or move the highlighted row. Stopping propagation keeps those keys with
+ * the focused control. It never calls preventDefault, so Enter still clicks it.
+ */
+function stopListKeys(e: React.KeyboardEvent): void {
+  if (
+    e.key === 'Enter' ||
+    e.key === 'ArrowUp' ||
+    e.key === 'ArrowDown' ||
+    e.key === 'Home' ||
+    e.key === 'End'
+  ) {
+    e.stopPropagation()
+  }
+}
+
 /** @internal Chip + inline menu used by ModelSelector to filter by type. */
 function TypeFilterChip({
   value,
@@ -131,6 +149,7 @@ function TypeFilterChip({
         aria-haspopup="menu"
         aria-expanded={menuOpen}
         onClick={() => setMenuOpen((o) => !o)}
+        onKeyDown={stopListKeys}
         className="oms-typefilter-btn"
       >
         <span className="oms-text-xxs oms-typefilter-label">{shortLabel}</span>
@@ -151,6 +170,7 @@ function TypeFilterChip({
             role="menuitemradio"
             aria-checked={value === null}
             onClick={() => handleSelect(null)}
+            onKeyDown={stopListKeys}
             className="oms-typefilter-menuitem"
           >
             All types
@@ -162,6 +182,7 @@ function TypeFilterChip({
               role="menuitemradio"
               aria-checked={value === t}
               onClick={() => handleSelect(t)}
+              onKeyDown={stopListKeys}
               className="oms-typefilter-menuitem"
             >
               {typeFilterLabel(t)}
@@ -668,6 +689,7 @@ export const ModelSelector = React.forwardRef<HTMLDivElement, ModelSelectorProps
                     aria-label={sortOrder === 'name' ? 'Sort: name (A–Z)' : 'Sort: newest first'}
                     aria-pressed={sortOrder === 'created'}
                     onClick={() => handleSortChange(sortOrder === 'name' ? 'created' : 'name')}
+                    onKeyDown={stopListKeys}
                     className="oms-sort-btn"
                   >
                     <span className="oms-text-xxs oms-sort-label">

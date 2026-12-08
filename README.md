@@ -281,7 +281,7 @@ The component forwards `ref` to the root `<div>`.
 | `onTypeFilterChange` | `(next: ModelTypeFilter \| null) => void`                | —                                 | Callback fired when the user changes the in-menu type filter. Fires in both modes; required to update a controlled `typeFilter`.                                                                                                                                                               |
 | `showTypeFilter`     | `boolean`                                                | —                                 | Force-hide the in-menu type filter chip. Auto-hidden when `type` is set or the catalog contains fewer than 2 types. Custom types appear under their raw string (with a ` (custom)` suffix when it collides with a built-in label), so the chip can show for one built-in plus one custom type. |
 
-> - Inline `onChange`, `onToggleFavorite`, `onSortChange`, and `onTypeFilterChange` are fine: the latest one is always called, and rows don't re-render when its identity changes
+> Inline `onChange`, `onToggleFavorite`, `onSortChange`, and `onTypeFilterChange` handlers are fine. The latest one is always called, and rows don't re-render when its identity changes, so `useCallback` isn't needed.
 
 The library exports a sentinel constant for the system default option:
 

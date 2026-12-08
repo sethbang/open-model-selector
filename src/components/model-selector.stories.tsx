@@ -1183,13 +1183,23 @@ export const LargeList: Story = {
     await expect(selected.getBoundingClientRect().height).toBeGreaterThan(40)
 
     // End jumps to the last row (never rendered until now) and Home back to the first.
+    // Deprecated models sort last, so End lands among badge rows. Their
+    // neighbours render a few frames after the jump; if their placeholder were
+    // shorter than their real height they would grow then and push the last
+    // row partly out of view, so wait well past that before checking.
     await userEvent.keyboard('{End}')
     await waitFor(() => expect(selectedIndex()).toBe(options().length - 1))
-    await nextFrames()
+    await nextFrames(10)
     const last = options()[options().length - 1]!
     await expect(last).toHaveAttribute('aria-selected', 'true')
+    await expect(last).toHaveClass('oms-deprecated')
+    // A badge row's two lines: 1.3em meta + 2px gap + 17px name line (the 13px
+    // badge plus its 4px margin) = 33.3px.
+    await expect(getComputedStyle(last).containIntrinsicBlockSize).toContain('33.3px')
     await expect(isInside(last)).toBe(true)
     await expect(last.getBoundingClientRect().height).toBeGreaterThan(40)
+    // Rendering the rows around the end did not change the list's height.
+    await expect(Math.abs(listbox.scrollHeight - scrollHeightWithRule)).toBeLessThanOrEqual(1)
     await userEvent.keyboard('{Home}')
     // Home lands on the first option overall (the system-default row sits above the models).
     await waitFor(() => expect(selectedIndex()).toBe(0))

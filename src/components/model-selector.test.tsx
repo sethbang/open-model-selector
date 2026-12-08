@@ -1013,5 +1013,89 @@ describe('ModelSelector', () => {
       expect(screen.getByRole('menuitemradio', { name: 'Text' })).toBeInTheDocument()
       expect(screen.getByRole('menuitemradio', { name: 'Image' })).toBeInTheDocument()
     })
+
+    describe('custom types from a normalizer', () => {
+      const custom = (id: string, type: string): AnyModel =>
+        ({
+          id,
+          name: id,
+          provider: 'acme',
+          created: 1_700_000_000,
+          type,
+          is_favorite: false,
+          pricing: {},
+        }) as unknown as AnyModel
+      const rowIds = () => screen.getAllByRole('option').map((o) => o.getAttribute('data-value'))
+
+      it('custom normalizer type "speech synthesis" appears in the filter menu after built-in types and filters to exactly its models', async () => {
+        const user = userEvent.setup()
+        render(
+          <ModelSelector
+            models={[
+              custom('a-text', 'text'),
+              custom('b-img', 'image'),
+              custom('c-zeta', 'zeta'),
+              custom('d-speech', 'speech synthesis'),
+              custom('e-speech', 'speech synthesis'),
+            ]}
+            showSystemDefault={false}
+            onChange={vi.fn()}
+          />,
+        )
+        await user.click(screen.getByRole('combobox'))
+        await user.click(screen.getByRole('button', { name: /Filter:/ }))
+        expect(screen.getAllByRole('menuitemradio').map((i) => i.textContent)).toEqual([
+          'All types',
+          'Text',
+          'Image',
+          'speech synthesis',
+          'zeta',
+        ])
+
+        await user.click(screen.getByRole('menuitemradio', { name: 'speech synthesis' }))
+        expect(rowIds()).toEqual(['d-speech', 'e-speech'])
+        expect(screen.getByRole('button', { name: 'Filter: speech synthesis' })).toBeInTheDocument()
+      })
+
+      it('custom type "Text" is listed separately as "Text (custom)"', async () => {
+        const user = userEvent.setup()
+        render(
+          <ModelSelector
+            models={[custom('a-text', 'text'), custom('b-raw', 'Text')]}
+            showSystemDefault={false}
+            onChange={vi.fn()}
+          />,
+        )
+        await user.click(screen.getByRole('combobox'))
+        await user.click(screen.getByRole('button', { name: /Filter:/ }))
+        expect(screen.getAllByRole('menuitemradio').map((i) => i.textContent)).toEqual([
+          'All types',
+          'Text',
+          'Text (custom)',
+        ])
+
+        await user.click(screen.getByRole('menuitemradio', { name: 'Text (custom)' }))
+        expect(rowIds()).toEqual(['b-raw'])
+      })
+
+      it('onTypeFilterChange without typeFilter: choosing a type filters the list and fires the callback', async () => {
+        const onTypeFilterChange = vi.fn()
+        const user = userEvent.setup()
+        render(
+          <ModelSelector
+            models={multiTypeModels}
+            showSystemDefault={false}
+            onTypeFilterChange={onTypeFilterChange}
+            onChange={vi.fn()}
+          />,
+        )
+        await user.click(screen.getByRole('combobox'))
+        await user.click(screen.getByRole('button', { name: /Filter:/ }))
+        await user.click(screen.getByRole('menuitemradio', { name: 'Image' }))
+
+        expect(onTypeFilterChange).toHaveBeenCalledWith('image')
+        expect(rowIds()).toEqual(['flux-dev', 'sdxl'])
+      })
+    })
   })
 })

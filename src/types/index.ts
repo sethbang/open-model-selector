@@ -1,4 +1,4 @@
-export type { ModelType, BaseModel, Deprecation } from './base'
+export type { ModelType, ModelTypeFilter, BaseModel, Deprecation } from './base'
 export type { TextModel, TextPricing, TextCapabilities, TextConstraints } from './text'
 export type { ImageModel, ImagePricing, ImageConstraints } from './image'
 export type { VideoModel, VideoConstraints } from './video'

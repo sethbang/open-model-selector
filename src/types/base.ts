@@ -2,6 +2,12 @@
 export type ModelType =
   'text' | 'image' | 'video' | 'inpaint' | 'embedding' | 'tts' | 'asr' | 'upscale' | 'rerank'
 
+/**
+ * A type value accepted by the in-menu type filter: a built-in `ModelType` or
+ * any custom type string produced by a custom normalizer.
+ */
+export type ModelTypeFilter = ModelType | (string & {})
+
 export interface Deprecation {
   /** ISO 8601 date string indicating when the model is/was deprecated */
   date: string

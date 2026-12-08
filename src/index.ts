@@ -24,6 +24,7 @@ export type { UseModelsProps, UseModelsResult, FetchFn } from './hooks/use-model
 // Type exports
 export type {
   ModelType,
+  ModelTypeFilter,
   BaseModel,
   Deprecation,
   AnyModel,

@@ -350,6 +350,25 @@ describe('useModels', () => {
     )
   })
 
+  it('aborts in-flight fetch on unmount', async () => {
+    let capturedSignal: AbortSignal | undefined
+    const fetcher = vi.fn((_url: string, init?: RequestInit) => {
+      capturedSignal = init?.signal ?? undefined
+      return new Promise<Response>(() => {}) // never resolves
+    })
+
+    const { unmount } = renderHook(() =>
+      useModels({ baseUrl: 'https://api.example.com/v1', fetcher }),
+    )
+    await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(1))
+    expect(capturedSignal).toBeDefined()
+    expect(capturedSignal!.aborted).toBe(false)
+
+    unmount()
+
+    expect(capturedSignal!.aborted).toBe(true)
+  })
+
   // 14. Re-fetch on baseUrl change
   it('re-fetches when baseUrl changes', async () => {
     const fetcher = createFetchMock(mockApiResponse.data)

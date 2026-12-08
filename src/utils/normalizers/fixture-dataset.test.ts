@@ -13,6 +13,7 @@ const KNOWN_TYPES = ['text', 'image', 'video', 'embedding', 'tts', 'asr', 'upsca
 
 interface DatasetFile {
   provider: string
+  capturedAt: string
   count: number
   data: Record<string, unknown>[]
 }
@@ -25,6 +26,28 @@ const modules = (
 ).glob('../../../test-fixtures/dataset/*.json', { eager: true, import: 'default' })
 const files = Object.keys(modules).sort()
 
+const EXPECTED_PROVIDERS = [
+  'cerebras',
+  'deepseek',
+  'google-ai',
+  'groq',
+  'helicone',
+  'mistral',
+  'nvidia',
+  'openai',
+  'openrouter',
+  'sambanova',
+  'together',
+  'venice',
+  'vercel',
+]
+
+// Fixed reference "now" derived from the dataset itself (latest capture date),
+// so the future-timestamp count does not drift with the wall clock.
+const REFERENCE_SEC = Math.floor(
+  Math.max(...Object.values(modules).map((d) => Date.parse(d.capturedAt))) / 1000,
+)
+
 function countBy(models: Array<Record<string, unknown>>, key: string): Record<string, number> {
   const out: Record<string, number> = {}
   for (const m of models) {
@@ -35,13 +58,14 @@ function countBy(models: Array<Record<string, unknown>>, key: string): Record<st
 }
 
 describe('fixture dataset', () => {
-  it('has provider files', () => {
-    expect(files.length).toBeGreaterThan(0)
+  it('has exactly the expected provider files', () => {
+    expect(files.map((f) => modules[f].provider).sort((a, b) => a.localeCompare(b))).toEqual(
+      EXPECTED_PROVIDERS,
+    )
   })
 
   for (const file of files) {
     const ds = modules[file]
-    const nowSec = Math.floor(Date.now() / 1000)
     const models = ds.data.map(
       (raw) => defaultModelNormalizer(raw) as unknown as Record<string, any>,
     )
@@ -66,7 +90,7 @@ describe('fixture dataset', () => {
           withPrice: models.filter((m) => m.pricing && Object.keys(m.pricing).length > 0).length,
           withContext: models.filter((m) => (m.context_length ?? 0) > 0).length,
           createdZero: models.filter((m) => !m.created).length,
-          createdFuture: models.filter((m) => m.created > nowSec + 86400).length,
+          createdFuture: models.filter((m) => m.created > REFERENCE_SEC + 86400).length,
           providerValues: [...new Set(models.map((m) => String(m.provider)))].sort(),
         }
         expect(summary).toMatchSnapshot()

@@ -425,7 +425,7 @@ All prices are USD per token, as in 0.4.x:
 
 Three rules decide when a price is unknown:
 
-1. When every `input` and `output` that is present is `0`, the price is unknown, not free. Every price field of that model, cache prices included, is `undefined`, and the tooltip shows "—" instead of "Free". Together AI sends `0` for models it does not price per token.
+1. When every `input` and `output` that is present in an input/output object is `0`, the price is unknown, not free. Every price field of that model, cache prices included, is `undefined`, and the tooltip shows "—" instead of "Free". Together AI sends `0` for models it does not price per token.
 2. An ID that marks the model free keeps its `0` prices and shows "Free". The ID marks it free when it contains `-free` or `:free` at the end or before `-`, `/`, `.` or `:`, as in `acme/model-free` or `acme/model:free`.
 3. A negative price in a top-level `pricing` object (both shapes), `metadata.pricing` or `cost` is `undefined`. OpenRouter sends `-1` for routers whose price varies. 0.4.x gave `pricing.prompt` and `pricing.completion` `-1`. 0.5.0 gives `undefined`. The tooltip showed "—" for them before and still does. Venice `model_spec.pricing` values are read as in 0.4.x.
 
@@ -585,8 +585,8 @@ Only if your tests or your users relied on the old behaviour. A test is affected
 Tests find these controls by their accessible names (`Sort: name (A–Z)`, `Sort: newest first`, `Filter: All types`, `Filter: Image`), by the `menuitemradio` role, or by the `oms-sort-btn`, `oms-typefilter-btn` and `oms-typefilter-menuitem` classes. Run this in your project. It lists the files that use one of those controls, then the lines in them that press one of the five keys. Add your other test folders, such as `tests` or `e2e`, after `src`:
 
 ```sh
-grep -rliE 'Sort:|Filter:|menuitemradio|oms-sort-btn|oms-typefilter' src \
-  | xargs grep -niE "[{'\"](Enter|ArrowUp|ArrowDown|Home|End)[}'\"]"
+grep -rlE 'Sort:|Filter:|menuitemradio|oms-sort-btn|oms-typefilter' src \
+  | xargs grep -HniE "[[{'\"](Enter|ArrowUp|ArrowDown|Home|End)[]}'\"]"
 ```
 
 Read each printed key press and check which element has focus when it runs. If it prints nothing, you are not affected, unless your tests find these controls another way, such as `{ name: /sort/i }`. Search for those queries too.

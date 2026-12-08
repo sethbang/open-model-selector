@@ -34,7 +34,7 @@
     },
     "rerender@300": {
       "commits": 1,
-      "rowRenders": 300,
+      "rowRenders": 0,
       "mountedRows": 300,
       "domNodes": 4848
     },
@@ -70,7 +70,7 @@
     },
     "rerender@1000": {
       "commits": 1,
-      "rowRenders": 1000,
+      "rowRenders": 0,
       "mountedRows": 1000,
       "domNodes": 15960
     },
@@ -100,7 +100,7 @@
     },
     "rerender@3000": {
       "commits": 1,
-      "rowRenders": 3000,
+      "rowRenders": 0,
       "mountedRows": 3000,
       "domNodes": 47988
     },

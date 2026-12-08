@@ -12,6 +12,20 @@ import { defaultModelNormalizer } from '../utils/normalizers'
 import type { AnyModel, TextModel } from '../types'
 import openrouter from '../../test-fixtures/dataset/openrouter.json'
 
+// Counts renders of the tooltip each row body creates; it only renders when the
+// memoised row body does, so this reads row renders without wrapping the row.
+const tooltipRenders = vi.hoisted(() => ({ count: 0 }))
+vi.mock('./model-tooltip', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./model-tooltip')>()
+  return {
+    ...actual,
+    ModelTooltip: (props: React.ComponentProps<typeof actual.ModelTooltip>) => {
+      tooltipRenders.count++
+      return <actual.ModelTooltip {...props} />
+    },
+  }
+})
+
 // --- Fixtures ---
 
 function textModel(id: string, name: string, extra: Partial<TextModel> = {}): TextModel {
@@ -315,6 +329,49 @@ describe('ModelSelector characterization', () => {
       expect(loading.textContent?.trim()).toBe('Loading...')
       expect(loading.querySelector('svg.oms-spin')).not.toBeNull()
       expect(fetcher).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  describe('row renders', () => {
+    it('re-rendering the parent with new inline onChange/onToggleFavorite does not re-render rows', async () => {
+      const user = userEvent.setup()
+      const { rerender } = render(
+        <ModelSelector
+          models={FIVE_MODELS}
+          onChange={() => {}}
+          onToggleFavorite={() => {}}
+          sortOrder="name"
+          onSortChange={() => {}}
+          onTypeFilterChange={() => {}}
+        />,
+      )
+      await open(user)
+      expect(screen.getAllByRole('option').length).toBeGreaterThan(FIVE_MODELS.length - 1)
+
+      tooltipRenders.count = 0
+      rerender(
+        <ModelSelector
+          models={FIVE_MODELS}
+          onChange={() => {}}
+          onToggleFavorite={() => {}}
+          sortOrder="name"
+          onSortChange={() => {}}
+          onTypeFilterChange={() => {}}
+        />,
+      )
+      expect(tooltipRenders.count).toBe(0)
+    })
+
+    it('calls the latest consumer callbacks after a re-render', async () => {
+      const first = vi.fn()
+      const second = vi.fn()
+      const user = userEvent.setup()
+      const { rerender } = render(<ModelSelector models={FIVE_MODELS} onChange={first} />)
+      rerender(<ModelSelector models={FIVE_MODELS} onChange={second} />)
+      await open(user)
+      await user.click(screen.getByText('Alpha'))
+      expect(first).not.toHaveBeenCalled()
+      expect(second).toHaveBeenCalledWith('m-alpha', expect.objectContaining({ id: 'm-alpha' }))
     })
   })
 })

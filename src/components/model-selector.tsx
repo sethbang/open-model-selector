@@ -6,12 +6,16 @@ import * as PopoverPrimitive from '@radix-ui/react-popover'
 import type { AnyModel, ModelType, ModelTypeFilter } from '../types'
 import { buildSearchIndex, createModelFilter } from './model-search'
 import { useModels, type UseModelsProps } from '../hooks/use-models'
+import { useStableCallback } from '../hooks/use-stable-callback'
 import { cn } from '../utils/helpers'
 import { ModelItem } from './model-item'
 import { Check, ChevronsUpDown, ChevronDown, Search, Loader2 } from './icons'
 
 /** Sentinel value representing system default model selection */
 export const SYSTEM_DEFAULT_VALUE = 'system_default' as const
+
+/** Shared default for `models` so an omitted prop keeps a stable identity across renders. */
+const EMPTY_MODELS: AnyModel[] = []
 
 /** @internal Dev-mode warning when onChange is omitted */
 const defaultOnChange: (modelId: string, model: AnyModel | null) => void = (() => {
@@ -342,7 +346,7 @@ function typeFilterLabel(t: ModelTypeFilter): string {
 export const ModelSelector = React.forwardRef<HTMLDivElement, ModelSelectorProps>(
   function ModelSelector(
     {
-      models = [],
+      models = EMPTY_MODELS,
       baseUrl,
       apiKey,
       type,
@@ -420,20 +424,14 @@ export const ModelSelector = React.forwardRef<HTMLDivElement, ModelSelectorProps
     const [internalTypeFilter, setInternalTypeFilter] = React.useState<ModelTypeFilter | null>(null)
     const typeFilter =
       controlledTypeFilter !== undefined ? controlledTypeFilter : internalTypeFilter
-    const setTypeFilter = React.useCallback(
-      (next: ModelTypeFilter | null) => {
-        if (controlledTypeFilter === undefined) setInternalTypeFilter(next)
-        onTypeFilterChange?.(next)
-      },
-      [controlledTypeFilter, onTypeFilterChange],
-    )
-    const handleSortChange = React.useCallback(
-      (newOrder: 'name' | 'created') => {
-        if (controlledSortOrder == null) setInternalSortOrder(newOrder)
-        onSortChange?.(newOrder)
-      },
-      [controlledSortOrder, onSortChange],
-    )
+    const setTypeFilter = useStableCallback((next: ModelTypeFilter | null) => {
+      if (controlledTypeFilter === undefined) setInternalTypeFilter(next)
+      onTypeFilterChange?.(next)
+    })
+    const handleSortChange = useStableCallback((newOrder: 'name' | 'created') => {
+      if (controlledSortOrder == null) setInternalSortOrder(newOrder)
+      onSortChange?.(newOrder)
+    })
 
     // --- Internal Favorites State (Uncontrolled Fallback) ---
     const [localFavorites, setLocalFavorites] = React.useState<string[]>([])
@@ -455,25 +453,22 @@ export const ModelSelector = React.forwardRef<HTMLDivElement, ModelSelectorProps
       }
     }, [onToggleFavorite, storageKey])
 
-    const handleToggleFavorite = React.useCallback(
-      (modelId: string) => {
-        if (onToggleFavorite) {
-          onToggleFavorite(modelId)
-        } else {
-          setLocalFavorites((prev) => {
-            const isFav = prev.includes(modelId)
-            const next = isFav ? prev.filter((id) => id !== modelId) : [...prev, modelId]
-            try {
-              localStorage.setItem(storageKey, JSON.stringify(next))
-            } catch {
-              // Silent failure for localStorage write
-            }
-            return next
-          })
-        }
-      },
-      [onToggleFavorite, storageKey],
-    )
+    const handleToggleFavorite = useStableCallback((modelId: string) => {
+      if (onToggleFavorite) {
+        onToggleFavorite(modelId)
+      } else {
+        setLocalFavorites((prev) => {
+          const isFav = prev.includes(modelId)
+          const next = isFav ? prev.filter((id) => id !== modelId) : [...prev, modelId]
+          try {
+            localStorage.setItem(storageKey, JSON.stringify(next))
+          } catch {
+            // Silent failure for localStorage write
+          }
+          return next
+        })
+      }
+    })
 
     // Pre-filter catalog: merged + favorites-overlaid + deprecation-filtered +
     // sorted + deprecated-last. The in-menu type filter applies AFTER this, so
@@ -596,14 +591,11 @@ export const ModelSelector = React.forwardRef<HTMLDivElement, ModelSelectorProps
     const preFilterModelsRef = React.useRef<AnyModel[]>([])
     preFilterModelsRef.current = preFilterModels
 
-    const handleModelSelect = React.useCallback(
-      (id: string) => {
-        const model = preFilterModelsRef.current.find((m) => m.id === id) ?? null
-        onChange(id, model)
-        setOpen(false)
-      },
-      [onChange],
-    )
+    const handleModelSelect = useStableCallback((id: string) => {
+      const model = preFilterModelsRef.current.find((m) => m.id === id) ?? null
+      onChange(id, model)
+      setOpen(false)
+    })
 
     const handleOpenChange = React.useCallback(
       (o: boolean) => {

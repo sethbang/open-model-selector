@@ -79,11 +79,11 @@ function inferTypeFromArchitecture(raw: Record<string, unknown>): ModelType | un
   if (!Array.isArray(outputMods) || outputMods.length === 0) return undefined
 
   // If output modalities include 'image' WITHOUT 'text', classify as image model.
-  // Models like gemini-2.0-flash that output text+image are primarily text models,
+  // Models like openai/gpt-5.4-image-2 that output text+image are primarily text models,
   // so we only classify as image when text is not also an output modality.
   if (outputMods.includes('image') && !outputMods.includes('text')) return 'image'
   // If output modalities include 'audio' (but not 'text' as primary), classify as tts.
-  // Models like gpt-4o-audio that output text+audio are still primarily text models,
+  // Models like openai/gpt-audio that output text+audio are still primarily text models,
   // so we only classify as tts if audio is the sole output modality.
   if (outputMods.length === 1 && outputMods[0] === 'audio') return 'tts'
 

@@ -31,3 +31,13 @@ describe.each([
     expect(key in mod).toBe(false)
   })
 })
+
+describe.each([
+  ['root entry', root],
+  ['utils entry', utils],
+])('%s exports clearSharedCreated', (_name, mod) => {
+  it('exposes the same clearSharedCreated function', () => {
+    expect(typeof mod.clearSharedCreated).toBe('function')
+    expect(mod.clearSharedCreated).toBe(utils.clearSharedCreated)
+  })
+})

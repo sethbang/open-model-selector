@@ -28,7 +28,7 @@ exports[`fixture dataset > deepseek > deepseek: pricing/context/name/created/pro
   "blankProvider": 0,
   "createdDistinct": 1,
   "createdFuture": 0,
-  "createdZero": 0,
+  "createdZero": 2,
   "headlinePriceRange": null,
   "nameNotId": 2,
   "providerValues": [
@@ -51,7 +51,7 @@ exports[`fixture dataset > google-ai > google-ai: pricing/context/name/created/p
   "blankProvider": 0,
   "createdDistinct": 1,
   "createdFuture": 0,
-  "createdZero": 0,
+  "createdZero": 67,
   "headlinePriceRange": null,
   "nameNotId": 67,
   "providerValues": [
@@ -146,7 +146,7 @@ exports[`fixture dataset > mistral > mistral: pricing/context/name/created/provi
   "blankProvider": 0,
   "createdDistinct": 1,
   "createdFuture": 0,
-  "createdZero": 0,
+  "createdZero": 51,
   "headlinePriceRange": null,
   "nameNotId": 42,
   "providerValues": [
@@ -172,7 +172,7 @@ exports[`fixture dataset > nvidia > nvidia: pricing/context/name/created/provide
   "blankProvider": 0,
   "createdDistinct": 1,
   "createdFuture": 0,
-  "createdZero": 0,
+  "createdZero": 32,
   "headlinePriceRange": null,
   "nameNotId": 0,
   "providerValues": [
@@ -319,7 +319,7 @@ exports[`fixture dataset > sambanova > sambanova: pricing/context/name/created/p
   "blankProvider": 2,
   "createdDistinct": 1,
   "createdFuture": 0,
-  "createdZero": 0,
+  "createdZero": 4,
   "headlinePriceRange": [
     2.2e-7,
     0.0000028,
@@ -460,7 +460,7 @@ exports[`fixture dataset > venice > venice: type distribution 1`] = `
 exports[`fixture dataset > vercel > vercel: pricing/context/name/created/provider summary 1`] = `
 {
   "blankProvider": 0,
-  "createdDistinct": 1,
+  "createdDistinct": 233,
   "createdFuture": 0,
   "createdZero": 0,
   "headlinePriceRange": null,

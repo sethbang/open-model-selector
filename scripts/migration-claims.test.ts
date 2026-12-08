@@ -402,3 +402,88 @@ describe('display-names-and-context', () => {
     expect(contextOf({ id: 'acme-1', model_spec: spec })).toBe(4)
   })
 })
+
+describe('created-dates', () => {
+  const { defaultModelNormalizer, clearSharedCreated } = utils
+  const createdOf = (raw: Record<string, unknown>) => defaultModelNormalizer(raw).created
+
+  it('the example takes released over created', () => {
+    expect(createdOf({ id: 'acme/chat-1', released: 1745798400, created: 1755815280 })).toBe(
+      1745798400,
+    )
+  })
+
+  it('a model with neither field gets 0', () => {
+    expect(createdOf({ id: 'acme-chat-1' })).toBe(0)
+  })
+
+  it('clearSharedCreated clears only 10 or more models that share one non-zero date', () => {
+    const list = (n: number, created: number) =>
+      Array.from({ length: n }, (_, i) => defaultModelNormalizer({ id: `acme-${i}`, created }))
+    expect(clearSharedCreated(list(10, 42)).every((m) => m.created === 0)).toBe(true)
+    const nine = list(9, 42)
+    expect(clearSharedCreated(nine)).toBe(nine)
+  })
+
+  it('the table rows hold for the test catalog', () => {
+    const dataset = loadDataset()
+    const rows = (provider: string) => dataset.find((d) => d.provider === provider)!.data
+    const normalized = (provider: string) =>
+      clearSharedCreated(rows(provider).map((raw) => defaultModelNormalizer(raw)))
+
+    const vercel = rows('vercel')
+    expect(vercel.every((raw) => typeof raw.released === 'number')).toBe(true)
+    expect(normalized('vercel').map((m) => m.created)).toEqual(vercel.map((raw) => raw.released))
+
+    for (const provider of ['deepseek', 'google-ai', 'sambanova']) {
+      expect(
+        rows(provider).some((raw) => 'created' in raw),
+        provider,
+      ).toBe(false)
+      expect(
+        normalized(provider).every((m) => m.created === 0),
+        provider,
+      ).toBe(true)
+    }
+    for (const provider of ['mistral', 'nvidia']) {
+      const values = new Set(rows(provider).map((raw) => raw.created))
+      expect(values.size, provider).toBe(1)
+      expect([...values][0], provider).not.toBe(0)
+      expect(rows(provider).length, provider).toBeGreaterThanOrEqual(10)
+      expect(
+        normalized(provider).every((m) => m.created === 0),
+        provider,
+      ).toBe(true)
+    }
+  })
+
+  it('the "What to do" normalizeResponse matches useModels on a shared date', () => {
+    const { normalizeResponse } = loadSnippet('created-dates-normalize') as {
+      normalizeResponse: (items: Record<string, unknown>[]) => AnyModel[]
+    }
+    const shared = Array.from({ length: 12 }, (_, i) => ({ id: `acme-${i}`, created: 42 }))
+    expect(normalizeResponse(shared).map((m) => m.created)).toEqual(Array(12).fill(0))
+    const distinct = shared.map((raw, i) => ({ ...raw, created: 42 + i }))
+    expect(normalizeResponse(distinct).map((m) => m.created)).toEqual(
+      distinct.map((raw) => raw.created),
+    )
+  })
+
+  it('the "What to do" newestFirst gives the same order as the "Newest" sort', async () => {
+    const { newestFirst } = loadSnippet('created-dates-sort') as {
+      newestFirst: (a: AnyModel, b: AnyModel) => number
+    }
+    const { compareNewest } = await import('../src/components/model-sort')
+    const models = [
+      { id: 'z', name: 'Zed', created: 0 },
+      { id: 'five', name: '', created: 5 },
+      { id: 'a', name: 'Abe', created: 0 },
+      { id: 'nine', name: 'Nine', created: 9 },
+      { id: 'b', name: '', created: 0 },
+    ].map((m) => defaultModelNormalizer(m))
+    const ids = (cmp: (a: AnyModel, b: AnyModel) => number) =>
+      [...models].sort(cmp).map((m) => m.id)
+    expect(ids(newestFirst)).toEqual(['nine', 'five', 'a', 'b', 'z'])
+    expect(ids(newestFirst)).toEqual(ids(compareNewest))
+  })
+})

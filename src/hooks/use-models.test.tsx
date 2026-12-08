@@ -297,6 +297,34 @@ describe('useModels', () => {
     expect(result.current.models[0].provider).toBe('custom-provider')
   })
 
+  it('useModels clears a shared placeholder date across a fetched response', async () => {
+    const data = Array.from({ length: 12 }, (_, i) => ({ id: `acme-${i}`, created: 42 }))
+    const fetcher = createFetchMock(data)
+
+    const { result } = renderHook(() =>
+      useModels({ baseUrl: 'https://api.example.com/v1', fetcher }),
+    )
+
+    await waitFor(() => {
+      expect(result.current.models).toHaveLength(12)
+    })
+    expect(result.current.models.map((m) => m.created)).toEqual(Array(12).fill(0))
+  })
+
+  it('useModels keeps distinct created dates', async () => {
+    const data = Array.from({ length: 12 }, (_, i) => ({ id: `acme-${i}`, created: 42 + i }))
+    const fetcher = createFetchMock(data)
+
+    const { result } = renderHook(() =>
+      useModels({ baseUrl: 'https://api.example.com/v1', fetcher }),
+    )
+
+    await waitFor(() => {
+      expect(result.current.models).toHaveLength(12)
+    })
+    expect(result.current.models.map((m) => m.created)).toEqual(data.map((d) => d.created))
+  })
+
   // 12. Custom responseExtractor
   it('uses custom responseExtractor when provided', async () => {
     const customData = [{ id: 'custom-model', type: 'text', name: 'Custom Model' }]

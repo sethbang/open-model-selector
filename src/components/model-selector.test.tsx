@@ -445,6 +445,20 @@ describe('ModelSelector', () => {
       sortButton = screen.getByLabelText('Sort: newest first')
       expect(sortButton).toHaveAttribute('aria-pressed', 'true')
     })
+
+    it('"Newest" lists models with an unknown created date last, in name order', async () => {
+      const user = userEvent.setup()
+      const byName = (name: string) => mockModels.find((m) => m.name === name)!
+      const models = [
+        { ...byName('GPT-4'), created: 0 },
+        { ...byName('Claude 3 Opus'), created: 0 },
+        byName('Llama 3 70B'),
+      ]
+      render(<ModelSelector models={models} onChange={vi.fn()} sortOrder="created" />)
+      await user.click(screen.getByRole('combobox'))
+
+      expect(optionNames()).toEqual(['Llama 3 70B', 'Claude 3 Opus', 'GPT-4'])
+    })
   })
 
   describe('Search', () => {

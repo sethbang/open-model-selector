@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi, afterEach } from 'vitest'
 import {
   defaultModelNormalizer,
   defaultResponseExtractor,
@@ -15,7 +15,7 @@ import {
   inferTypeFromId,
   MODEL_ID_TYPE_PATTERNS,
 } from './index'
-import { toNum, extractBaseFields, toBool, toStr } from './index'
+import { toNum, extractBaseFields, toBool, toStr, clearSharedCreated } from './index'
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
@@ -1115,5 +1115,61 @@ describe('rerank type', () => {
 
   it('keeps an explicit canonical type over the id heuristic', () => {
     expect(defaultModelNormalizer({ id: 'foo-reranker', type: 'text' }).type).toBe('text')
+  })
+})
+
+describe('created', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('a missing created is 0, never the current time', () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.UTC(2030, 0, 1) })
+    expect(defaultModelNormalizer({ id: 'acme-1' }).created).toBe(0)
+    expect(extractBaseFields({ id: 'acme-1', created: null }).created).toBe(0)
+  })
+
+  it('released wins over created', () => {
+    expect(
+      defaultModelNormalizer({ id: 'a/b', released: 1745798400, created: 1755815280 }).created,
+    ).toBe(1745798400)
+  })
+
+  it('a null released falls back to created', () => {
+    expect(defaultModelNormalizer({ id: 'a/b', released: null, created: 1755815280 }).created).toBe(
+      1755815280,
+    )
+  })
+})
+
+describe('clearSharedCreated', () => {
+  const models = (count: number, created: (i: number) => number) =>
+    Array.from({ length: count }, (_, i) => ({ id: `m-${i}`, created: created(i) }))
+
+  it('clearSharedCreated zeroes a list of 10+ that all share one date', () => {
+    const input = models(10, () => 42)
+    const out = clearSharedCreated(input)
+    expect(out).not.toBe(input)
+    expect(out.map((m) => m.created)).toEqual(Array(10).fill(0))
+    expect(out.map((m) => m.id)).toEqual(input.map((m) => m.id))
+    // The input is not mutated.
+    expect(input.every((m) => m.created === 42)).toBe(true)
+  })
+
+  it('clearSharedCreated returns the same array for 9 models, an already-zero shared value, or mixed values', () => {
+    const nine = models(9, () => 42)
+    expect(clearSharedCreated(nine)).toBe(nine)
+    const zero = models(12, () => 0)
+    expect(clearSharedCreated(zero)).toBe(zero)
+    const mixed = models(12, (i) => (i === 0 ? 7 : 42))
+    expect(clearSharedCreated(mixed)).toBe(mixed)
+    const empty: Array<{ created: number }> = []
+    expect(clearSharedCreated(empty, 0)).toBe(empty)
+  })
+
+  it('clearSharedCreated honours a custom minCount', () => {
+    const three = models(3, () => 42)
+    expect(clearSharedCreated(three, 3).map((m) => m.created)).toEqual([0, 0, 0])
+    expect(clearSharedCreated(three, 4)).toBe(three)
   })
 })

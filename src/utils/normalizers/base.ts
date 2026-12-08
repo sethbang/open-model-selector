@@ -39,7 +39,8 @@ export function extractBaseFields(raw: Record<string, unknown>): Omit<BaseModel,
     id,
     name: toStr(spec?.name) || toStr(raw.name) || toStr(raw.display_name) || id,
     provider,
-    created: toNum(raw.created) ?? Math.floor(Date.now() / 1000),
+    // `released` is the model's release date where a provider sends both; 0 means unknown.
+    created: toNum(raw.released) ?? toNum(raw.created) ?? 0,
     description: toStr(spec?.description) || toStr(raw.description) || undefined,
     // Venice-specific fields — always nested under model_spec, never top-level
     betaModel: toBool(spec?.betaModel) ?? toBool(raw.betaModel),

@@ -11,7 +11,7 @@ How to use this file: find each row of the summary table that matches your setup
 | Model types                                   | Apps that filter by model type | none / one line | [#model-types](#model-types)                             |
 | Provider names                                | Apps that read `provider`      | small           | [#provider](#provider)                                   |
 | Display names and context length              | Apps that sort or search names | none            | [#display-names-and-context](#display-names-and-context) |
-| Created dates and "Newest" sorting            | Pending.                       | one line        | [#created-dates](#created-dates)                         |
+| Created dates and "Newest" sorting            | Apps that read `created`       | one line        | [#created-dates](#created-dates)                         |
 | Deprecation dates                             | Pending.                       | none / one line | [#deprecation-dates](#deprecation-dates)                 |
 | Prices for Vercel AI Gateway and Together AI  | Pending.                       | none            | [#prices](#prices)                                       |
 | Responses whose items can't be normalized     | Pending.                       | small           | [#malformed-responses](#malformed-responses)             |
@@ -249,15 +249,67 @@ If you only display `name` and `context_length`, no code change is needed. The t
 
 ### What changed
 
-Pending.
+`created` is a Unix timestamp in seconds, and `0` now means unknown.
+
+- `created` takes `released`, then `created`. When the response has neither, `created` is `0`. 0.4.x set it to the current time, so a model with no date showed up as the newest model.
+- `useModels`, and `<ModelSelector>` when it fetches from `baseUrl`, clear a placeholder date. When a response has 10 or more models and every model has the same non-zero `created`, each model gets `created: 0`. The exported `clearSharedCreated` does this. It leaves the static `models` prop and direct normalizer calls alone.
+- The "Newest" sort (`sortOrder="created"`) lists known dates first, newest to oldest, then models with `created: 0` by name.
+
+In the library's test catalog as shipped with 0.5.0:
+
+| Provider                       | What the response sends                   | 0.4.x `created`  | 0.5.0 `created` |
+| ------------------------------ | ----------------------------------------- | ---------------- | --------------- |
+| Vercel AI Gateway              | `released` and `created`                  | `created`        | `released`      |
+| DeepSeek, Google AI, SambaNova | no `created`                              | the current time | `0`             |
+| Mistral, NVIDIA                | one `created` value shared by every model | the shared value | `0`             |
+
+Example: `{ "id": "acme/chat-1", "released": 1745798400, "created": 1755815280 }` gave `created: 1755815280` in 0.4.x and gives `created: 1745798400` in 0.5.0.
 
 ### Am I affected?
 
-Pending.
+You are affected when your code reads `created` or sorts by it. Run this in your project:
+
+```sh
+grep -rnE 'sortOrder="created"|\.created\b' src
+```
+
+If it prints nothing, only the order of the "Newest" list changes.
 
 ### What to do
 
-Pending.
+1. Treat `created === 0` as unknown. Never format it as a date: `new Date(0)` is 1970-01-01.
+2. When you normalize a `/models` response yourself instead of through `useModels`, pass the normalized list through `clearSharedCreated`:
+
+<!-- snippet: created-dates-normalize -->
+
+```ts
+import { clearSharedCreated, defaultModelNormalizer } from 'open-model-selector/utils'
+import type { AnyModel } from 'open-model-selector/utils'
+
+export function normalizeResponse(items: Record<string, unknown>[]): AnyModel[] {
+  const models = clearSharedCreated(items.map((raw) => defaultModelNormalizer(raw)))
+  return models
+}
+```
+
+3. When you sort by `created` yourself, put unknown dates last:
+
+<!-- snippet: created-dates-sort -->
+
+```ts
+import type { AnyModel } from 'open-model-selector/utils'
+
+export function newestFirst(a: AnyModel, b: AnyModel): number {
+  if (a.created === 0 && b.created === 0) return (a.name || a.id).localeCompare(b.name || b.id)
+  if (a.created === 0) return 1
+  if (b.created === 0) return -1
+  return b.created - a.created
+}
+```
+
+4. Update snapshot tests that contain `created` for these providers.
+
+There is no way back to the 0.4.x values. The current time and a shared placeholder are not release dates, and restoring them restores that bug.
 
 <a id="deprecation-dates"></a>
 

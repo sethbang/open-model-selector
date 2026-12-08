@@ -703,14 +703,13 @@ describe('Per-provider shape assertions', () => {
     expect(model.is_favorite).toBe(false)
   })
 
-  it('DeepSeek: minimal shape with missing `created` gets a fallback timestamp', () => {
-    const before = Math.floor(Date.now() / 1000) - 1
+  it('DeepSeek: missing created is 0', () => {
     const model = asText({
       id: 'deepseek-chat',
       owned_by: 'deepseek',
     })
     expect(model.provider).toBe('deepseek')
-    expect(model.created).toBeGreaterThanOrEqual(before)
+    expect(model.created).toBe(0)
   })
 
   it('Nvidia: slash-prefixed id extracts provider as org slug', () => {

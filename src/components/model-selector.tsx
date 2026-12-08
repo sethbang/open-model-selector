@@ -5,6 +5,7 @@ import { Command as CommandPrimitive, useCommandState } from 'cmdk'
 import * as PopoverPrimitive from '@radix-ui/react-popover'
 import type { AnyModel, ModelType, ModelTypeFilter } from '../types'
 import { buildSearchIndex, createModelFilter } from './model-search'
+import { compareNewest } from './model-sort'
 import { useModels, type UseModelsProps } from '../hooks/use-models'
 import { useStableCallback } from '../hooks/use-stable-callback'
 import { cn } from '../utils/helpers'
@@ -552,7 +553,7 @@ export const ModelSelector = React.forwardRef<HTMLDivElement, ModelSelectorProps
 
       // Sort
       if (sortOrder === 'created') {
-        list.sort((a, b) => b.created - a.created)
+        list.sort(compareNewest)
       } else {
         list.sort((a, b) => (a.name || a.id).localeCompare(b.name || b.id))
       }

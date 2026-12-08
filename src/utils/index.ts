@@ -13,6 +13,7 @@ export {
   inferTypeFromId,
   MODEL_ID_TYPE_PATTERNS,
   PROVIDER_FAMILIES,
+  clearSharedCreated,
   TYPE_ALIASES,
   normalizeTextModel,
   normalizeImageModel,

@@ -761,12 +761,9 @@ describe('Per-provider shape assertions', () => {
     expect(model.provider).toBe('alibaba')
     expect(model.name).toBe('Qwen3-14B')
     expect(model.context_length).toBe(40960)
-    // Vercel's pricing uses `input`/`output` keys, not `prompt`/`completion` —
-    // the current `rawPricing` branch only reads the latter, so these are
-    // currently dropped. Pin that behavior explicitly so a future change
-    // (aliasing input/output → prompt/completion) is an intentional decision.
-    expect(model.pricing.prompt).toBeUndefined()
-    expect(model.pricing.completion).toBeUndefined()
+    // Vercel's pricing uses `input`/`output` keys, per token, as strings.
+    expect(model.pricing.prompt).toBe(6e-8)
+    expect(model.pricing.completion).toBe(2.4e-7)
   })
 
   it('Google AI: the models/ id prefix is not a provider', () => {

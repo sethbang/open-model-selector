@@ -1,5 +1,6 @@
 import type { TextModel } from '../../types'
 import { extractBaseFields, toNum, toBool, toStr } from './base'
+import { readInputOutputPricing, toPrice } from './pricing'
 
 /** Normalize a raw API response object into a TextModel. */
 export function normalizeTextModel(raw: Record<string, unknown>): TextModel {
@@ -15,35 +16,40 @@ export function normalizeTextModel(raw: Record<string, unknown>): TextModel {
     toNum(spec?.availableContextTokens)
 
   // Pricing resolution: check multiple locations and shapes
-  // 1. raw.pricing (OpenRouter format — already per-token)
-  // 2. raw.metadata?.pricing
-  // 3. raw.cost
-  // 4. spec.pricing (Venice format — per-million-token, needs division by 1,000,000)
-  // 5. fallback to empty
+  // 1. raw.pricing with input/output (Vercel AI Gateway per-token, Together AI per-million)
+  // 2. raw.pricing with prompt/completion (OpenRouter format — already per-token)
+  // 3. raw.metadata?.pricing
+  // 4. raw.cost
+  // 5. spec.pricing (Venice format — per-million-token, needs division by 1,000,000)
+  // 6. fallback to empty
+  // A negative price (OpenRouter's -1 for "unknown or variable") is unknown.
   const rawPricing = raw.pricing as Record<string, unknown> | undefined
   const metaPricing = (raw.metadata as Record<string, unknown> | undefined)?.pricing as
     Record<string, unknown> | undefined
   const costPricing = raw.cost as Record<string, unknown> | undefined
+  const ioPricing = readInputOutputPricing(raw)
 
   let prompt: number | undefined
   let completion: number | undefined
   let cache_input: number | undefined
   let cache_write: number | undefined
 
-  if (rawPricing) {
+  if (ioPricing) {
+    ;({ prompt, completion, cache_input, cache_write } = ioPricing)
+  } else if (rawPricing) {
     // OpenRouter/OpenAI format — values are per-token already.
     // OpenRouter names cache fields `input_cache_read` / `input_cache_write`;
     // some providers use `cache_input` / `cache_write`. Accept both.
-    prompt = toNum(rawPricing.prompt)
-    completion = toNum(rawPricing.completion)
-    cache_input = toNum(rawPricing.cache_input) ?? toNum(rawPricing.input_cache_read)
-    cache_write = toNum(rawPricing.cache_write) ?? toNum(rawPricing.input_cache_write)
+    prompt = toPrice(rawPricing.prompt)
+    completion = toPrice(rawPricing.completion)
+    cache_input = toPrice(rawPricing.cache_input) ?? toPrice(rawPricing.input_cache_read)
+    cache_write = toPrice(rawPricing.cache_write) ?? toPrice(rawPricing.input_cache_write)
   } else if (metaPricing) {
-    prompt = toNum(metaPricing.prompt)
-    completion = toNum(metaPricing.completion)
+    prompt = toPrice(metaPricing.prompt)
+    completion = toPrice(metaPricing.completion)
   } else if (costPricing) {
-    prompt = toNum(costPricing.prompt)
-    completion = toNum(costPricing.completion)
+    prompt = toPrice(costPricing.prompt)
+    completion = toPrice(costPricing.completion)
   } else if (specPricing) {
     // Venice format: spec.pricing.input.usd / spec.pricing.output.usd (per-million-token)
     const input = specPricing.input as { usd?: number } | undefined

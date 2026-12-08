@@ -1,7 +1,7 @@
 /**
- * Characterization tests: pin TODAY's behaviour ahead of the Phase 2/3
- * refactors. Tests tagged `[D3 bug]`, `[D12 bug]`, `[A5 bug]` assert the
- * CURRENT (buggy) behaviour; the fix flips the assertion so the change is
+ * Characterization tests: pin the current behaviour of the selector so
+ * later changes show up in review. Tests tagged `[known bug]` assert the
+ * current (buggy) behaviour; a fix flips the assertion so the change is
  * visible in review. No network: all fetches are mocks.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
@@ -58,7 +58,7 @@ describe('ModelSelector characterization', () => {
   })
 
   describe('keyboard', () => {
-    it('keyboard: ArrowDown×3 then Enter selects the 3rd visible model by id', async () => {
+    it('keyboard: ArrowDown×3 then Enter selects the 4th row (first row is pre-highlighted)', async () => {
       const onChange = vi.fn()
       const user = userEvent.setup()
       render(<ModelSelector models={FIVE_MODELS} showSystemDefault={false} onChange={onChange} />)
@@ -67,17 +67,20 @@ describe('ModelSelector characterization', () => {
       const sorted = [...FIVE_MODELS].sort((a, b) => a.name.localeCompare(b.name))
       expect(optionValues()).toEqual(sorted.map((m) => m.id))
 
+      // Same cmdk pre-highlight behaviour as the `[known bug] opening with value set` test below.
+      expect(screen.getAllByRole('option')[0]).toHaveAttribute('aria-selected', 'true')
+
       await user.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}{Enter}')
 
       expect(onChange).toHaveBeenCalledTimes(1)
       // cmdk pre-highlights the FIRST item on open, so three ArrowDowns land on the
-      // 4th row (index 3), not the 3rd. Pinned as-is; see the A5 test below.
+      // 4th row (index 3), not the 3rd. Pinned as-is; see the `[known bug] opening with value set` test below.
       expect(onChange.mock.calls[0][0]).toBe(sorted[3].id)
     })
   })
 
   describe('search', () => {
-    it('search ranks name/id matches for "gpt-4o"', async () => {
+    it('search order for "gpt-4o" (pinned; gpt-4o ranks 5th)', async () => {
       const user = userEvent.setup()
       render(<ModelSelector models={OPENROUTER_50} showSystemDefault={false} onChange={vi.fn()} />)
       await open(user)
@@ -154,7 +157,7 @@ describe('ModelSelector characterization', () => {
   })
 
   describe('type routing', () => {
-    it('[D3 bug] type="image" with static models still lists text models', async () => {
+    it('[known bug] type="image" with static models still lists text models', async () => {
       const user = userEvent.setup()
       render(
         <ModelSelector
@@ -166,7 +169,7 @@ describe('ModelSelector characterization', () => {
       )
       await open(user)
 
-      // Today: `type` only affects fetched models; static models are not filtered.
+      // Currently `type` only affects fetched models; static models are not filtered.
       // The fix should make this list empty (flip to toEqual([])).
       expect(optionValues()).toHaveLength(5)
       expect(FIVE_MODELS.every((m) => m.type === 'text')).toBe(true)
@@ -225,7 +228,7 @@ describe('ModelSelector characterization', () => {
   })
 
   describe('sort / selection', () => {
-    it('[D12 bug] onSortChange without sortOrder: clicking sort does not change order', async () => {
+    it('[known bug] onSortChange without sortOrder: clicking sort does not change order', async () => {
       const onSortChange = vi.fn()
       const user = userEvent.setup()
       render(
@@ -243,12 +246,12 @@ describe('ModelSelector characterization', () => {
       await user.click(screen.getByRole('button', { name: 'Sort: name (A–Z)' }))
 
       expect(onSortChange).toHaveBeenCalledWith('created')
-      // Today the callback doubles as the mode switch: internal state is never updated.
+      // Currently the callback doubles as the mode switch: internal state is never updated.
       expect(optionValues()).toEqual(before)
       expect(screen.getByRole('button', { name: 'Sort: name (A–Z)' })).toBeInTheDocument()
     })
 
-    it('[A5 bug] opening with value set does not mark that option aria-selected', async () => {
+    it('[known bug] opening with value set does not mark that option aria-selected', async () => {
       const user = userEvent.setup()
       render(
         <ModelSelector
@@ -262,7 +265,7 @@ describe('ModelSelector characterization', () => {
 
       const byValue = (v: string) =>
         screen.getAllByRole('option').find((o) => o.getAttribute('data-value') === v)!
-      // Today cmdk highlights the FIRST item, not the current value.
+      // Currently cmdk highlights the FIRST item, not the current value.
       expect(byValue('m-delta')).toHaveAttribute('aria-selected', 'false')
       expect(byValue('m-alpha')).toHaveAttribute('aria-selected', 'true')
     })
@@ -279,9 +282,11 @@ describe('ModelSelector characterization', () => {
 
       const loading = screen
         .getAllByRole('status')
-        .find((el) => /Loading/.test(el.textContent ?? ''))
+        .find((el) => el.classList.contains('oms-loading-state'))!
       expect(loading).toBeDefined()
-      expect(loading).toHaveTextContent('Loading...')
+      expect(loading).toHaveAttribute('aria-live', 'polite')
+      expect(loading.textContent?.trim()).toBe('Loading...')
+      expect(loading.querySelector('svg.oms-spin')).not.toBeNull()
       expect(fetcher).toHaveBeenCalledTimes(1)
     })
   })

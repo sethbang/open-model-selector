@@ -84,7 +84,7 @@ describe('model search filter', () => {
   })
 
   it('does not throw and scores 0 for a model with no description and an empty provider', () => {
-    const m = text('acme/bare', 'Bare', { provider: '', description: undefined })
+    const m = text('acme/bare', '', { provider: '', description: undefined })
     const f = createModelFilter(buildSearchIndex([m]))
     expect(f(m.id, 'xyz', [m.name, m.provider, m.type])).toBe(0)
   })
@@ -96,7 +96,26 @@ describe('model search filter', () => {
   })
 
   it('only matches a row without an index entry on its short fields', () => {
-    expect(filter('__system_default__', 'gpt', [])).toBe(0)
-    expect(filter('__system_default__', 'default', [])).toBeGreaterThan(1)
+    // Literal value of SYSTEM_DEFAULT_VALUE; importing it would pull the React component module into a unit test.
+    expect(filter('system_default', 'gpt', [])).toBe(0)
+    expect(filter('system_default', 'default', [])).toBeGreaterThan(1)
+  })
+
+  it('includes the model type in the description-band text', () => {
+    const m = text('mistral/mistral-embed', 'Embed', {
+      type: 'embedding' as TextModel['type'],
+      provider: '',
+      description: 'A multilingual model',
+    })
+    const f = createModelFilter(buildSearchIndex([m]))
+    // Neither word is in the short fields' fuzzy reach together; type + description must combine.
+    expect(f(m.id, 'embedding multilingual', [])).toBe(0.5)
+  })
+
+  it('finds the description band for an id with surrounding whitespace', () => {
+    const m = text(' acme/padded ', 'Padded', { description: 'Great for summarization' })
+    const f = createModelFilter(buildSearchIndex([m]))
+    // cmdk trims item values before calling the filter.
+    expect(f('acme/padded', 'summarization', [])).toBe(0.5)
   })
 })

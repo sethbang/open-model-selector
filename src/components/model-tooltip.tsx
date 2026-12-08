@@ -20,7 +20,6 @@ import {
   formatResolutions,
   formatAspectRatios,
 } from '../utils/format'
-import { isDeprecated } from '../utils/helpers'
 import { PortalContainerContext } from './portal-context'
 import {
   AlertTriangle,
@@ -40,12 +39,13 @@ const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffec
 
 interface ModelTooltipProps {
   model: AnyModel
+  /** Whether the deprecation date is past by the selector's clock. */
+  deprecatedPast: boolean
   children: React.ReactNode
 }
 
-function renderDeprecationWarning(model: AnyModel) {
+function renderDeprecationWarning(model: AnyModel, past: boolean) {
   if (!model.deprecation) return null
-  const past = isDeprecated(model.deprecation.date)
   return (
     <div className="oms-deprecation-badge">
       <AlertTriangle className="oms-icon" /> {past ? 'Deprecated' : 'Deprecating'}{' '}
@@ -455,7 +455,7 @@ function renderTooltipContent(model: AnyModel) {
   }
 }
 
-export function ModelTooltip({ model, children }: ModelTooltipProps) {
+export function ModelTooltip({ model, deprecatedPast, children }: ModelTooltipProps) {
   const [visible, setVisible] = useState(false)
   const tooltipId = useId()
   const openTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
@@ -574,7 +574,7 @@ export function ModelTooltip({ model, children }: ModelTooltipProps) {
           >
             <div className="oms-flex-col oms-gap-2">
               <h4 className="oms-tooltip-title">{model.name}</h4>
-              {renderDeprecationWarning(model)}
+              {renderDeprecationWarning(model, deprecatedPast)}
               {sharedBadges && <div className="oms-tooltip-pills">{sharedBadges}</div>}
               {renderTooltipContent(model)}
             </div>

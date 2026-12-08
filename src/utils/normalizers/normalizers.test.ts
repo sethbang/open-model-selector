@@ -267,6 +267,71 @@ describe('extractBaseFields', () => {
     })
     expect(result.deprecation).toBeUndefined()
   })
+
+  it('shutdown_date, expiration_date and epoch-ms deprecated_at become deprecation dates', () => {
+    expect(extractBaseFields({ id: 'x', shutdown_date: '2027-01-14' }).deprecation).toEqual({
+      date: '2027-01-14',
+    })
+    expect(extractBaseFields({ id: 'x', expiration_date: '2026-12-15' }).deprecation).toEqual({
+      date: '2026-12-15',
+    })
+    expect(extractBaseFields({ id: 'x', deprecated_at: 1798675200000 }).deprecation).toEqual({
+      date: '2026-12-31T00:00:00.000Z',
+    })
+    expect(extractBaseFields({ id: 'x', deprecation: '2027-03-01' }).deprecation).toEqual({
+      date: '2027-03-01',
+    })
+    expect(extractBaseFields({ id: 'x', deprecation: { date: '2027-03-01' } }).deprecation).toEqual(
+      { date: '2027-03-01' },
+    )
+  })
+
+  it('deprecation takes model_spec, shutdown_date, expiration_date, deprecated_at, deprecation in order', () => {
+    const raw = {
+      id: 'x',
+      model_spec: { deprecation: { date: 'a' } },
+      shutdown_date: 'b',
+      expiration_date: 'c',
+      deprecated_at: 1798675200000,
+      deprecation: 'e',
+    }
+    const dateOf = (r: Record<string, unknown>) => extractBaseFields(r).deprecation?.date
+    expect(dateOf(raw)).toBe('a')
+    expect(dateOf({ ...raw, model_spec: {} })).toBe('b')
+    expect(dateOf({ ...raw, model_spec: {}, shutdown_date: null })).toBe('c')
+    expect(dateOf({ ...raw, model_spec: {}, shutdown_date: null, expiration_date: null })).toBe(
+      '2026-12-31T00:00:00.000Z',
+    )
+    expect(dateOf({ id: 'x', shutdown_date: null, expiration_date: null, deprecation: 'e' })).toBe(
+      'e',
+    )
+  })
+
+  it('keeps deprecation strings as sent, even unparseable ones', () => {
+    expect(extractBaseFields({ id: 'x', shutdown_date: 'soon' }).deprecation).toEqual({
+      date: 'soon',
+    })
+  })
+
+  it('ignores null, empty, non-positive and out-of-range deprecation values', () => {
+    for (const raw of [
+      { shutdown_date: null, expiration_date: null, deprecation: null },
+      { shutdown_date: '' },
+      { expiration_date: 1798675200 },
+      { deprecated_at: 0 },
+      { deprecated_at: -1 },
+      { deprecated_at: Number.NaN },
+      { deprecated_at: Number.POSITIVE_INFINITY },
+      { deprecated_at: 9e15 },
+      { deprecated_at: '1798675200000' },
+      { deprecation: { date: 5 } },
+    ]) {
+      expect(
+        extractBaseFields({ id: 'x', ...raw }).deprecation,
+        JSON.stringify(raw),
+      ).toBeUndefined()
+    }
+  })
 })
 
 // ═══════════════════════════════════════════════════════════════════════════

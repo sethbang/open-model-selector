@@ -12,7 +12,7 @@ How to use this file: find each row of the summary table that matches your setup
 | Provider names                                | Apps that read `provider`      | small           | [#provider](#provider)                                   |
 | Display names and context length              | Apps that sort or search names | none            | [#display-names-and-context](#display-names-and-context) |
 | Created dates and "Newest" sorting            | Apps that read `created`       | one line        | [#created-dates](#created-dates)                         |
-| Deprecation dates                             | Pending.                       | none / one line | [#deprecation-dates](#deprecation-dates)                 |
+| Deprecation dates                             | Apps that hide deprecated rows | none / one line | [#deprecation-dates](#deprecation-dates)                 |
 | Prices for Vercel AI Gateway and Together AI  | Pending.                       | none            | [#prices](#prices)                                       |
 | Responses whose items can't be normalized     | Pending.                       | small           | [#malformed-responses](#malformed-responses)             |
 | Keyboard keys on the sort and filter controls | Tests only                     | none            | [#toolbar-keyboard](#toolbar-keyboard)                   |
@@ -317,15 +317,84 @@ There is no way back to the 0.4.x values. The current time and a shared placehol
 
 ### What changed
 
-Pending.
+0.5.0 reads deprecation dates from more providers. `deprecation` is `{ date }`, taken from the first of these fields:
+
+1. `model_spec.deprecation.date` (Venice, as in 0.4.x)
+2. `shutdown_date` (OpenAI)
+3. `expiration_date` (OpenRouter)
+4. `deprecated_at`, a positive number of milliseconds since the epoch (Vercel AI Gateway). It becomes an ISO string, so `1798675200000` gives `"2026-12-31T00:00:00.000Z"`.
+5. `deprecation`, as a string or as `{ date }` (Mistral)
+
+Strings are kept as sent. Null and empty values are skipped.
+
+In the library's test catalog as shipped with 0.5.0, a deprecation badge now appears on 74 more rows:
+
+| Provider          | Field             | Rows with a date |
+| ----------------- | ----------------- | ---------------- |
+| OpenAI            | `shutdown_date`   | 47               |
+| OpenRouter        | `expiration_date` | 20               |
+| Vercel AI Gateway | `deprecated_at`   | 7                |
+
+At the catalog's capture, 2026-12-08 00:00 UTC, none of these dates was past. The earliest are OpenRouter 2026-12-08 and OpenAI 2026-12-11.
+
+A date is past when it is before the current time. A date-only string such as `2026-12-08` means 00:00 UTC on that day, so it is not past at `2026-12-08T00:00:00Z` and is past one millisecond later. `<ModelSelector>` reads the clock once, when it mounts. The `showDeprecated={false}` filter, the deprecated-last order, the row badge, the row's screen-reader text and the tooltip all use that one reading, so they always agree.
+
+An unparseable date is never past. 0.4.x hid a model with an unparseable date under `showDeprecated={false}`. 0.5.0 keeps it in the list with a "Deprecating" badge.
+
+`isDeprecated` takes an optional second argument, `now`, in milliseconds since the epoch. It defaults to `Date.now()`.
 
 ### Am I affected?
 
-Pending.
+Run this in your project:
+
+```sh
+grep -rnE 'showDeprecated=\{false\}|\.deprecation\b|isDeprecated' src
+```
+
+- With `showDeprecated={false}`, OpenAI, OpenRouter and Vercel AI Gateway models disappear from the list once their date passes.
+- Code that reads `deprecation` now gets a date for these providers.
+
+If it prints nothing, only the badges change.
 
 ### What to do
 
-Pending.
+1. With `showDeprecated={false}`, expect models of these providers to leave the list on their date. To keep them listed, remove the prop: the default `true` moves past models to the end of the list with a "Deprecated" badge.
+2. When you check dates yourself, take the time once and pass it to `isDeprecated` for every model, so every row agrees:
+
+<!-- snippet: deprecation-dates-past -->
+
+```ts
+import { isDeprecated } from 'open-model-selector/utils'
+import type { AnyModel } from 'open-model-selector/utils'
+
+export function pastIds(models: AnyModel[], now: number = Date.now()): Set<string> {
+  const ids = new Set<string>()
+  for (const m of models) {
+    if (m.deprecation && isDeprecated(m.deprecation.date, now)) ids.add(m.id)
+  }
+  return ids
+}
+```
+
+3. Update snapshot tests that contain `deprecation` for these providers.
+
+### Keep the old behaviour
+
+Pass this normalizer as the `normalizer` prop of `<ModelSelector>` or `useModels`. It deletes `deprecation` unless the response sent `model_spec.deprecation`, so only Venice models keep a date, as in 0.4.x. It does not hide unparseable dates again.
+
+<!-- snippet: deprecation-dates-keep -->
+
+```ts
+import { defaultModelNormalizer } from 'open-model-selector/utils'
+import type { AnyModel } from 'open-model-selector/utils'
+
+export function normalizer(raw: Record<string, unknown>): AnyModel {
+  const model = { ...defaultModelNormalizer(raw) }
+  const spec = raw.model_spec as { deprecation?: unknown } | undefined
+  if (!spec?.deprecation) delete model.deprecation
+  return model
+}
+```
 
 <a id="prices"></a>
 

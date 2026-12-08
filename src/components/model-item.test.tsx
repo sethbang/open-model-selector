@@ -88,6 +88,7 @@ const upscaleModel: UpscaleModel = {
 
 const defaultProps = {
   isSelected: false,
+  deprecatedPast: false,
   onSelect: vi.fn(),
   onToggleFavorite: vi.fn(),
 }
@@ -262,6 +263,7 @@ describe('ModelItem', () => {
     it('a past deprecation badge reads "Deprecated"; a future one reads "Deprecating 2101-01-01"', () => {
       renderModelItem({
         ...defaultProps,
+        deprecatedPast: true,
         model: { ...textModel, deprecation: { date: '2020-01-01' } },
       })
       expect(screen.getByText('Deprecated')).toHaveClass('oms-sr-only')
@@ -274,6 +276,52 @@ describe('ModelItem', () => {
     })
   })
 
+  // ─── Deprecation clock ───────────────────────────────────────────────
+
+  describe('deprecation clock', () => {
+    it("row and tooltip follow the selector's clock", async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      try {
+        const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+        // The date is in the future of the real clock; the flag says it is past.
+        renderModelItem({
+          ...defaultProps,
+          deprecatedPast: true,
+          model: { ...textModel, deprecation: { date: '2101-01-01' } },
+        })
+        const option = screen.getByRole('option')
+        expect(option).toHaveClass('oms-deprecated')
+        expect(option).not.toHaveClass('oms-deprecating')
+        expect(screen.getByText('Deprecated')).toHaveClass('oms-sr-only')
+
+        await user.hover(screen.getByText('Text Model'))
+        vi.advanceTimersByTime(300)
+        const tooltip = await screen.findByRole('tooltip')
+        expect(tooltip).toHaveTextContent('Deprecated 2101-01-01')
+        expect(tooltip).not.toHaveTextContent('Deprecating')
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('a row flagged not past shows "Deprecating" even when the date is in the past', () => {
+      renderModelItem({
+        ...defaultProps,
+        deprecatedPast: false,
+        model: { ...textModel, deprecation: { date: '2020-01-01' } },
+      })
+      expect(screen.getByRole('option')).toHaveClass('oms-deprecating')
+      expect(screen.getByText('Deprecating 2020-01-01')).toHaveClass('oms-sr-only')
+    })
+
+    it('ignores the flag on a row without a deprecation date', () => {
+      renderModelItem({ ...defaultProps, deprecatedPast: true, model: textModel })
+      const option = screen.getByRole('option')
+      expect(option).not.toHaveClass('oms-deprecated')
+      expect(option).not.toHaveClass('oms-deprecating')
+    })
+  })
+
   // ─── areModelItemPropsEqual ──────────────────────────────────────────
 
   describe('areModelItemPropsEqual', () => {
@@ -283,6 +331,7 @@ describe('ModelItem', () => {
     const baseProps = {
       model: textModel,
       isSelected: false,
+      deprecatedPast: false,
       onSelect,
       onToggleFavorite,
     }
@@ -299,6 +348,11 @@ describe('ModelItem', () => {
 
     it('returns false when isSelected differs', () => {
       const next = { ...baseProps, isSelected: true }
+      expect(areModelItemPropsEqual(baseProps, next)).toBe(false)
+    })
+
+    it('returns false when deprecatedPast differs, even for the same model object', () => {
+      const next = { ...baseProps, deprecatedPast: true }
       expect(areModelItemPropsEqual(baseProps, next)).toBe(false)
     })
 

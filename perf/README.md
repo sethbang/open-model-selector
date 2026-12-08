@@ -52,8 +52,10 @@ raw rows by `id` (1928 unique models), shuffles them with mulberry32 seeded with
 - `perf/results/data-<n>-nodesc.json`: the same rows with `description` removed (top level and
   `model_spec`).
 
-Deprecation dates are clamped to 1999-01-01 (already past when the file was captured) or
-2101-01-01 (still ahead), so a row's past/future status never flips with the clock.
+Deprecation dates are clamped to 1999-01-01 (on or before the day the file was captured) or
+2101-01-01 (still ahead), so a row's past/future status never flips with the clock. This covers
+`deprecation.date`, `model_spec.deprecation.date`, `shutdown_date`, `expiration_date` and
+`deprecated_at` (epoch ms, clamped to the same two instants in ms).
 
 Rows stay in provider shape. The page normalizes them with `defaultModelNormalizer`, so a
 normalizer change does not change the data. `datasetSha` is a sha1 over the six files in a fixed

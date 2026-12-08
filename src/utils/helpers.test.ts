@@ -64,4 +64,12 @@ describe('isDeprecated', () => {
     expect(isDeprecated('not-a-date')).toBe(false)
     expect(isDeprecated('')).toBe(false)
   })
+
+  it('isDeprecated takes an explicit now', () => {
+    const midnight = Date.parse('2026-12-08T00:00:00Z')
+    expect(isDeprecated('2026-12-08', midnight)).toBe(false)
+    expect(isDeprecated('2026-12-08', midnight + 1)).toBe(true)
+    expect(isDeprecated('2026-12-08T00:00:00.000Z', midnight + 1)).toBe(true)
+    expect(isDeprecated('not-a-date', midnight)).toBe(false)
+  })
 })

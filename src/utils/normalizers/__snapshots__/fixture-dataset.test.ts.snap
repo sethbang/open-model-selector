@@ -216,7 +216,7 @@ exports[`fixture dataset > openai > openai: pricing/context/name/created/provide
     "openai",
   ],
   "withContext": 0,
-  "withDeprecation": 0,
+  "withDeprecation": 47,
   "withHeadlinePrice": 0,
 }
 `;
@@ -302,7 +302,7 @@ exports[`fixture dataset > openrouter > openrouter: pricing/context/name/created
     "z-ai",
   ],
   "withContext": 460,
-  "withDeprecation": 0,
+  "withDeprecation": 20,
   "withHeadlinePrice": 460,
 }
 `;
@@ -525,7 +525,7 @@ exports[`fixture dataset > vercel > vercel: pricing/context/name/created/provide
     "zai",
   ],
   "withContext": 359,
-  "withDeprecation": 0,
+  "withDeprecation": 7,
   "withHeadlinePrice": 0,
 }
 `;

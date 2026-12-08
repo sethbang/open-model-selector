@@ -487,3 +487,85 @@ describe('created-dates', () => {
     expect(ids(newestFirst)).toEqual(ids(compareNewest))
   })
 })
+
+describe('deprecation-dates', () => {
+  const { defaultModelNormalizer, isDeprecated } = utils
+  const dateOf = (raw: Record<string, unknown>) => defaultModelNormalizer(raw).deprecation?.date
+  // The catalog's capture instant. Every claim about past or future is pinned to it.
+  const CAPTURE = Date.parse('2026-12-08T00:00:00Z')
+
+  it('takes the five fields in the listed order', () => {
+    const raw = {
+      id: 'acme-1',
+      model_spec: { deprecation: { date: 'a' } },
+      shutdown_date: 'b',
+      expiration_date: 'c',
+      deprecated_at: 1798675200000,
+      deprecation: 'e',
+    }
+    expect(dateOf(raw)).toBe('a')
+    expect(dateOf({ ...raw, model_spec: {} })).toBe('b')
+    expect(dateOf({ ...raw, model_spec: {}, shutdown_date: null })).toBe('c')
+    expect(dateOf({ ...raw, model_spec: {}, shutdown_date: null, expiration_date: '' })).toBe(
+      '2026-12-31T00:00:00.000Z',
+    )
+    expect(dateOf({ id: 'acme-1', deprecation: 'e' })).toBe('e')
+    expect(dateOf({ id: 'acme-1', deprecation: { date: 'e' } })).toBe('e')
+    expect(dateOf({ id: 'acme-1', shutdown_date: 'not a date' })).toBe('not a date')
+    expect(dateOf({ id: 'acme-1', shutdown_date: null, deprecation: null })).toBeUndefined()
+  })
+
+  it('a date-only string is past one millisecond after 00:00 UTC on its day', () => {
+    expect(isDeprecated('2026-12-08', CAPTURE)).toBe(false)
+    expect(isDeprecated('2026-12-08', CAPTURE + 1)).toBe(true)
+    expect(isDeprecated('not a date', CAPTURE + 1)).toBe(false)
+  })
+
+  it('the table rows and the earliest dates hold for the test catalog', () => {
+    const counts: Record<string, number> = {}
+    const dates: Record<string, string[]> = {}
+    for (const { provider, data } of loadDataset()) {
+      for (const raw of data) {
+        if (raw.model_spec) continue
+        const date = dateOf(raw)
+        if (date === undefined) continue
+        counts[provider] = (counts[provider] ?? 0) + 1
+        ;(dates[provider] ??= []).push(date)
+      }
+    }
+    expect(counts).toEqual({ openai: 47, openrouter: 20, vercel: 7 })
+    expect(Object.values(counts).reduce((a, b) => a + b)).toBe(74)
+    const all = Object.values(dates).flat()
+    expect(all.filter((d) => isDeprecated(d, CAPTURE))).toEqual([])
+    expect(dates.openrouter.sort()[0]).toBe('2026-12-08')
+    expect(dates.openai.sort()[0]).toBe('2026-12-11')
+    expect(all.every((d) => d >= '2026-12-08')).toBe(true)
+  })
+
+  it('the "What to do" pastIds flags only past dates by the given now', () => {
+    const { pastIds } = loadSnippet('deprecation-dates-past') as {
+      pastIds: (models: AnyModel[], now?: number) => Set<string>
+    }
+    const models = [
+      defaultModelNormalizer({ id: 'acme-past', shutdown_date: '2026-12-07' }),
+      defaultModelNormalizer({ id: 'acme-today', shutdown_date: '2026-12-08' }),
+      defaultModelNormalizer({ id: 'acme-bad', shutdown_date: 'soon' }),
+      defaultModelNormalizer({ id: 'acme-none' }),
+    ]
+    expect([...pastIds(models, CAPTURE)]).toEqual(['acme-past'])
+    expect([...pastIds(models, CAPTURE + 1)]).toEqual(['acme-past', 'acme-today'])
+  })
+
+  it('the "Keep the old behaviour" normalizer keeps only model_spec dates', () => {
+    const { normalizer } = loadSnippet('deprecation-dates-keep') as {
+      normalizer: (raw: Record<string, unknown>) => AnyModel
+    }
+    expect(normalizer({ id: 'acme-1', shutdown_date: '2027-01-14' }).deprecation).toBeUndefined()
+    expect(normalizer({ id: 'acme-1', deprecated_at: 1798675200000 })).not.toHaveProperty(
+      'deprecation',
+    )
+    expect(
+      normalizer({ id: 'acme-1', model_spec: { deprecation: { date: '2027-01-22' } } }).deprecation,
+    ).toEqual({ date: '2027-01-22' })
+  })
+})

@@ -204,7 +204,7 @@ describe('ModelTooltip', () => {
   describe('Trigger & visibility', () => {
     it('renders children inside a trigger wrapper', () => {
       render(
-        <ModelTooltip model={textModel}>
+        <ModelTooltip model={textModel} deprecatedPast={false}>
           <span data-testid="tooltip-trigger">Hover me</span>
         </ModelTooltip>,
       )
@@ -214,7 +214,7 @@ describe('ModelTooltip', () => {
 
     it('does not show tooltip content initially', () => {
       render(
-        <ModelTooltip model={textModel}>
+        <ModelTooltip model={textModel} deprecatedPast={false}>
           <span data-testid="tooltip-trigger">trigger</span>
         </ModelTooltip>,
       )
@@ -225,7 +225,7 @@ describe('ModelTooltip', () => {
       const rerankModel: RerankModel = { ...textModel, type: 'rerank' }
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
       const { baseElement } = render(
-        <ModelTooltip model={textModel}>
+        <ModelTooltip model={textModel} deprecatedPast={false}>
           <span data-testid="tooltip-trigger">trigger</span>
         </ModelTooltip>,
       )
@@ -233,7 +233,7 @@ describe('ModelTooltip', () => {
       const textContent = baseElement.querySelector('[role="tooltip"]')?.textContent
       cleanup()
       const second = render(
-        <ModelTooltip model={rerankModel}>
+        <ModelTooltip model={rerankModel} deprecatedPast={false}>
           <span data-testid="tooltip-trigger">trigger</span>
         </ModelTooltip>,
       )
@@ -247,7 +247,7 @@ describe('ModelTooltip', () => {
     it('shows tooltip content after pointer enter + delay', async () => {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
       render(
-        <ModelTooltip model={textModel}>
+        <ModelTooltip model={textModel} deprecatedPast={false}>
           <span data-testid="tooltip-trigger">trigger</span>
         </ModelTooltip>,
       )
@@ -260,7 +260,7 @@ describe('ModelTooltip', () => {
     it('hides tooltip content after pointer leave + delay', async () => {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
       render(
-        <ModelTooltip model={textModel}>
+        <ModelTooltip model={textModel} deprecatedPast={false}>
           <span data-testid="tooltip-trigger">trigger</span>
         </ModelTooltip>,
       )
@@ -290,7 +290,7 @@ describe('ModelTooltip', () => {
         deprecation: { date: '2020-01-01' },
       }
       render(
-        <ModelTooltip model={deprecated}>
+        <ModelTooltip model={deprecated} deprecatedPast>
           <span data-testid="tooltip-trigger">trigger</span>
         </ModelTooltip>,
       )
@@ -308,7 +308,7 @@ describe('ModelTooltip', () => {
         deprecation: { date: '2099-12-31' },
       }
       render(
-        <ModelTooltip model={deprecating}>
+        <ModelTooltip model={deprecating} deprecatedPast={false}>
           <span data-testid="tooltip-trigger">trigger</span>
         </ModelTooltip>,
       )
@@ -319,10 +319,25 @@ describe('ModelTooltip', () => {
       expect(screen.getByText(/2099-12-31/)).toBeVisible()
     })
 
+    it('follows the deprecatedPast flag, not the real clock', async () => {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+      const model: TextModel = { ...textModel, deprecation: { date: '2101-01-01' } }
+      render(
+        <ModelTooltip model={model} deprecatedPast>
+          <span data-testid="tooltip-trigger">trigger</span>
+        </ModelTooltip>,
+      )
+
+      await showTooltip(user)
+
+      expect(screen.getByText(/Deprecated/)).toBeVisible()
+      expect(screen.queryByText(/Deprecating/)).not.toBeInTheDocument()
+    })
+
     it('omits deprecation badge when model has no deprecation field', async () => {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
       render(
-        <ModelTooltip model={textModel}>
+        <ModelTooltip model={textModel} deprecatedPast={false}>
           <span data-testid="tooltip-trigger">trigger</span>
         </ModelTooltip>,
       )
@@ -342,7 +357,7 @@ describe('ModelTooltip', () => {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
       const model: TextModel = { ...textModel, privacy: 'private' }
       render(
-        <ModelTooltip model={model}>
+        <ModelTooltip model={model} deprecatedPast={false}>
           <span data-testid="tooltip-trigger">trigger</span>
         </ModelTooltip>,
       )
@@ -355,7 +370,7 @@ describe('ModelTooltip', () => {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
       const model: TextModel = { ...textModel, privacy: 'anonymized' }
       render(
-        <ModelTooltip model={model}>
+        <ModelTooltip model={model} deprecatedPast={false}>
           <span data-testid="tooltip-trigger">trigger</span>
         </ModelTooltip>,
       )
@@ -368,7 +383,7 @@ describe('ModelTooltip', () => {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
       const model: TextModel = { ...textModel, betaModel: true }
       render(
-        <ModelTooltip model={model}>
+        <ModelTooltip model={model} deprecatedPast={false}>
           <span data-testid="tooltip-trigger">trigger</span>
         </ModelTooltip>,
       )
@@ -381,7 +396,7 @@ describe('ModelTooltip', () => {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
       const model: TextModel = { ...textModel, offline: true }
       render(
-        <ModelTooltip model={model}>
+        <ModelTooltip model={model} deprecatedPast={false}>
           <span data-testid="tooltip-trigger">trigger</span>
         </ModelTooltip>,
       )
@@ -394,7 +409,7 @@ describe('ModelTooltip', () => {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
       const model: TextModel = { ...textModel, privacy: 'private', betaModel: true, offline: true }
       render(
-        <ModelTooltip model={model}>
+        <ModelTooltip model={model} deprecatedPast={false}>
           <span data-testid="tooltip-trigger">trigger</span>
         </ModelTooltip>,
       )
@@ -408,7 +423,7 @@ describe('ModelTooltip', () => {
     it('shows no badge pills when model has no special flags', async () => {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
       render(
-        <ModelTooltip model={textModelMinimal}>
+        <ModelTooltip model={textModelMinimal} deprecatedPast={false}>
           <span data-testid="tooltip-trigger">trigger</span>
         </ModelTooltip>,
       )
@@ -429,7 +444,7 @@ describe('ModelTooltip', () => {
     it('renders description, capabilities, context length, provider, and pricing', async () => {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
       render(
-        <ModelTooltip model={textModel}>
+        <ModelTooltip model={textModel} deprecatedPast={false}>
           <span data-testid="tooltip-trigger">trigger</span>
         </ModelTooltip>,
       )
@@ -458,7 +473,7 @@ describe('ModelTooltip', () => {
     it('renders cache pricing when available', async () => {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
       render(
-        <ModelTooltip model={textModelWithCache}>
+        <ModelTooltip model={textModelWithCache} deprecatedPast={false}>
           <span data-testid="tooltip-trigger">trigger</span>
         </ModelTooltip>,
       )
@@ -476,7 +491,7 @@ describe('ModelTooltip', () => {
     it('omits description when not provided', async () => {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
       render(
-        <ModelTooltip model={textModelMinimal}>
+        <ModelTooltip model={textModelMinimal} deprecatedPast={false}>
           <span data-testid="tooltip-trigger">trigger</span>
         </ModelTooltip>,
       )
@@ -493,7 +508,7 @@ describe('ModelTooltip', () => {
     it('omits capability pills when capabilities are absent', async () => {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
       render(
-        <ModelTooltip model={textModelMinimal}>
+        <ModelTooltip model={textModelMinimal} deprecatedPast={false}>
           <span data-testid="tooltip-trigger">trigger</span>
         </ModelTooltip>,
       )
@@ -519,7 +534,7 @@ describe('ModelTooltip', () => {
     ])('a $type model with an empty provider shows no provider badge', async (model) => {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
       render(
-        <ModelTooltip model={{ ...model, provider: '' }}>
+        <ModelTooltip model={{ ...model, provider: '' }} deprecatedPast={false}>
           <span data-testid="tooltip-trigger">trigger</span>
         </ModelTooltip>,
       )
@@ -533,7 +548,7 @@ describe('ModelTooltip', () => {
     it('a text model with an empty provider and no context has no empty badge row', async () => {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
       render(
-        <ModelTooltip model={{ ...textModelMinimal, provider: '' }}>
+        <ModelTooltip model={{ ...textModelMinimal, provider: '' }} deprecatedPast={false}>
           <span data-testid="tooltip-trigger">trigger</span>
         </ModelTooltip>,
       )
@@ -548,7 +563,7 @@ describe('ModelTooltip', () => {
     it('omits context length badge when context_length is 0', async () => {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
       render(
-        <ModelTooltip model={textModelMinimal}>
+        <ModelTooltip model={textModelMinimal} deprecatedPast={false}>
           <span data-testid="tooltip-trigger">trigger</span>
         </ModelTooltip>,
       )
@@ -561,7 +576,7 @@ describe('ModelTooltip', () => {
     it('renders pricing labels with dash values when pricing fields are undefined', async () => {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
       render(
-        <ModelTooltip model={textModelMinimal}>
+        <ModelTooltip model={textModelMinimal} deprecatedPast={false}>
           <span data-testid="tooltip-trigger">trigger</span>
         </ModelTooltip>,
       )
@@ -583,7 +598,7 @@ describe('ModelTooltip', () => {
     it('renders resolution-based pricing, constraints, and web search', async () => {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
       render(
-        <ModelTooltip model={imageModelWithResolutions}>
+        <ModelTooltip model={imageModelWithResolutions} deprecatedPast={false}>
           <span data-testid="tooltip-trigger">trigger</span>
         </ModelTooltip>,
       )
@@ -616,7 +631,7 @@ describe('ModelTooltip', () => {
     it('renders flat generation pricing when no resolutions', async () => {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
       render(
-        <ModelTooltip model={imageModelFlat}>
+        <ModelTooltip model={imageModelFlat} deprecatedPast={false}>
           <span data-testid="tooltip-trigger">trigger</span>
         </ModelTooltip>,
       )
@@ -638,7 +653,7 @@ describe('ModelTooltip', () => {
     it('renders constraints, audio pill, and model sets', async () => {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
       render(
-        <ModelTooltip model={videoModel}>
+        <ModelTooltip model={videoModel} deprecatedPast={false}>
           <span data-testid="tooltip-trigger">trigger</span>
         </ModelTooltip>,
       )
@@ -666,7 +681,7 @@ describe('ModelTooltip', () => {
     it('renders minimal video model with only provider', async () => {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
       render(
-        <ModelTooltip model={videoModelMinimal}>
+        <ModelTooltip model={videoModelMinimal} deprecatedPast={false}>
           <span data-testid="tooltip-trigger">trigger</span>
         </ModelTooltip>,
       )
@@ -688,7 +703,7 @@ describe('ModelTooltip', () => {
     it('renders price and constraints', async () => {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
       render(
-        <ModelTooltip model={inpaintModel}>
+        <ModelTooltip model={inpaintModel} deprecatedPast={false}>
           <span data-testid="tooltip-trigger">trigger</span>
         </ModelTooltip>,
       )
@@ -713,7 +728,7 @@ describe('ModelTooltip', () => {
     it('renders input and output pricing', async () => {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
       render(
-        <ModelTooltip model={embeddingModel}>
+        <ModelTooltip model={embeddingModel} deprecatedPast={false}>
           <span data-testid="tooltip-trigger">trigger</span>
         </ModelTooltip>,
       )
@@ -728,7 +743,7 @@ describe('ModelTooltip', () => {
     it('omits pricing section when pricing is empty', async () => {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
       render(
-        <ModelTooltip model={embeddingModelEmpty}>
+        <ModelTooltip model={embeddingModelEmpty} deprecatedPast={false}>
           <span data-testid="tooltip-trigger">trigger</span>
         </ModelTooltip>,
       )
@@ -749,7 +764,7 @@ describe('ModelTooltip', () => {
     it('renders pricing and voice count', async () => {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
       render(
-        <ModelTooltip model={ttsModel}>
+        <ModelTooltip model={ttsModel} deprecatedPast={false}>
           <span data-testid="tooltip-trigger">trigger</span>
         </ModelTooltip>,
       )
@@ -766,7 +781,7 @@ describe('ModelTooltip', () => {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
       const singleVoice: TtsModel = { ...ttsModel, voices: ['alloy'] }
       render(
-        <ModelTooltip model={singleVoice}>
+        <ModelTooltip model={singleVoice} deprecatedPast={false}>
           <span data-testid="tooltip-trigger">trigger</span>
         </ModelTooltip>,
       )
@@ -778,7 +793,7 @@ describe('ModelTooltip', () => {
     it('omits voice section when voices are absent', async () => {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
       render(
-        <ModelTooltip model={ttsModelNoVoices}>
+        <ModelTooltip model={ttsModelNoVoices} deprecatedPast={false}>
           <span data-testid="tooltip-trigger">trigger</span>
         </ModelTooltip>,
       )
@@ -797,7 +812,7 @@ describe('ModelTooltip', () => {
     it('renders per-audio-second pricing', async () => {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
       render(
-        <ModelTooltip model={asrModel}>
+        <ModelTooltip model={asrModel} deprecatedPast={false}>
           <span data-testid="tooltip-trigger">trigger</span>
         </ModelTooltip>,
       )
@@ -814,7 +829,7 @@ describe('ModelTooltip', () => {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
       const noPricing: AsrModel = { ...asrModel, pricing: {} }
       render(
-        <ModelTooltip model={noPricing}>
+        <ModelTooltip model={noPricing} deprecatedPast={false}>
           <span data-testid="tooltip-trigger">trigger</span>
         </ModelTooltip>,
       )
@@ -834,7 +849,7 @@ describe('ModelTooltip', () => {
     it('renders generation price', async () => {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
       render(
-        <ModelTooltip model={upscaleModel}>
+        <ModelTooltip model={upscaleModel} deprecatedPast={false}>
           <span data-testid="tooltip-trigger">trigger</span>
         </ModelTooltip>,
       )
@@ -855,7 +870,7 @@ describe('ModelTooltip', () => {
     it('renders tooltip content into document.body via portal', async () => {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
       render(
-        <ModelTooltip model={textModel}>
+        <ModelTooltip model={textModel} deprecatedPast={false}>
           <span data-testid="tooltip-trigger">trigger</span>
         </ModelTooltip>,
       )
@@ -877,7 +892,7 @@ describe('ModelTooltip', () => {
     it('tooltip content has role="tooltip" and a matching id', async () => {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
       render(
-        <ModelTooltip model={textModel}>
+        <ModelTooltip model={textModel} deprecatedPast={false}>
           <span data-testid="tooltip-trigger">trigger</span>
         </ModelTooltip>,
       )
@@ -893,7 +908,7 @@ describe('ModelTooltip', () => {
     it('trigger has aria-describedby referencing the tooltip id when visible', async () => {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
       render(
-        <ModelTooltip model={textModel}>
+        <ModelTooltip model={textModel} deprecatedPast={false}>
           <span data-testid="tooltip-trigger">trigger</span>
         </ModelTooltip>,
       )
@@ -913,7 +928,7 @@ describe('ModelTooltip', () => {
 
     it('trigger has no aria-describedby when tooltip is hidden', () => {
       render(
-        <ModelTooltip model={textModel}>
+        <ModelTooltip model={textModel} deprecatedPast={false}>
           <span data-testid="tooltip-trigger">trigger</span>
         </ModelTooltip>,
       )
@@ -924,7 +939,7 @@ describe('ModelTooltip', () => {
 
     it('shows tooltip on focus and hides on blur', async () => {
       render(
-        <ModelTooltip model={textModel}>
+        <ModelTooltip model={textModel} deprecatedPast={false}>
           <button data-testid="tooltip-trigger">focusable trigger</button>
         </ModelTooltip>,
       )
@@ -955,7 +970,7 @@ describe('ModelTooltip', () => {
     it('hides tooltip when an ancestor scrolls (W-8)', async () => {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
       render(
-        <ModelTooltip model={textModel}>
+        <ModelTooltip model={textModel} deprecatedPast={false}>
           <span data-testid="tooltip-trigger">trigger</span>
         </ModelTooltip>,
       )
@@ -975,7 +990,7 @@ describe('ModelTooltip', () => {
     it('hides tooltip on Escape key', async () => {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
       render(
-        <ModelTooltip model={textModel}>
+        <ModelTooltip model={textModel} deprecatedPast={false}>
           <button data-testid="tooltip-trigger">focusable trigger</button>
         </ModelTooltip>,
       )
@@ -1006,7 +1021,7 @@ describe('ModelTooltip', () => {
     it('portals to body without a container in context', async () => {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
       render(
-        <ModelTooltip model={textModel}>
+        <ModelTooltip model={textModel} deprecatedPast={false}>
           <span data-testid="tooltip-trigger">trigger</span>
         </ModelTooltip>,
       )
@@ -1021,7 +1036,7 @@ describe('ModelTooltip', () => {
       try {
         render(
           <PortalContainerContext.Provider value={container}>
-            <ModelTooltip model={textModel}>
+            <ModelTooltip model={textModel} deprecatedPast={false}>
               <span data-testid="tooltip-trigger">trigger</span>
             </ModelTooltip>
           </PortalContainerContext.Provider>,
@@ -1073,7 +1088,7 @@ describe('ModelTooltip', () => {
       stubRects({ left: 100, right: 200, top: 50 })
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
       render(
-        <ModelTooltip model={textModel}>
+        <ModelTooltip model={textModel} deprecatedPast={false}>
           <span data-testid="tooltip-trigger">trigger</span>
         </ModelTooltip>,
       )
@@ -1089,7 +1104,7 @@ describe('ModelTooltip', () => {
       stubRects({ left: window.innerWidth - 200, right: window.innerWidth - 100, top })
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
       render(
-        <ModelTooltip model={textModel}>
+        <ModelTooltip model={textModel} deprecatedPast={false}>
           <span data-testid="tooltip-trigger">trigger</span>
         </ModelTooltip>,
       )

@@ -9,13 +9,15 @@ import {
   formatAudioPrice,
   formatDuration,
 } from '../utils/format'
-import { cn, isDeprecated } from '../utils/helpers'
+import { cn } from '../utils/helpers'
 import { ModelTooltip } from './model-tooltip'
 import { Check, Star, Eye, Brain, Code, Volume2, AlertTriangle } from './icons'
 
 interface ModelItemProps {
   model: AnyModel
   isSelected: boolean
+  /** Whether the deprecation date is past by the selector's clock. Ignored without a date. */
+  deprecatedPast: boolean
   onSelect: (value: string) => void
   onToggleFavorite: (id: string) => void
 }
@@ -28,6 +30,7 @@ interface ModelItemProps {
  */
 export function areModelItemPropsEqual(prev: ModelItemProps, next: ModelItemProps): boolean {
   if (prev.isSelected !== next.isSelected) return false
+  if (prev.deprecatedPast !== next.deprecatedPast) return false
   if (prev.onSelect !== next.onSelect) return false
   if (prev.onToggleFavorite !== next.onToggleFavorite) return false
 
@@ -135,11 +138,13 @@ function renderInlineMeta(model: AnyModel): React.ReactNode {
 export const ModelItem = React.memo(function ModelItem({
   model,
   isSelected,
+  deprecatedPast: flaggedPast,
   onSelect,
   onToggleFavorite,
 }: ModelItemProps) {
-  const deprecatedPast = model.deprecation ? isDeprecated(model.deprecation.date) : false
-  const deprecatingFuture = model.deprecation && !deprecatedPast
+  // The selector decides past or future with its own clock; the row only reads the flag.
+  const deprecatedPast = !!model.deprecation && flaggedPast
+  const deprecatingFuture = !!model.deprecation && !deprecatedPast
 
   const itemClass = cn(deprecatedPast && 'oms-deprecated', deprecatingFuture && 'oms-deprecating')
 
@@ -154,7 +159,7 @@ export const ModelItem = React.memo(function ModelItem({
         <div className="oms-item-left">
           <Check className="oms-icon" style={{ opacity: isSelected ? 1 : 0 }} />
 
-          <ModelTooltip model={model}>
+          <ModelTooltip model={model} deprecatedPast={deprecatedPast}>
             <span className="oms-item-name">
               {/* Wrap the model name so the text truncates with ellipsis
                   instead of clipping the badge next to it. */}

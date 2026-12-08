@@ -48,8 +48,16 @@ export function extractBaseFields(raw: Record<string, unknown>): Omit<BaseModel,
     offline: toBool(spec?.offline) ?? toBool(raw.offline),
     modelSource: toStr(spec?.modelSource) ?? toStr(raw.modelSource),
     traits: toStrArray(spec?.traits) ?? toStrArray(raw.traits),
-    // Deprecation info — lifecycle field, can appear on any model type.
-    deprecation: toDeprecation(spec?.deprecation),
+    // Deprecation info — lifecycle field, can appear on any model type. The first of
+    // Venice's model_spec.deprecation, OpenAI's shutdown_date, OpenRouter's expiration_date,
+    // Vercel's deprecated_at (epoch ms) and Mistral's deprecation. Strings are kept as sent.
+    deprecation:
+      toDeprecation(spec?.deprecation) ??
+      toDateObj(raw.shutdown_date) ??
+      toDateObj(raw.expiration_date) ??
+      fromEpochMs(raw.deprecated_at) ??
+      toDateObj(raw.deprecation) ??
+      toDeprecation(raw.deprecation),
     // CLIENT-SIDE OVERLAY: is_favorite is never returned by any API.
     is_favorite: false,
   }
@@ -86,10 +94,21 @@ function toPrivacy(v: unknown): 'private' | 'anonymized' | undefined {
   return v === 'private' || v === 'anonymized' ? v : undefined
 }
 
+/** `{ date }` for a non-empty string, undefined otherwise. */
+function toDateObj(v: unknown): { date: string } | undefined {
+  return typeof v === 'string' && v.trim() !== '' ? { date: v } : undefined
+}
+
+/** `{ date }` from an object with a non-empty string `date`, undefined otherwise. */
 function toDeprecation(v: unknown): { date: string } | undefined {
-  if (v && typeof v === 'object') {
-    const d = (v as { date?: unknown }).date
-    if (typeof d === 'string') return { date: d }
-  }
-  return undefined
+  return v && typeof v === 'object' ? toDateObj((v as { date?: unknown }).date) : undefined
+}
+
+// The largest epoch-ms value a Date can hold; toISOString() throws past it.
+const MAX_DATE_MS = 8.64e15
+
+/** `{ date }` as an ISO string from a positive epoch-ms number, undefined otherwise. */
+function fromEpochMs(v: unknown): { date: string } | undefined {
+  if (typeof v !== 'number' || !Number.isFinite(v) || v <= 0 || v > MAX_DATE_MS) return undefined
+  return { date: new Date(v).toISOString() }
 }

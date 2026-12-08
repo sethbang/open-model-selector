@@ -323,11 +323,11 @@ const { models, loading, error } = useModels({
 
 #### Return Value (`UseModelsResult`)
 
-| Field     | Type            | Description                           |
-| --------- | --------------- | ------------------------------------- |
-| `models`  | `AnyModel[]`    | Normalized model array.               |
-| `loading` | `boolean`       | `true` while fetching.                |
-| `error`   | `Error \| null` | Fetch or normalization error, if any. |
+| Field     | Type            | Description                                                                                                                                                                                                                                                                                             |
+| --------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `models`  | `AnyModel[]`    | Normalized model array.                                                                                                                                                                                                                                                                                 |
+| `loading` | `boolean`       | `true` while fetching.                                                                                                                                                                                                                                                                                  |
+| `error`   | `Error \| null` | Set when `baseUrl` does not start with `http://`, `https://` or `/`, the request fails, the response is not a JSON object or array, `responseExtractor` returns something other than an array, or no item of a non-empty response can be normalized. `null` otherwise, including for an empty response. |
 
 > **Notes:**
 >
@@ -411,7 +411,7 @@ The `BaseModel` interface includes these fields shared by all types:
 
 - `id: string`
 - `name: string`
-- `provider: string`
+- `provider: string` (lowercase slug such as `openai` or `meta-llama`; `''` when unknown)
 - `created: number` (Unix timestamp in seconds; `0` when unknown)
 - `type: ModelType`
 - `description?: string`
@@ -783,15 +783,27 @@ inferTypeFromId('gpt-6.2-sol') // undefined (no match → caller defaults to "te
 
 `MODEL_ID_TYPE_PATTERNS` is the `Array<[RegExp, ModelType]>` used internally. It is exported so you can inspect the built-in rules. As with `TYPE_ALIASES`, it is not a supported extension point: the `/utils` copy does not reach the component, and mutating the main-entry copy is a global side effect. To handle a custom provider, wrap the normalizer as shown above.
 
+**`PROVIDER_FAMILIES`** is the table `defaultModelNormalizer` uses to name the provider when the response names none: no `vendor/` prefix on the ID and no usable `organization` or `owned_by`. Each row is `[pattern, provider slug]`. The pattern is tested against the ID with a leading `models/` removed, and the first matching row wins:
+
+```ts
+import { PROVIDER_FAMILIES } from 'open-model-selector/utils'
+
+// PROVIDER_FAMILIES: ReadonlyArray<readonly [RegExp, string]>
+// [[/^gpt-/i, 'openai'], …, [/^gemini-/i, 'google'], …]
+```
+
+`PROVIDER_FAMILIES` is exported for inspection. Treat it as read-only. The array and every row are frozen, so code cannot change them at runtime, and each entry point bundles its own copy. To name more families, wrap the normalizer and set `provider` when it is `''`, as shown in [MIGRATION.md](MIGRATION.md#provider).
+
 #### Low-Level Helpers
 
-| Function            | Signature                               | Description                                                                                                                                                                                              |
-| ------------------- | --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `extractBaseFields` | `(raw, type) → Omit<BaseModel, 'type'>` | Extracts shared `BaseModel` fields from a raw API object. Handles both Venice's nested `model_spec` format and flat top-level fields. Useful when writing custom per-type normalizers.                   |
-| `toNum`             | `(v: unknown) → number \| undefined`    | Safely coerces an unknown value to a number. Returns `undefined` for `undefined`, `null`, empty strings, and `NaN`. Used internally by all normalizers.                                                  |
-| `toBool`            | `(v: unknown) → boolean \| undefined`   | Strict boolean guard. Returns the value only when it is a real `boolean`; any other shape (`0`, `"true"`, `{ enabled: true }`, arrays) returns `undefined`. Used to reject mis-shaped capability fields. |
-| `toStr`             | `(v: unknown) → string \| undefined`    | Strict string guard. Returns the value only when it is a real `string`; other types return `undefined`. No coercion (`42` does not become `"42"`).                                                       |
-| `toStrArray`        | `(v: unknown) → string[] \| undefined`  | Strict string-array guard. Returns the array only when every element is a `string`; otherwise `undefined`. Useful for safely reading `string[]` fields from untrusted API shapes.                        |
+| Function             | Signature                                                           | Description                                                                                                                                                                                                                                                                                                                                                                                                           |
+| -------------------- | ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `extractBaseFields`  | `(raw) → Omit<BaseModel, 'type'>`                                   | Extracts shared `BaseModel` fields from a raw API object. Handles both Venice's nested `model_spec` format and flat top-level fields. Useful when writing custom per-type normalizers.                                                                                                                                                                                                                                |
+| `toNum`              | `(v: unknown) → number \| undefined`                                | Safely coerces an unknown value to a number. Returns `undefined` for `undefined`, `null`, empty strings, and `NaN`. Used internally by all normalizers.                                                                                                                                                                                                                                                               |
+| `toBool`             | `(v: unknown) → boolean \| undefined`                               | Strict boolean guard. Returns the value only when it is a real `boolean`; any other shape (`0`, `"true"`, `{ enabled: true }`, arrays) returns `undefined`. Used to reject mis-shaped capability fields.                                                                                                                                                                                                              |
+| `toStr`              | `(v: unknown) → string \| undefined`                                | Strict string guard. Returns the value only when it is a real `string`; other types return `undefined`. No coercion (`42` does not become `"42"`).                                                                                                                                                                                                                                                                    |
+| `toStrArray`         | `(v: unknown) → string[] \| undefined`                              | Strict string-array guard. Returns the array only when every element is a `string`; otherwise `undefined`. Useful for safely reading `string[]` fields from untrusted API shapes.                                                                                                                                                                                                                                     |
+| `clearSharedCreated` | `<T extends { created: number }>(models: T[], minCount = 10) → T[]` | Sets `created` to `0` (unknown) on every model when the list has at least `minCount` models and all of them share one non-zero `created`, a placeholder date some providers send. Returns new copies when it clears, and the same array otherwise. `useModels` already applies it to every fetched response. Call it yourself when you normalize a `/models` response without `useModels`, for example on the server. |
 
 ### Helper Utilities
 
@@ -803,9 +815,9 @@ import { isDeprecated } from 'open-model-selector/utils'
 import { isDeprecated } from 'open-model-selector'
 ```
 
-| Function       | Signature                     | Description                                                                                                                                                           |
-| -------------- | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `isDeprecated` | `(dateStr: string) → boolean` | Returns `true` if the given ISO 8601 date string is in the past. Handles date-only strings (`"2025-01-15"`) by normalizing to UTC. Returns `false` for invalid dates. |
+| Function       | Signature                                   | Description                                                                                                                                                                                                                                                                                                  |
+| -------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `isDeprecated` | `(dateStr: string, now?: number) → boolean` | Returns `true` if the given ISO 8601 date string is before `now` (milliseconds since the epoch, default `Date.now()`). Handles date-only strings (`"2025-01-15"`) as 00:00 UTC. Returns `false` for invalid dates. When you check many models, read the clock once and pass it as `now` so every row agrees. |
 
 ---
 
@@ -838,7 +850,7 @@ The library is SSR-safe:
 ### Security
 
 - **API keys** are sent as an `Authorization: Bearer` header, never as URL query parameters.
-- **Error messages** from failed requests are constructed from `response.status` and `response.statusText` only — user-supplied content is not interpolated into the DOM.
+- **Error messages** for a non-OK response are built from `response.status` only (`Failed to load models (HTTP 401)`); the body of that response is not read. Error text renders as text, never as HTML.
 - **Client-side key exposure:** Any `apiKey` passed as a prop is visible in browser DevTools. For production apps, use one of:
   - A server-side proxy that injects the key (pass a relative `baseUrl` and a custom `fetcher`)
   - Environment variables scoped to the server (e.g., `VENICE_API_KEY`) with a thin API route

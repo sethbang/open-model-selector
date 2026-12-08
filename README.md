@@ -371,23 +371,25 @@ The `queryParams` prop is appended to the `/models` endpoint URL as query string
 
 The library supports 9 built-in model types, each with its own TypeScript interface extending `BaseModel`:
 
-| Type          | Interface        | Key Fields                                                                                                                                                              |
-| ------------- | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `"text"`      | `TextModel`      | `pricing.prompt`, `pricing.completion`, `pricing.cache_input`, `pricing.cache_write`, `context_length?`, `capabilities`, `constraints.temperature`, `constraints.top_p` |
-| `"image"`     | `ImageModel`     | `pricing.generation`, `pricing.resolutions`, `constraints.aspectRatios`, `constraints.resolutions`, `supportsWebSearch`                                                 |
-| `"video"`     | `VideoModel`     | `constraints.resolutions`, `constraints.durations`, `constraints.aspect_ratios`, `model_sets`                                                                           |
-| `"inpaint"`   | `InpaintModel`   | `pricing.generation`, `constraints.aspectRatios`, `constraints.combineImages`                                                                                           |
-| `"embedding"` | `EmbeddingModel` | `pricing.input`, `pricing.output`                                                                                                                                       |
-| `"tts"`       | `TtsModel`       | `pricing.input`, `voices`                                                                                                                                               |
-| `"asr"`       | `AsrModel`       | `pricing.per_audio_second`                                                                                                                                              |
-| `"upscale"`   | `UpscaleModel`   | `pricing.generation`                                                                                                                                                    |
-| `"rerank"`    | `RerankModel`    | Same fields as `TextModel`                                                                                                                                              |
+| Type          | Interface        | Key Fields                                                                                                                                                                                                                           |
+| ------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `"text"`      | `TextModel`      | `pricing.prompt`, `pricing.completion`, `pricing.cache_input`, `pricing.cache_write`, `context_length?`, `capabilities`, `constraints.temperature`, `constraints.top_p`                                                              |
+| `"image"`     | `ImageModel`     | `pricing.generation`, `pricing.resolutions`, `pricing.prompt?`, `pricing.completion?`, `pricing.cache_input?`, `pricing.cache_write?`, `context_length?`, `constraints.aspectRatios`, `constraints.resolutions`, `supportsWebSearch` |
+| `"video"`     | `VideoModel`     | `constraints.resolutions`, `constraints.durations`, `constraints.aspect_ratios`, `model_sets`                                                                                                                                        |
+| `"inpaint"`   | `InpaintModel`   | `pricing.generation`, `constraints.aspectRatios`, `constraints.combineImages`                                                                                                                                                        |
+| `"embedding"` | `EmbeddingModel` | `pricing.input`, `pricing.output`                                                                                                                                                                                                    |
+| `"tts"`       | `TtsModel`       | `pricing.input`, `pricing.cache_input?`, `context_length?`, `voices`                                                                                                                                                                 |
+| `"asr"`       | `AsrModel`       | `pricing.per_audio_second`                                                                                                                                                                                                           |
+| `"upscale"`   | `UpscaleModel`   | `pricing.generation`                                                                                                                                                                                                                 |
+| `"rerank"`    | `RerankModel`    | Same fields as `TextModel`                                                                                                                                                                                                           |
 
 The union type `AnyModel` represents any of the above.
 
 > **Cache pricing field aliases:** `normalizeTextModel` accepts both `pricing.cache_input` / `pricing.cache_write` (Venice, many providers) and OpenRouter's `pricing.input_cache_read` / `pricing.input_cache_write`. Whichever pair is present is resolved into `TextPricing.cache_input` and `TextPricing.cache_write`.
 >
 > **`context_length` is `number | undefined`** — missing sources return `undefined` rather than a `0` sentinel. Branch on `model.context_length != null && model.context_length > 0` when reading.
+>
+> **Per-token prices and context length on image and TTS models:** `ImageModel` has the optional fields `context_length`, `pricing.prompt`, `pricing.completion`, `pricing.cache_input` and `pricing.cache_write`. `TtsModel` has the optional fields `context_length` and `pricing.cache_input`. They are read the way `normalizeTextModel` reads them, in the same units, and only when the provider sends them. Otherwise they are `undefined`. A Vercel AI Gateway or Together AI `input`/`output` price is never read as `pricing.prompt`/`pricing.completion` on an image model. The tooltip shows each of these values that is set, and the row shows the context length.
 
 #### `TextCapabilities` fields
 

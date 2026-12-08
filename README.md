@@ -1,6 +1,6 @@
 # open-model-selector
 
-[![npm version](https://img.shields.io/npm/v/open-model-selector)](https://www.npmjs.com/package/open-model-selector) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT) [![TypeScript](https://img.shields.io/badge/TypeScript-5.9-blue.svg)](https://www.typescriptlang.org/)
+[![npm version](https://img.shields.io/npm/v/open-model-selector)](https://www.npmjs.com/package/open-model-selector) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT) [![TypeScript](https://img.shields.io/badge/TypeScript-6.0-blue.svg)](https://www.typescriptlang.org/)
 
 ### An accessible, themeable React model-selector combobox for any OpenAI-compatible API — with first-class [Venice.ai](https://venice.ai) support.
 
@@ -230,11 +230,13 @@ function App() {
       />
       <ImageModelSelector
         baseUrl="https://api.venice.ai/api/v1"
+        queryParams={{ type: 'all' }}
         value={model}
         onChange={(id) => setModel(id)}
       />
       <VideoModelSelector
         baseUrl="https://api.venice.ai/api/v1"
+        queryParams={{ type: 'all' }}
         value={model}
         onChange={(id) => setModel(id)}
       />
@@ -243,6 +245,8 @@ function App() {
 }
 ```
 
+> Venice returns only text models unless you pass `queryParams={{ type: 'all' }}`, so `ImageModelSelector` and `VideoModelSelector` need it (see [Query Parameters](#query-parameters)).
+>
 > These are convenience wrappers that pass `type="text"`, `type="image"`, or `type="video"` respectively. All three forward `ref` to the root `<div>`, just like `<ModelSelector>`.
 
 ---
@@ -706,7 +710,7 @@ const imageModel = normalizeImageModel(rawApiObject) // → ImageModel
 
 > Text aliases (Tier 5) are checked **after** the ID heuristic (Tier 4) so that e.g. Mistral's `mistral-embed` (type: `"base"`) still gets classified as `"embedding"` via its model ID rather than being swallowed by the `"base"`→`"text"` alias.
 
-**`TYPE_ALIASES`** maps provider-specific type vocabulary to canonical `ModelType` values:
+**`TYPE_ALIASES`** maps provider-specific type vocabulary to canonical `ModelType` values. It is exported for inspection:
 
 ```ts
 import { TYPE_ALIASES } from 'open-model-selector/utils'
@@ -723,6 +727,27 @@ import { TYPE_ALIASES } from 'open-model-selector/utils'
 // }
 ```
 
+`TYPE_ALIASES` is exported for inspection. Treat it as read-only. The `open-model-selector` and `open-model-selector/utils` entries each bundle their own copy, so mutating the one imported from `/utils` has no effect on `<ModelSelector>`, and mutating the one from the main entry changes classification for the whole app as a global side effect that is not a supported API and can break in any release. To classify a provider's own type values, wrap the normalizer and translate the type before the built-in normalizer runs:
+
+```tsx
+import { ModelSelector, defaultModelNormalizer } from 'open-model-selector'
+import type { ModelNormalizer } from 'open-model-selector'
+
+const speechTypes: Record<string, string> = { speech: 'tts', dictation: 'asr' }
+
+const normalizer: ModelNormalizer = (raw) => {
+  const type =
+    typeof raw.type === 'string' && Object.hasOwn(speechTypes, raw.type)
+      ? speechTypes[raw.type]
+      : undefined
+  return defaultModelNormalizer(type ? { ...raw, type } : raw)
+}
+
+export const Picker = () => (
+  <ModelSelector baseUrl="https://my-api.com/v1" normalizer={normalizer} />
+)
+```
+
 **`inferTypeFromId`** uses heuristic pattern matching on a model's ID string (Tier 4). This is how `defaultModelNormalizer` classifies models from providers that don't include an explicit `type` field (e.g., OpenAI, Nvidia):
 
 ```ts
@@ -735,7 +760,7 @@ inferTypeFromId('mixedbread-ai/mxbai-rerank-large-v2') // "rerank"
 inferTypeFromId('gpt-6.2-sol') // undefined (no match → caller defaults to "text")
 ```
 
-`MODEL_ID_TYPE_PATTERNS` is the `Array<[RegExp, ModelType]>` used internally. It's exported so you can inspect the built-in rules or extend them for custom providers.
+`MODEL_ID_TYPE_PATTERNS` is the `Array<[RegExp, ModelType]>` used internally. It is exported so you can inspect the built-in rules. As with `TYPE_ALIASES`, it is not a supported extension point: the `/utils` copy does not reach the component, and mutating the main-entry copy is a global side effect. To handle a custom provider, wrap the normalizer as shown above.
 
 #### Low-Level Helpers
 

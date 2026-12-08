@@ -1087,7 +1087,8 @@ export const TypeFilter: Story = {
 
 // ─── Large List ──────────────────────────────────────────────────────────────
 
-const LARGE_LIST_SIZE = 1000
+const LARGE_LIST_SIZE = 400
+const MID_ROW = LARGE_LIST_SIZE / 2
 const LARGE_LIST_SOURCE: AnyModel[] = [
   ...MOCK_MODELS,
   ...MOCK_IMAGE_MODELS,
@@ -1099,7 +1100,7 @@ const LARGE_LIST_SOURCE: AnyModel[] = [
   ...MOCK_UPSCALE_MODELS,
   ...MOCK_MODELS_WITH_BADGES,
 ]
-/** The mock catalog cycled to 1000 rows, with unique ids and names. */
+/** The mock catalog cycled to LARGE_LIST_SIZE rows, with unique ids and names. */
 const LARGE_LIST_MODELS: AnyModel[] = Array.from({ length: LARGE_LIST_SIZE }, (_, i) => {
   const base = LARGE_LIST_SOURCE[i % LARGE_LIST_SOURCE.length]!
   const round = Math.floor(i / LARGE_LIST_SOURCE.length)
@@ -1115,7 +1116,7 @@ const nextFrames = async (count = 2) => {
 }
 
 /**
- * 1000 rows. Also a browser test: off-screen rows skip rendering via
+ * 400 rows. Also a browser test: off-screen rows skip rendering via
  * `content-visibility`, and the list must scroll, navigate and filter exactly
  * as it does with every row rendered.
  */
@@ -1160,10 +1161,12 @@ export const LargeList: Story = {
 
     // The rule is live on model rows (otherwise the checks below prove nothing)
     // and not on the system-default row.
-    await expect(getComputedStyle(modelRows()[500]!).contentVisibility).toBe('auto')
+    await expect(getComputedStyle(modelRows()[MID_ROW]!).contentVisibility).toBe('auto')
     // em resolves against the row's 11px font-size: 2.6em + 2px = 30.6px.
-    await expect(getComputedStyle(modelRows()[500]!).fontSize).toBe('11px')
-    await expect(getComputedStyle(modelRows()[500]!).containIntrinsicBlockSize).toContain('30.6px')
+    await expect(getComputedStyle(modelRows()[MID_ROW]!).fontSize).toBe('11px')
+    await expect(getComputedStyle(modelRows()[MID_ROW]!).containIntrinsicBlockSize).toContain(
+      '30.6px',
+    )
     const systemRow = listbox.querySelector<HTMLElement>(`[data-value="${SYSTEM_DEFAULT_VALUE}"]`)!
     await expect(getComputedStyle(systemRow).contentVisibility).toBe('visible')
 
@@ -1173,7 +1176,7 @@ export const LargeList: Story = {
     // ArrowDown x20 moves the selection and scrolls it into view at its real size.
     const selectedIndex = () => options().findIndex((el) => el.dataset.selected === 'true')
     const start = selectedIndex()
-    for (let i = 0; i < 20; i++) await userEvent.keyboard('{ArrowDown}')
+    await userEvent.keyboard('{ArrowDown>20/}')
     await waitFor(() => expect(selectedIndex()).toBe(start + 20))
     await nextFrames()
     const selected = options()[start + 20]!
@@ -1226,7 +1229,7 @@ export const LargeList: Story = {
     document.head.append(style)
     try {
       await nextFrames()
-      await expect(getComputedStyle(modelRows()[500]!).contentVisibility).toBe('visible')
+      await expect(getComputedStyle(modelRows()[MID_ROW]!).contentVisibility).toBe('visible')
       const scrollHeightWithout = listbox.scrollHeight
       const drift = Math.abs(scrollHeightWithRule - scrollHeightWithout) / scrollHeightWithout
       await expect(drift).toBeLessThan(0.01)

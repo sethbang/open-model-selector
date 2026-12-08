@@ -728,7 +728,7 @@ import { TYPE_ALIASES } from 'open-model-selector/utils'
 ```ts
 import { inferTypeFromId, MODEL_ID_TYPE_PATTERNS } from 'open-model-selector/utils'
 
-inferTypeFromId('flux-3-1-image') // "image"
+inferTypeFromId('text-embedding-3-large') // "embedding"
 inferTypeFromId('gpt-image-2.6-flare') // "image"
 inferTypeFromId('whisper-large-v3-turbo') // "asr"
 inferTypeFromId('mixedbread-ai/mxbai-rerank-large-v2') // "rerank"

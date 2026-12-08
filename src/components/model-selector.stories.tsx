@@ -226,7 +226,7 @@ const MOCK_IMAGE_MODELS: ImageModel[] = [
 const MOCK_VIDEO_MODELS: VideoModel[] = [
   {
     id: 'wan-3-0-pro-text-to-video',
-    name: 'Wan 3.0 Pro',
+    name: 'Wan 3.0 Pro (Text to Video)',
     provider: 'venice.ai',
     created: 1788825600,
     type: 'video',
@@ -242,7 +242,7 @@ const MOCK_VIDEO_MODELS: VideoModel[] = [
   },
   {
     id: 'wan-3-0-pro-image-to-video',
-    name: 'Wan 3.0 Pro',
+    name: 'Wan 3.0 Pro (Image to Video)',
     provider: 'venice.ai',
     created: 1788825600,
     type: 'video',
@@ -482,6 +482,9 @@ const MOCK_MODELS_WITH_BADGES: TextModel[] = [
 
 // --- Models with deprecation ---
 
+/** About six months from now, so the deprecating row never slips into the past. */
+const FUTURE_DEPRECATION_DATE = new Date(Date.now() + 182 * 24 * 60 * 60 * 1000).toISOString()
+
 const MOCK_DEPRECATED_TEXT_MODELS: TextModel[] = [
   ...MOCK_MODELS.slice(0, 3),
   {
@@ -497,7 +500,8 @@ const MOCK_DEPRECATED_TEXT_MODELS: TextModel[] = [
     deprecation: { date: '2025-12-01T00:00:00.000Z' },
   },
   {
-    // Venice schedules GPT-5.3 Codex for removal on 2027-04-01 (replacement: GPT-6 Sol).
+    // Real model; Venice retires it on 2027-04-01. The date here is relative to now so
+    // the row always shows as deprecating rather than deprecated.
     id: 'openai-gpt-53-codex',
     name: 'GPT-5.3 Codex',
     provider: 'venice.ai',
@@ -507,7 +511,7 @@ const MOCK_DEPRECATED_TEXT_MODELS: TextModel[] = [
     is_favorite: false,
     description: 'Scheduled for deprecation — migrate to a newer model.',
     pricing: { prompt: 0.00000175, completion: 0.000014 },
-    deprecation: { date: '2027-04-01T00:00:00.000Z' },
+    deprecation: { date: FUTURE_DEPRECATION_DATE },
   },
 ]
 

@@ -316,7 +316,7 @@ export const OpenRouterAllTypes: Story = createProviderStory('openrouter', { sho
 /** OpenRouter — Text models only. */
 export const OpenRouterTextModels: Story = createProviderStory('openrouter', { type: 'text' })
 
-/** OpenRouter — Image models only. Image-only `architecture.output_modalities` would classify as image; today the `*-image-preview` models are detected by ID instead. */
+/** OpenRouter — Image models only. Today these are the `*-image-preview` models, detected by ID. */
 export const OpenRouterImageModels: Story = createProviderStory('openrouter', { type: 'image' })
 
 // ─── Helicone ────────────────────────────────────────────────────────────────
@@ -342,7 +342,7 @@ export const VercelImageModels: Story = createProviderStory('vercel', { type: 'i
 
 // ─── Together AI ─────────────────────────────────────────────────────────────
 
-/** Together AI — All models. Requires API key. ~274 models with explicit `type` field (chat/image/video/audio/embedding). */
+/** Together AI — All models. Requires API key. ~274 models with explicit `type` field (chat/image/video/audio/transcribe/embedding/rerank). */
 export const TogetherAllTypes: Story = createProviderStory('together', { showDetail: true })
 
 /** Together AI — Text models only. */

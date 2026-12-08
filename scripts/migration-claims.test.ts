@@ -204,6 +204,46 @@ describe('model-types', () => {
     }
   })
 
+  it('a synthetic OpenRouter text+image model with an -image id loses its price and context in 0.5.0 and gets them back through the wrapper', () => {
+    const { normalizer } = loadSnippet('model-types-keep') as {
+      normalizer: (raw: Record<string, unknown>) => AnyModel
+    }
+    const raw = {
+      id: 'acme/foo-image',
+      context_length: 32768,
+      architecture: { output_modalities: ['image', 'text'] },
+      pricing: { prompt: '0.000002', completion: '0.00001' },
+    }
+    const now = defaultModelNormalizer(raw) as unknown as {
+      type: string
+      context_length?: number
+      pricing?: { prompt?: number; completion?: number }
+    }
+    expect(now.type).toBe('image')
+    expect(now.pricing?.prompt).toBeUndefined()
+    expect(now.pricing?.completion).toBeUndefined()
+    expect(now.context_length).toBeUndefined()
+    const old = normalizer(raw) as unknown as typeof now
+    expect(old.type).toBe('text')
+    expect(old.pricing?.prompt).toBe(0.000002)
+    expect(old.context_length).toBe(32768)
+  })
+
+  it('the loss check in "Am I affected?" lists a model that leaves text with a price', () => {
+    const { modelsThatLoseData } = loadSnippet('model-types-loss-check') as {
+      modelsThatLoseData: (items: Array<Record<string, unknown>>) => string[]
+    }
+    const items = [
+      {
+        id: 'acme/foo-image',
+        architecture: { output_modalities: ['image', 'text'] },
+        pricing: { prompt: '0.000002' },
+      },
+      { id: 'acme/plain-chat', context_length: 1000, pricing: { prompt: '0.000002' } },
+    ]
+    expect(modelsThatLoseData(items)).toEqual(['acme/foo-image'])
+  })
+
   it('the wrapper shows no price for speech and transcription models priced per character or per second, as 0.4.x', () => {
     const { normalizer } = loadSnippet('model-types-keep') as {
       normalizer: (raw: Record<string, unknown>) => AnyModel

@@ -49,7 +49,13 @@ The rules behind the table apply to every provider:
 - An ID containing the word `transcribe` resolves to `asr`.
 - `video` followed by `-detector` in an ID no longer resolves to `video`.
 
-A moved model shows the fields of its new type. A model that leaves `text` no longer shows a per-token price or a context length in its row. A TTS model that Vercel AI Gateway prices per token shows its input price, as described in [Prices for Vercel AI Gateway and Together AI](#prices).
+A moved model shows the fields of its new type. A model that leaves `text` loses its per-token prices (`pricing.prompt`, `pricing.completion` and the cache prices) and its `context_length` from the model object itself, because the image and TTS normalizers do not read them. The row and the tooltip stop showing them, and your code reads `undefined`. These groups lose them:
+
+- OpenRouter models with image output whose ID contains `-image`, such as `openai/gpt-5-image`.
+- Vercel AI Gateway Gemini image models, such as `google/gemini-3-pro-image`. They lose `context_length` and `pricing.cache_input`.
+- Groq Orpheus speech models, such as `canopylabs/orpheus-v1-english`. They lose `pricing.cache_input` and `context_length`.
+
+A TTS model that Vercel AI Gateway prices per token shows its input price, as described in [Prices for Vercel AI Gateway and Together AI](#prices).
 
 These models keep the type 0.4.x gave them: models whose kind has no built-in type (Vercel `evaluation`, `realtime` and `extraction`, Venice `music` and `decision`, Mistral OCR, Google Lyria), and models with `text` and `image` output, no image ID and an ID that matches no other type pattern, such as `openrouter/auto`.
 
@@ -66,13 +72,35 @@ grep -rnE 'type="text"|TextModelSelector|\.type === .text.' src
 
 If it prints nothing, no model leaves your lists, except `nvidia/ai-synthetic-video-detector`, which leaves `video` lists. Lists filtered to `image`, `asr` or `tts`, such as `<ImageModelSelector>`, gain the moved models, and a list without a type filter shows the moved models with their new type badge and row details.
 
+Your code is also affected when it reads `pricing` or `context_length` from models that are not `text`. To find the models that lose a price or a context length, run this on the raw items of your `/models` response. It lists every model whose type is not `text` and whose raw item has `pricing.prompt`, `pricing.completion` or `context_length`:
+
+<!-- snippet: model-types-loss-check -->
+
+```ts
+import { defaultModelNormalizer } from 'open-model-selector/utils'
+
+export function modelsThatLoseData(items: Array<Record<string, unknown>>): string[] {
+  return items
+    .filter((raw) => {
+      if (defaultModelNormalizer(raw).type === 'text') return false
+      const pricing = (raw.pricing ?? {}) as { prompt?: unknown; completion?: unknown }
+      return (
+        pricing.prompt !== undefined ||
+        pricing.completion !== undefined ||
+        raw.context_length !== undefined
+      )
+    })
+    .map((raw) => String(raw.id))
+}
+```
+
 ### What to do
 
 Nothing, unless a saved `value` points at a moved model. With `type="text"` or `<TextModelSelector>`, that value now shows the placeholder, because the model is no longer in the list. Clear the saved value and let the user pick again, or show that model in a selector without `type="text"`.
 
 ### Keep the old behaviour
 
-Pass this normalizer as the `normalizer` prop of `<ModelSelector>` or `useModels`. It turns every moved model back into a `text` model. It does not turn `nvidia/ai-synthetic-video-detector` back into a `video` model.
+Pass this normalizer as the `normalizer` prop of `<ModelSelector>` or `useModels`. It turns every moved model back into a `text` model, and it restores the per-token prices and the context length these models lost, because the `text` normalizer reads them again. It does not turn `nvidia/ai-synthetic-video-detector` back into a `video` model.
 
 <!-- snippet: model-types-keep -->
 
@@ -438,6 +466,9 @@ These prices are still not read in 0.5.0, so those models keep `undefined` price
 - Vercel AI Gateway transcription priced per second (`transcription_duration_cost_per_second`).
 - Vercel AI Gateway flat image prices (`pricing.image`).
 - Vercel AI Gateway image and transcription models priced per token (`input`/`output` on an `image` or `asr` model).
+
+Models that 0.5.0 moved from `text` to `image` or `tts` also lose the per-token prices 0.4.x showed for them, and their context length. See [Model types](#model-types).
+
 - Together AI per-megapixel image prices (`image_pixel.price_per_megapixel`).
 - Together AI example image prices (`example_price`), transcription prices (`transcribe.price_per_minute`) and audio `input`, whose unit is unknown.
 - Groq Orpheus speech `prompt`, which is per character.

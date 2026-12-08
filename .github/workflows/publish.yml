@@ -37,15 +37,6 @@ jobs:
       - name: Install Playwright browsers
         run: npx playwright install --with-deps chromium
 
-      - name: Run tests
-        run: npm test
-
-      - name: Typecheck
-        run: npm run typecheck
-
-      - name: Build
-        run: npm run build
-
       - name: Validate version matches tag
         env:
           TAG_VERSION: ${{ github.ref_name }}

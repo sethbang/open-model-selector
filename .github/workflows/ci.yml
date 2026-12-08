@@ -53,6 +53,9 @@ jobs:
       - name: Check MIGRATION.md snippets
         run: npm run check:migration
 
+      - name: Check the ESM build runs without process
+        run: npm run check:esm
+
       - name: Bundle size
         if: matrix.node-version == '24' && matrix.react-version == 19
         run: npm run perf:size
@@ -92,6 +95,9 @@ jobs:
       - name: Build
         run: npm run build
 
+      - name: Check the ESM build runs without process
+        run: npm run check:esm
+
   # Deliberate early-warning / informational leg, NOT a release gate. It installs
   # @latest peers, which may be a major outside the declared `^1` ranges
   # (e.g. cmdk, radix), so a failure here signals upcoming work, not a broken release.
@@ -120,3 +126,6 @@ jobs:
 
       - name: Build
         run: npm run build
+
+      - name: Check the ESM build runs without process
+        run: npm run check:esm

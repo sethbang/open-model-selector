@@ -121,6 +121,24 @@ export default [
     },
   },
   {
+    // Node ESM scripts (run directly by Node, not bundled).
+    files: ['scripts/**/*.mjs'],
+    languageOptions: {
+      sourceType: 'module',
+      globals: {
+        process: 'readonly',
+        console: 'readonly',
+        setTimeout: 'readonly',
+        clearTimeout: 'readonly',
+        queueMicrotask: 'readonly',
+        Buffer: 'readonly',
+        TextEncoder: 'readonly',
+        TextDecoder: 'readonly',
+        MessageChannel: 'readonly',
+      },
+    },
+  },
+  {
     // Perf harness page (browser, built by Vite; never part of the package).
     files: ['perf/harness/**/*.{ts,tsx}'],
     plugins: {
@@ -168,8 +186,8 @@ export default [
     },
   },
   {
-    // Perf dataset generator, harness build script and Node ESM scripts.
-    files: ['perf/data/**/*.mjs', 'perf/harness/**/*.mjs', 'scripts/**/*.mjs'],
+    // Perf dataset generator and harness build script.
+    files: ['perf/data/**/*.mjs', 'perf/harness/**/*.mjs'],
     languageOptions: {
       sourceType: 'module',
       globals: { process: 'readonly', console: 'readonly' },

@@ -1,6 +1,6 @@
 import type { TextModel } from '../../types'
 import { extractBaseFields, toNum, toBool, toStr } from './base'
-import { hasNonTokenUnit, readInputOutputPricing, toPrice } from './pricing'
+import { hasNonTokenUnit, perMillionUsd, readInputOutputPricing, toPrice } from './pricing'
 
 /** Normalize a raw API response object into a TextModel. */
 export function normalizeTextModel(raw: Record<string, unknown>): TextModel {
@@ -24,7 +24,11 @@ export function normalizeTextModel(raw: Record<string, unknown>): TextModel {
   // 6. fallback to empty
   // A negative price (OpenRouter's -1 for "unknown or variable") is unknown.
   // A pricing object priced per character, second or minute gives no per-token price.
-  const rawPricing = raw.pricing as Record<string, unknown> | undefined
+  // A `pricing` that is not an object (a string, number or array) is ignored.
+  const rawPricing =
+    raw.pricing !== null && typeof raw.pricing === 'object' && !Array.isArray(raw.pricing)
+      ? (raw.pricing as Record<string, unknown>)
+      : undefined
   const metaPricing = (raw.metadata as Record<string, unknown> | undefined)?.pricing as
     Record<string, unknown> | undefined
   const costPricing = raw.cost as Record<string, unknown> | undefined
@@ -53,14 +57,10 @@ export function normalizeTextModel(raw: Record<string, unknown>): TextModel {
     completion = toPrice(costPricing.completion)
   } else if (specPricing) {
     // Venice format: spec.pricing.input.usd / spec.pricing.output.usd (per-million-token)
-    const input = specPricing.input as { usd?: number } | undefined
-    const output = specPricing.output as { usd?: number } | undefined
-    const cacheInput = specPricing.cache_input as { usd?: number } | undefined
-    const cacheWrite = specPricing.cache_write as { usd?: number } | undefined
-    prompt = input?.usd !== undefined ? input.usd / 1_000_000 : undefined
-    completion = output?.usd !== undefined ? output.usd / 1_000_000 : undefined
-    cache_input = cacheInput?.usd !== undefined ? cacheInput.usd / 1_000_000 : undefined
-    cache_write = cacheWrite?.usd !== undefined ? cacheWrite.usd / 1_000_000 : undefined
+    prompt = perMillionUsd(specPricing.input)
+    completion = perMillionUsd(specPricing.output)
+    cache_input = perMillionUsd(specPricing.cache_input)
+    cache_write = perMillionUsd(specPricing.cache_write)
   }
 
   // Capabilities from model_spec.capabilities

@@ -30,7 +30,7 @@ export function toStrArray(v: unknown): string[] | undefined {
  *  This helper checks both locations with model_spec taking priority for Venice-specific fields. */
 export function extractBaseFields(raw: Record<string, unknown>): Omit<BaseModel, 'type'> {
   const spec = raw.model_spec as Record<string, unknown> | undefined
-  const id = (raw.id as string) || (raw.model_id as string) || ''
+  const id = toStr(raw.id) || toStr(raw.model_id) || ''
   if (!id) throw new Error('Model missing required id field')
 
   const provider = explicitProvider(raw) ?? inferProviderFamily(id) ?? ''

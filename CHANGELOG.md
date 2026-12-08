@@ -23,6 +23,8 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   - Groq Orpheus speech `prompt`, which is per character.
 - **An all-zero `input`/`output` price is unknown, not free.** Every price field of that model is `undefined` and shows "—", unless the ID marks the model free (`-free` or `:free`).
 - **A negative price is unknown.** A negative value in a top-level `pricing` object, `metadata.pricing` or `cost`, such as OpenRouter's `-1` for routers whose price varies, now gives `undefined` instead of `-1`. Venice `model_spec.pricing` values are unchanged.
+- **Malformed `/models` items no longer crash the selector.** An image, upscale or ASR price `usd` sent as a string, such as Venice `{ "usd": "0.04" }`, is read as a number; before, rendering that row threw and took down the whole selector. An image `resolutions` entry whose `usd` is `null` or not numeric is left out instead of becoming `0`. A text, embedding or TTS `usd` that is `null` or not numeric gives no price instead of `0` or `NaN`. `id` and `model_id` count only when they are non-empty strings. See [MIGRATION.md](MIGRATION.md#malformed-responses).
+- **A response in which no item can be normalized is an error.** When every item of a non-empty response fails (not an object, the normalizer throws, or no string `id`), `useModels` returns `models: []` and an `error` that names the count, and `<ModelSelector>` shows its error state. An empty response is still an empty list with no error. When only some items fail, development builds log one `Skipped N of M models that could not be normalized.` warning instead of one warning per item. A `responseExtractor` that returns something other than an array is an error.
 
 ## [0.4.0] — 2026-12-08
 

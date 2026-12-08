@@ -259,6 +259,31 @@ describe('ModelSelector', () => {
       })
     })
 
+    it('shows the error state when no item in the response can be normalized', async () => {
+      const fetcher = vi.fn(
+        async () =>
+          new Response(JSON.stringify({ models: [{ name: 'a' }, { name: 'b' }] }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          }),
+      )
+      const user = userEvent.setup()
+
+      render(
+        <ModelSelector baseUrl="https://api.example.com/v1" fetcher={fetcher} onChange={vi.fn()} />,
+      )
+
+      await waitFor(() => {
+        expect(fetcher).toHaveBeenCalled()
+      })
+
+      await user.click(screen.getByRole('combobox'))
+
+      await waitFor(() => {
+        expect(screen.getByRole('alert')).toHaveTextContent('None of the 2 models')
+      })
+    })
+
     it('displays error message when fetch fails', async () => {
       const fetcher = createFailingFetchMock(500, 'Internal Server Error')
       const user = userEvent.setup()

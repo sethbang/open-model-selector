@@ -9,6 +9,7 @@ import { normalizeTtsModel } from './tts'
 import { normalizeAsrModel } from './asr'
 import { normalizeUpscaleModel } from './upscale'
 import { normalizeRerankModel } from './rerank'
+import { toStr } from './base'
 
 // ---- Types ----
 
@@ -71,8 +72,7 @@ export const TYPE_ALIASES: Record<string, ModelType> = {
   // image, video, embedding already match VALID_TYPES directly
 }
 
-const rawId = (raw: Record<string, unknown>): string =>
-  (raw.id as string) ?? (raw.model_id as string) ?? ''
+const rawId = (raw: Record<string, unknown>): string => toStr(raw.id) || toStr(raw.model_id) || ''
 
 /** Returns the first output-modality array found on a raw model:
  *  1. `architecture.output_modalities` (OpenRouter)
@@ -132,10 +132,14 @@ function inferTypeFromModalities(raw: Record<string, unknown>): ModelType | unde
 export function defaultModelNormalizer(raw: Record<string, unknown>): AnyModel {
   const id = rawId(raw)
 
-  const rawType = raw.type as string | undefined
+  const rawType = toStr(raw.type)
 
-  // Resolve alias (if any) — split into text vs non-text for ordering
-  const aliasedType = rawType && rawType in TYPE_ALIASES ? TYPE_ALIASES[rawType] : undefined
+  // Resolve alias (if any) — split into text vs non-text for ordering. Own keys only, so a
+  // type such as "constructor" is not read from Object.prototype.
+  const aliasedType =
+    rawType && Object.prototype.hasOwnProperty.call(TYPE_ALIASES, rawType)
+      ? TYPE_ALIASES[rawType]
+      : undefined
 
   const type: ModelType =
     // 1. Direct match against canonical types (Venice)

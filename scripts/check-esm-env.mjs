@@ -35,7 +35,7 @@ if (!fs.existsSync(dist)) {
 const DEV_WARNINGS = [
   'no `onChange` prop was provided',
   'rendered with no `models` and no `baseUrl`',
-  'Failed to normalize model',
+  'models that could not be normalized',
 ]
 const RENDER_WARNING = DEV_WARNINGS[1]
 

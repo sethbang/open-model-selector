@@ -14,7 +14,7 @@ How to use this file: find each row of the summary table that matches your setup
 | Created dates and "Newest" sorting            | Apps that read `created`       | one line        | [#created-dates](#created-dates)                         |
 | Deprecation dates                             | Apps that hide deprecated rows | none / one line | [#deprecation-dates](#deprecation-dates)                 |
 | Prices for Vercel AI Gateway and Together AI  | Apps that read `pricing`       | none            | [#prices](#prices)                                       |
-| Responses whose items can't be normalized     | Pending.                       | small           | [#malformed-responses](#malformed-responses)             |
+| Responses whose items can't be normalized     | Custom extractors, numeric ids | small           | [#malformed-responses](#malformed-responses)             |
 | Keyboard keys on the sort and filter controls | Tests only                     | none            | [#toolbar-keyboard](#toolbar-keyboard)                   |
 | Text alternatives in model rows               | Tests only                     | one line        | [#row-text-alternatives](#row-text-alternatives)         |
 | Theming the popover and tooltip               | Custom themes                  | small           | [#portal-theming](#portal-theming)                       |
@@ -488,15 +488,86 @@ export function inputPrice(model: AnyModel): number | undefined {
 
 ### What changed
 
-Pending.
+A malformed item in a `/models` response no longer crashes the selector, and a response in which no item can be normalized is now an error.
+
+- A price `usd` sent as a string is read as a number in image `generation`, `upscale` and `resolutions`, upscale `generation` and ASR `per_audio_second`. `{ "generation": { "usd": "0.04" } }` gives `pricing.generation` `0.04`. 0.4.x kept the string, and rendering that row threw `toFixed is not a function`, which crashed the whole selector.
+- A text, embedding or TTS `model_spec.pricing` entry whose `usd` is `null` or not numeric gives `undefined` (unknown). 0.4.x gave `0` for `null`, which showed as free, and `NaN` for a non-numeric value. Numeric strings were already read as numbers there.
+- An image `pricing.resolutions` entry whose `usd` is `null` or not numeric is left out. 0.4.x set `null` to `0` and kept any other value as sent.
+- `id` and `model_id` count only when they are non-empty strings. `{ "id": 42 }` throws `Model missing required id field`; 0.4.x threw a `TypeError` for it. `{ "id": 42, "model_id": "acme-chat-1" }` now gets `id: "acme-chat-1"`; 0.4.x threw.
+- An `owned_by` or `organization` that is not a string gives `provider: ''`. 0.4.x copied an object into `provider`, and React threw when it rendered the row.
+- `useModels`, and `<ModelSelector>` when it fetches from `baseUrl`, count the items that fail. An item fails when it is not an object, when the normalizer throws, or when the normalizer returns a model without a non-empty string `id`. Failed items are skipped.
+- When every item of a non-empty response fails, `models` is `[]` and `error` is set. The message is `None of the 3 models in the response could be normalized. Each item needs a string "id"; pass a responseExtractor or normalizer that provides one.`, with the real count. `<ModelSelector>` shows its error state. 0.4.x returned `models: []` and `error: null`, so the list was empty with no explanation.
+- An empty response, such as `{ "data": [] }`, still gives `models: []` and `error: null`.
+- When some items fail, development builds log one warning for the whole response, such as `[open-model-selector] Skipped 1 of 3 models that could not be normalized.`, followed by the first error. 0.4.x logged one `Failed to normalize model "<id>"` warning per item.
+- A `responseExtractor` that returns something other than an array sets `error` to `Invalid response: responseExtractor must return an array`.
 
 ### Am I affected?
 
-Pending.
+You are affected when any of these is true:
+
+- You pass a custom `responseExtractor` or `normalizer` that drops ids, or returns ids that are not strings.
+- Your provider sends items without a string `id` or `model_id`, such as Cohere, which names each model in `name`. Run this against your endpoint. A number above `0` means you are affected:
+
+```sh
+curl -s "$BASE_URL/models" -H "Authorization: Bearer $API_KEY" \
+  | jq '(if type == "array" then . else (.data // .models // []) end)
+      | map(select(type != "object" or ((.id | type) != "string" and (.model_id | type) != "string")))
+      | length'
+```
+
+- Your tests match the old warning. Run this in your project:
+
+```sh
+grep -rn 'Failed to normalize model' src
+```
+
+If none of these is true, nothing changes for you.
 
 ### What to do
 
-Pending.
+1. When your provider names models in `name` or sends numeric ids, pass a `responseExtractor` that sets a string `id`. Pass it as `<ModelSelector responseExtractor={responseExtractor} />` or `useModels({ responseExtractor })`:
+
+<!-- snippet: malformed-responses-extractor -->
+
+```ts
+import { defaultResponseExtractor } from 'open-model-selector/utils'
+import type { ResponseExtractor } from 'open-model-selector/utils'
+
+export const responseExtractor: ResponseExtractor = (body) =>
+  defaultResponseExtractor(body).map((item) => {
+    if (item === null || typeof item !== 'object' || typeof item.id === 'string') return item
+    if (typeof item.id === 'number') return { ...item, id: String(item.id) }
+    if (typeof item.name === 'string') return { ...item, id: item.name }
+    return item
+  })
+```
+
+2. Make a custom `normalizer` return a model whose `id` is a non-empty string.
+3. Handle `error` from `useModels` the same way as a failed request. `<ModelSelector>` already does.
+4. Replace `Failed to normalize model` in your tests with `Skipped`.
+5. When you call `defaultModelNormalizer` yourself, catch its error per item. It still throws `Model missing required id field` for an item without a string id:
+
+<!-- snippet: malformed-responses-normalize-each -->
+
+```ts
+import { defaultModelNormalizer } from 'open-model-selector/utils'
+import type { AnyModel } from 'open-model-selector/utils'
+
+export function normalizeEach(items: unknown[]): AnyModel[] {
+  const models: AnyModel[] = []
+  for (const raw of items) {
+    if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) continue
+    try {
+      models.push(defaultModelNormalizer(raw as Record<string, unknown>))
+    } catch {
+      // Skip an item that cannot be normalized.
+    }
+  }
+  return models
+}
+```
+
+There is no way back to the 0.4.x results. A string price, a numeric id and an object provider crashed the selector, and restoring them restores that crash.
 
 <a id="toolbar-keyboard"></a>
 

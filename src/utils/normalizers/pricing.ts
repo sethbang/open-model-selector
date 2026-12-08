@@ -7,6 +7,14 @@ export function toPrice(v: unknown): number | undefined {
   return n === undefined || n < 0 ? undefined : n
 }
 
+/** A Venice `model_spec.pricing` entry (`{ usd }`, USD per million tokens) as a per-token
+ *  price, or undefined when the entry or its `usd` is missing or not numeric. */
+export function perMillionUsd(entry: unknown): number | undefined {
+  const usd =
+    entry && typeof entry === 'object' ? toNum((entry as { usd?: unknown }).usd) : undefined
+  return usd === undefined ? undefined : usd / 1_000_000
+}
+
 /** True for Together AI's pricing object, whose `input`/`output` are USD per million tokens.
  *  The unit follows the object's shape, not the value's type: Together sends `hourly` and
  *  `finetune` keys next to `input`/`output`. Any other `input`/`output` object (Vercel AI

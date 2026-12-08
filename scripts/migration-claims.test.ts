@@ -935,7 +935,7 @@ describe('malformed-responses', () => {
       MIGRATION.indexOf('<a id="toolbar-keyboard">'),
     )
     const error =
-      'models in the response could be normalized. Each item needs a string "id"; pass a responseExtractor or normalizer that provides one.'
+      'models in the response could be normalized. Each item needs an "id" (a non-empty string or a finite number), and the normalizer must not throw.'
     expect(hook).toContain(`None of the \${total} ${error}`)
     expect(section).toContain(`None of the 3 ${error}`)
     expect(hook).toContain('models that could not be normalized.`')

@@ -78,7 +78,7 @@ function renderSharedBadges(model: AnyModel) {
 }
 
 function renderTextContent(model: AnyModel) {
-  if (model.type !== 'text') return null
+  if (model.type !== 'text' && model.type !== 'rerank') return null
   const caps = model.capabilities
   const capPills: React.ReactNode[] = []
   if (caps?.supportsVision)
@@ -417,6 +417,7 @@ function renderUpscaleContent(model: AnyModel) {
 function renderTooltipContent(model: AnyModel) {
   switch (model.type) {
     case 'text':
+    case 'rerank':
       return renderTextContent(model)
     case 'image':
       return renderImageContent(model)

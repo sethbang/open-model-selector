@@ -46,7 +46,7 @@ If you add a new JS entry to the main tsup config, verify the banner ends up in 
 The public-facing flow is `fetch /models` → `responseExtractor` → `normalizer` per item → `AnyModel[]`. Both are pluggable via `<ModelSelector>` / `useModels` props.
 
 - `defaultResponseExtractor` handles `{ data: [...] }`, `{ models: [...] }`, or a top-level array.
-- `defaultModelNormalizer` in `src/utils/normalizers/index.ts` dispatches to per-type normalizers (`normalizeTextModel`, `normalizeImageModel`, …) using a **6-tier type resolution** (commented in-file): canonical `raw.type` → non-text alias in `TYPE_ALIASES` → OpenRouter `architecture.output_modalities` → `inferTypeFromId` regex match (`src/utils/normalizers/type-inference.ts`) → text-aliased type (`chat`/`language`/`base`/`moderation`/`rerank` → `text`) → default `text`.
+- `defaultModelNormalizer` in `src/utils/normalizers/index.ts` dispatches to per-type normalizers (`normalizeTextModel`, `normalizeImageModel`, …) using a **6-tier type resolution** (commented in-file): canonical `raw.type` → non-text alias in `TYPE_ALIASES` → OpenRouter `architecture.output_modalities` → `inferTypeFromId` regex match (`src/utils/normalizers/type-inference.ts`) → text-aliased type (`chat`/`language`/`base`/`moderation` → `text`; `rerank`/`reranking` are non-text aliases resolving to the built-in `rerank` type) → default `text`.
 - Tier ordering is load-bearing: text aliases resolve _after_ the ID heuristic so e.g. Mistral's `mistral-embed` (whose `type` is `"base"`) is still classified as `embedding` via its ID rather than being swallowed by the `base`→`text` alias.
 
 ### Venice `model_spec` flattening

@@ -11,6 +11,7 @@ import type {
   TtsModel,
   AsrModel,
   UpscaleModel,
+  RerankModel,
 } from '../types'
 
 // --- Test Fixtures ---
@@ -217,6 +218,29 @@ describe('ModelTooltip', () => {
         </ModelTooltip>,
       )
       expect(screen.queryByText(textModel.name)).not.toBeInTheDocument()
+    })
+
+    it('rerank tooltip shows the same price and context length as the equivalent text model', async () => {
+      const rerankModel: RerankModel = { ...textModel, type: 'rerank' }
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+      const { baseElement } = render(
+        <ModelTooltip model={textModel}>
+          <span data-testid="tooltip-trigger">trigger</span>
+        </ModelTooltip>,
+      )
+      await showTooltip(user)
+      const textContent = baseElement.querySelector('[role="tooltip"]')?.textContent
+      cleanup()
+      const second = render(
+        <ModelTooltip model={rerankModel}>
+          <span data-testid="tooltip-trigger">trigger</span>
+        </ModelTooltip>,
+      )
+      await showTooltip(user)
+      const rerankContent = second.baseElement.querySelector('[role="tooltip"]')?.textContent
+      expect(textContent).toContain('Context')
+      expect(textContent).toContain('/ 1M')
+      expect(rerankContent).toBe(textContent)
     })
 
     it('shows tooltip content after pointer enter + delay', async () => {

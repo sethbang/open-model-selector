@@ -46,6 +46,7 @@ export type {
   AsrModel,
   AsrPricing,
   UpscaleModel,
+  RerankModel,
   UpscalePricing,
 } from './types'
 
@@ -69,6 +70,7 @@ export {
   normalizeTtsModel,
   normalizeAsrModel,
   normalizeUpscaleModel,
+  normalizeRerankModel,
 } from './utils/normalizers/index'
 
 export type { ModelNormalizer, ResponseExtractor } from './utils/normalizers/index'

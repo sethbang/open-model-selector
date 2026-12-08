@@ -56,7 +56,7 @@ function renderInlineMeta(model: AnyModel): React.ReactNode {
     </span>,
   )
 
-  if (model.type === 'text') {
+  if (model.type === 'text' || model.type === 'rerank') {
     if (model.context_length != null && model.context_length > 0) {
       parts.push(<span key="sep-ctx" className="oms-item-meta-separator" />)
       parts.push(<span key="ctx">{formatContextLength(model.context_length)}</span>)

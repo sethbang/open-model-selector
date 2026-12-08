@@ -669,9 +669,37 @@ describe('useModels', () => {
     expect(result.current.models).toEqual([])
     expect(result.current.error).toBeInstanceOf(Error)
     expect(result.current.error!.message).toBe(
-      'None of the 3 models in the response could be normalized. Each item needs a string "id"; pass a responseExtractor or normalizer that provides one.',
+      'None of the 3 models in the response could be normalized. Each item needs an "id" (a non-empty string or a finite number), and the normalizer must not throw.',
     )
-    expect(warnSpy).not.toHaveBeenCalled()
+    expect(warnSpy).toHaveBeenCalledTimes(1)
+    expect(warnSpy.mock.calls[0][1]).toBeInstanceOf(Error)
+    warnSpy.mockRestore()
+  })
+
+  it('useModels logs the original error when a custom normalizer throws on every item', async () => {
+    const fetcher = createFetchMock([{ id: 'acme-a' }, { id: 'acme-b' }])
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const thrown = new TypeError("Cannot read properties of undefined (reading 'prompt')")
+    const normalizer = () => {
+      throw thrown
+    }
+
+    const { result } = renderHook(() =>
+      useModels({ baseUrl: 'https://api.example.com/v1', fetcher, normalizer }),
+    )
+
+    await waitFor(() => {
+      expect(result.current.loading).toBe(false)
+    })
+
+    expect(result.current.models).toEqual([])
+    expect(result.current.error).toBeInstanceOf(Error)
+    expect(result.current.error!.message).toMatch(/^None of the 2 models/)
+    expect(result.current.error!.message).not.toContain('string "id"')
+    expect(result.current.error!.message).toContain('the normalizer must not throw')
+    expect(warnSpy).toHaveBeenCalledTimes(1)
+    expect(warnSpy.mock.calls[0][1]).toBe(thrown)
+    warnSpy.mockRestore()
   })
 
   it('useModels keeps valid items and warns once with a count', async () => {

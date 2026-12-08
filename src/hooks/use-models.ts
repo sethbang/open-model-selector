@@ -171,8 +171,18 @@ export function useModels(props: UseModelsProps): UseModelsResult {
 
         const total = rawModels.length
         if (total > 0 && failed === total) {
+          try {
+            if (process.env.NODE_ENV !== 'production') {
+              console.warn(
+                `[open-model-selector] None of the ${total} models could be normalized.`,
+                firstError,
+              )
+            }
+          } catch (guardError) {
+            rethrowUnlessMissingProcess(guardError)
+          }
           throw new Error(
-            `None of the ${total} models in the response could be normalized. Each item needs a string "id"; pass a responseExtractor or normalizer that provides one.`,
+            `None of the ${total} models in the response could be normalized. Each item needs an "id" (a non-empty string or a finite number), and the normalizer must not throw.`,
           )
         }
 

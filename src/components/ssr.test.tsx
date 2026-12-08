@@ -1,3 +1,7 @@
+// @vitest-environment node
+/**
+ * Runs in the node environment so `document` is absent: a true server render.
+ */
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { renderToString } from 'react-dom/server'
 import { ModelSelector } from './model-selector'

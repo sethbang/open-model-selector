@@ -1,6 +1,5 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, cleanup } from '@testing-library/react'
-import { afterEach } from 'vitest'
 import { useStableCallback } from './use-stable-callback'
 
 afterEach(cleanup)

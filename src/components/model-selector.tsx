@@ -436,9 +436,13 @@ export const ModelSelector = React.forwardRef<HTMLDivElement, ModelSelectorProps
     // --- Internal Favorites State (Uncontrolled Fallback) ---
     const [localFavorites, setLocalFavorites] = React.useState<string[]>([])
 
+    // Only the presence of the handler matters, so inline consumer callbacks
+    // don't invalidate the effect or the catalog memo.
+    const externalFavorites = onToggleFavorite != null
+
     // Load favorites from localStorage on mount (only if no external handler provided)
     React.useEffect(() => {
-      if (!onToggleFavorite && typeof window !== 'undefined') {
+      if (!externalFavorites && typeof window !== 'undefined') {
         try {
           const stored = localStorage.getItem(storageKey)
           if (stored) {
@@ -451,7 +455,7 @@ export const ModelSelector = React.forwardRef<HTMLDivElement, ModelSelectorProps
           // Silent failure for localStorage favorites
         }
       }
-    }, [onToggleFavorite, storageKey])
+    }, [externalFavorites, storageKey])
 
     const handleToggleFavorite = useStableCallback((modelId: string) => {
       if (onToggleFavorite) {
@@ -481,7 +485,7 @@ export const ModelSelector = React.forwardRef<HTMLDivElement, ModelSelectorProps
       models.forEach((m) => map.set(m.id, m))
 
       // Apply local favorites overlay if we're in uncontrolled mode
-      if (!onToggleFavorite) {
+      if (!externalFavorites) {
         const favoritesSet = new Set(localFavorites)
         map.forEach((m) => {
           if (favoritesSet.has(m.id)) {
@@ -530,7 +534,7 @@ export const ModelSelector = React.forwardRef<HTMLDivElement, ModelSelectorProps
       type,
       sortOrder,
       localFavorites,
-      onToggleFavorite,
+      externalFavorites,
       showDeprecated,
       now,
     ])

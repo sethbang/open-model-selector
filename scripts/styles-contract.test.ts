@@ -226,14 +226,21 @@ function hslToRgb(triplet: string): [number, number, number] {
 }
 
 /** WCAG 2 relative luminance. */
-function luminance(triplet: string): number {
-  const [r, g, b] = hslToRgb(triplet).map((c) =>
+function luminance(colour: string): number {
+  const [r, g, b] = channels(colour).map((c) =>
     c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4,
   ) as [number, number, number]
   return 0.2126 * r + 0.7152 * g + 0.0722 * b
 }
 
-/** WCAG 2 contrast ratio between two HSL triplets. */
+/** sRGB channels (0..1) of `rgb(r g b)` or a space-separated HSL triplet. */
+function channels(colour: string): [number, number, number] {
+  const rgb = /^rgb\((\d+) (\d+) (\d+)\)$/.exec(colour)
+  if (rgb) return [Number(rgb[1]) / 255, Number(rgb[2]) / 255, Number(rgb[3]) / 255]
+  return hslToRgb(colour)
+}
+
+/** WCAG 2 contrast ratio between two colours (HSL triplets or `rgb(r g b)`). */
 function contrast(a: string, b: string): number {
   const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [number, number]
   return (hi + 0.05) / (lo + 0.05)
@@ -275,6 +282,33 @@ describe('styles.css colour contrast', () => {
           contrast(v(mode, 'muted-foreground'), v(mode, bg)),
           `${mode} on ${bg}`,
         ).toBeGreaterThanOrEqual(4.5)
+      }
+    }
+  })
+
+  it('the favourite star outline is at least 3:1 on background and on the highlighted row, light and dark', () => {
+    const starColour = (selector: string, atRule: string | null) =>
+      rules
+        .filter((r) => r.atRule === atRule && r.selectors.includes(selector))
+        .flatMap((r) => r.declarations.filter((d) => d.prop === 'color').map((d) => d.value))
+        .at(-1)
+    const light = starColour('.oms-star-filled', null)
+    expect(light).toBeDefined()
+    const darkByMode = {
+      light: [light],
+      dark: [
+        starColour('.oms-star-filled', DARK_MEDIA) ?? light,
+        starColour('.dark .oms-star-filled', null) ?? light,
+      ],
+    }
+    for (const mode of modes) {
+      for (const colour of darkByMode[mode]) {
+        for (const bg of ['background', 'accent']) {
+          expect(
+            contrast(colour!, v(mode, bg)),
+            `${mode} ${colour} on ${bg}`,
+          ).toBeGreaterThanOrEqual(3)
+        }
       }
     }
   })

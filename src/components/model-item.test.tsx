@@ -326,6 +326,7 @@ describe('ModelItem', () => {
       renderModelItem({ ...defaultProps, model: { ...textModel, is_favorite: false } })
       const icon = screen.getByLabelText('Add to favorites').querySelector('svg')
       expect(icon).not.toBeNull()
+      expect(icon).toHaveClass('oms-muted')
       expect(icon!.style.opacity).toBe('')
       expect(icon!.getAttribute('style') ?? '').not.toContain('opacity')
     })

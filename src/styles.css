@@ -560,9 +560,20 @@
     var(--oms-background, var(--oms-d-background))
   ); /* Contrast against selected item */
 }
+/* The outline is yellow-700 in light mode (at least 3:1 on the background
+ * and the highlighted row) and yellow-500 in dark mode, where yellow-700
+ * falls below 3:1 on the highlighted row. */
 .oms-star-filled {
-  color: rgb(234 179 8); /* yellow-500 */
+  color: rgb(161 98 7); /* yellow-700 */
   fill: rgb(250 204 21); /* yellow-400 */
+}
+@media (prefers-color-scheme: dark) {
+  .oms-star-filled {
+    color: rgb(234 179 8); /* yellow-500 */
+  }
+}
+.dark .oms-star-filled {
+  color: rgb(234 179 8); /* yellow-500 */
 }
 
 /* === Multi-type model support === */
@@ -1003,6 +1014,13 @@
  */
 @media (forced-colors: active) {
   .oms-popover-content [cmdk-item][data-selected='true'] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+  .oms-popover-content [cmdk-item][data-disabled='true'] {
+    color: GrayText;
+  }
+  .oms-search-container:focus-within {
     outline: 2px solid Highlight;
     outline-offset: -2px;
   }

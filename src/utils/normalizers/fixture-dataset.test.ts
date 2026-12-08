@@ -6,7 +6,7 @@
  * (pricing drops, junk provider values, created=0/future). Fixes should
  * show up as reviewed snapshot diffs, not be made here.
  */
-import { describe, it, expect } from 'vitest'
+import { afterAll, describe, it, expect, vi } from 'vitest'
 import { defaultModelNormalizer } from './index'
 
 const KNOWN_TYPES = [
@@ -68,6 +68,15 @@ function countBy(models: Array<Record<string, unknown>>, key: string): Record<st
 }
 
 describe('fixture dataset', () => {
+  // Normalizers stamp models without a `created` field with Date.now(). Pin the
+  // clock to the capture date so those stamps don't count as "future" once the
+  // real date moves past it. The datasets are normalized while tests are
+  // collected (below), so the pin has to happen here, not in beforeAll.
+  vi.useFakeTimers({ toFake: ['Date'], now: REFERENCE_SEC * 1000 })
+  afterAll(() => {
+    vi.useRealTimers()
+  })
+
   it('has exactly the expected provider files', () => {
     expect(files.map((f) => modules[f].provider).sort((a, b) => a.localeCompare(b))).toEqual(
       EXPECTED_PROVIDERS,

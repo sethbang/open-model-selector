@@ -25,10 +25,10 @@ describe('provider', () => {
     ]) {
       expect(explicitProvider({ id: 'x', owned_by }), owned_by).toBeUndefined()
       expect(providerOf({ id: 'gpt-4o', owned_by }), owned_by).toBe('openai')
-      expect(providerOf({ id: 'GLM-5.3', owned_by }), owned_by).toBe('')
+      expect(providerOf({ id: 'acme-model-1', owned_by }), owned_by).toBe('')
     }
     expect(providerOf({ id: 'gpt-oss-120b', owned_by: 'no-reply@sambanova.ai' })).toBe('openai')
-    expect(providerOf({ id: 'GLM-5.3', owned_by: 'user@example.com' })).toBe('')
+    expect(providerOf({ id: 'acme-model-1', owned_by: 'user@example.com' })).toBe('')
     // An unusable value is skipped, and the next candidate is tried.
     expect(providerOf({ id: 'x', organization: 'system', owned_by: 'acme' })).toBe('acme')
     // `models/` is a path segment, not a vendor.

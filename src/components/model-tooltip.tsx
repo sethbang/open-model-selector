@@ -86,9 +86,15 @@ function renderSharedBadges(model: AnyModel) {
   return pills.length > 0 ? pills : null
 }
 
+/** The provider badge, or nothing when the provider is unknown (''). */
+function ProviderBadge({ provider }: { provider: string }) {
+  return provider ? <span className="oms-badge oms-badge-outline">{provider}</span> : null
+}
+
 function renderTextContent(model: AnyModel) {
   if (model.type !== 'text' && model.type !== 'rerank') return null
   const caps = model.capabilities
+  const hasContext = model.context_length != null && model.context_length > 0
   const capPills: React.ReactNode[] = []
   if (caps?.supportsVision)
     capPills.push(
@@ -119,14 +125,16 @@ function renderTextContent(model: AnyModel) {
     <>
       {model.description && <p className="oms-text-xs oms-muted">{model.description}</p>}
       {capPills.length > 0 && <div className="oms-tooltip-pills">{capPills}</div>}
-      <div className="oms-flex-row oms-gap-2 oms-flex-wrap">
-        {model.context_length != null && model.context_length > 0 && (
-          <span className="oms-badge oms-badge-secondary">
-            {formatContextLength(model.context_length)} Context
-          </span>
-        )}
-        <span className="oms-badge oms-badge-outline">{model.provider}</span>
-      </div>
+      {(hasContext || model.provider) && (
+        <div className="oms-flex-row oms-gap-2 oms-flex-wrap">
+          {hasContext && (
+            <span className="oms-badge oms-badge-secondary">
+              {formatContextLength(model.context_length ?? 0)} Context
+            </span>
+          )}
+          <ProviderBadge provider={model.provider} />
+        </div>
+      )}
       {model.pricing && (
         <div className="oms-tooltip-section">
           <div className="oms-tooltip-grid">
@@ -163,7 +171,7 @@ function renderImageContent(model: AnyModel) {
   if (model.type !== 'image') return null
   return (
     <>
-      <span className="oms-badge oms-badge-outline">{model.provider}</span>
+      <ProviderBadge provider={model.provider} />
       <div className="oms-tooltip-section">
         <div className="oms-tooltip-grid">
           {model.pricing.resolutions ? (
@@ -244,7 +252,7 @@ function renderVideoContent(model: AnyModel) {
   if (model.type !== 'video') return null
   return (
     <>
-      <span className="oms-badge oms-badge-outline">{model.provider}</span>
+      <ProviderBadge provider={model.provider} />
       {model.constraints && (
         <div className="oms-tooltip-section">
           <div className="oms-tooltip-grid">
@@ -299,7 +307,7 @@ function renderInpaintContent(model: AnyModel) {
   if (model.type !== 'inpaint') return null
   return (
     <>
-      <span className="oms-badge oms-badge-outline">{model.provider}</span>
+      <ProviderBadge provider={model.provider} />
       <div className="oms-tooltip-section">
         <div className="oms-tooltip-grid">
           <span className="oms-tooltip-grid-label">Price:</span>
@@ -336,7 +344,7 @@ function renderEmbeddingContent(model: AnyModel) {
   if (model.type !== 'embedding') return null
   return (
     <>
-      <span className="oms-badge oms-badge-outline">{model.provider}</span>
+      <ProviderBadge provider={model.provider} />
       {(model.pricing.input != null || model.pricing.output != null) && (
         <div className="oms-tooltip-section">
           <div className="oms-tooltip-grid">
@@ -367,7 +375,7 @@ function renderTtsContent(model: AnyModel) {
   if (model.type !== 'tts') return null
   return (
     <>
-      <span className="oms-badge oms-badge-outline">{model.provider}</span>
+      <ProviderBadge provider={model.provider} />
       {model.pricing.input != null && (
         <div className="oms-tooltip-section">
           <div className="oms-tooltip-grid">
@@ -391,7 +399,7 @@ function renderAsrContent(model: AnyModel) {
   if (model.type !== 'asr') return null
   return (
     <>
-      <span className="oms-badge oms-badge-outline">{model.provider}</span>
+      <ProviderBadge provider={model.provider} />
       {model.pricing.per_audio_second != null && (
         <div className="oms-tooltip-section">
           <div className="oms-tooltip-grid">
@@ -410,7 +418,7 @@ function renderUpscaleContent(model: AnyModel) {
   if (model.type !== 'upscale') return null
   return (
     <>
-      <span className="oms-badge oms-badge-outline">{model.provider}</span>
+      <ProviderBadge provider={model.provider} />
       <div className="oms-tooltip-section">
         <div className="oms-tooltip-grid">
           <span className="oms-tooltip-grid-label">Price:</span>

@@ -146,7 +146,7 @@ export const ModelItem = React.memo(function ModelItem({
   return (
     <CommandPrimitive.Item
       value={model.id}
-      keywords={[model.name, model.provider, model.type]}
+      keywords={[model.name, model.provider, model.type].filter(Boolean)}
       onSelect={() => onSelect(model.id)}
       className={itemClass || undefined}
     >

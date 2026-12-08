@@ -134,42 +134,42 @@ export const normalizer: ModelNormalizer = (raw) => {
 3. The `owned_by` field.
 4. The model family, from the exported, read-only `PROVIDER_FAMILIES` table. The ID is matched with a leading `models/` removed.
 
-A value is not usable when it is empty, is `system`, `openai-internal` or `models`, starts with `user-`, `org-` or `acct_` (or `user_`, `org_`, `acct-`), or contains `@`. A usable value is lowercased, and runs of spaces and underscores become `-`.
+A value is not usable when it is empty, is `system`, `openai-internal` or `models`, starts with `user-`, `org-` or `acct_` (or `user_`, `org_`, `acct-`, in any case), or contains `@`. A usable value is lowercased, and runs of spaces and underscores become `-`.
 
-The family table names these providers:
+In 0.5.0 the family table names these providers. Later releases add rows; read `PROVIDER_FAMILIES` for the current list.
 
 | ID starts with                                                                                                                                                 | `provider` |
 | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
 | `gpt-`, `chatgpt-`, `o` and a number (`o1`, `o3-mini`), `dall-e-`, `whisper-`, `tts-1`, `text-embedding-3-`, `text-embedding-ada-`, `omni-moderation-`, `sora` | `openai`   |
 | `gemini-`, `gemma-`, `imagen-`, `veo-`, `lyria-`, `embedding-`, or the ID is `aqa`                                                                             | `google`   |
 
-Examples of the change:
+Examples of the change, with model IDs from the 0.5.0 test catalog:
 
-| Model                                                       | 0.4.x                                  | 0.5.0                  |
-| ----------------------------------------------------------- | -------------------------------------- | ---------------------- |
-| OpenAI `gpt-4o`, `owned_by: "system"`                       | `system`                               | `openai`               |
-| OpenAI `chat-latest`, `owned_by: "system"`                  | `system`                               | `''`                   |
-| OpenAI `ada:ft-…`, `owned_by: "user-…"`                     | `user-…`                               | `''`                   |
-| SambaNova `gpt-oss-120b`, `owned_by` is an email            | the email                              | `openai`               |
-| SambaNova `GLM-5.3`, `owned_by` is an email                 | the email                              | `''`                   |
-| Google AI `models/gemini-2.5-flash`, `owned_by: "google"`   | `models`                               | `google`               |
-| OpenRouter `~anthropic/claude-opus-latest`                  | `~anthropic`                           | `anthropic`            |
-| Cerebras `gpt-oss-120b`, `owned_by: "Cerebras"`             | `Cerebras`                             | `cerebras`             |
-| Groq `owned_by: "OpenAI"`, `owned_by: "SDAIA"`              | `OpenAI`, `SDAIA`                      | `openai`, `sdaia`      |
-| Together `Qwen/QwQ-32B`, `RunDiffusion/…`, `Rundiffusion/…` | `Qwen`, `RunDiffusion`, `Rundiffusion` | `qwen`, `rundiffusion` |
-| `owned_by: "Alibaba Cloud"`                                 | `Alibaba Cloud`                        | `alibaba-cloud`        |
-| No ID prefix, no `owned_by`, no family match                | `Unknown`                              | `''`                   |
+| Model                                                          | 0.4.x                                  | 0.5.0                  |
+| -------------------------------------------------------------- | -------------------------------------- | ---------------------- |
+| OpenAI `gpt-4o`, `owned_by: "system"`                          | `system`                               | `openai`               |
+| OpenAI, no family match (`chat-latest`), `owned_by: "system"`  | `system`                               | `''`                   |
+| OpenAI `ada:ft-…`, `owned_by: "user-…"`                        | `user-…`                               | `''`                   |
+| SambaNova `gpt-oss-120b`, `owned_by` is an email               | the email                              | `openai`               |
+| SambaNova, no family match (`GLM-5.3`), `owned_by` is an email | the email                              | `''`                   |
+| Google AI `models/gemini-2.5-flash`, `owned_by: "google"`      | `models`                               | `google`               |
+| OpenRouter `~anthropic/claude-opus-latest`                     | `~anthropic`                           | `anthropic`            |
+| Cerebras `gpt-oss-120b`, `owned_by: "Cerebras"`                | `Cerebras`                             | `cerebras`             |
+| Groq `owned_by: "OpenAI"`, `owned_by: "SDAIA"`                 | `OpenAI`, `SDAIA`                      | `openai`, `sdaia`      |
+| Together `Qwen/QwQ-32B`, `RunDiffusion/…`, `Rundiffusion/…`    | `Qwen`, `RunDiffusion`, `Rundiffusion` | `qwen`, `rundiffusion` |
+| `owned_by: "Alibaba Cloud"`                                    | `Alibaba Cloud`                        | `alibaba-cloud`        |
+| No ID prefix, no `owned_by`, no family match                   | `Unknown`                              | `''`                   |
 
-In the library's test catalog, 99 OpenAI models and 2 SambaNova models get their provider from the family table, and 7 models get `''`: 5 from OpenAI and 2 from SambaNova.
+In the library's test catalog as shipped with 0.5.0, the family table names the provider of 99 OpenAI models and 2 SambaNova models, and 7 models get `''`: 5 from OpenAI and 2 from SambaNova.
 
-`<ModelSelector>` shows nothing for an empty provider: the trigger drops the `()` after the model name, and the row starts with its next detail, such as the context length.
+`<ModelSelector>` shows nothing for an empty provider: the trigger drops the `()` after the model name, the row starts with its next detail, such as the context length, and the tooltip has no provider badge.
 
 ### Am I affected?
 
 You are affected when your code compares, groups or stores `provider`. Run this in your project:
 
 ```sh
-grep -rnE '\.provider ===|\.provider ==|provider\]|groupBy.*provider|Unknown' src
+grep -rnE "\.provider !?==|switch \(.*provider|provider\]|groupBy.*provider|'Unknown'|\"Unknown\"" src
 ```
 
 If it prints nothing, only the displayed text changes.
@@ -186,7 +186,8 @@ If it prints nothing, only the displayed text changes.
 import { defaultModelNormalizer } from 'open-model-selector/utils'
 import type { ModelNormalizer } from 'open-model-selector/utils'
 
-// Your own families: [pattern tested against the model ID, lowercase provider slug].
+// Your own families: [pattern tested against the model ID without a leading models/,
+// lowercase provider slug].
 const MY_FAMILIES: ReadonlyArray<readonly [RegExp, string]> = [
   [/^glm-/i, 'z-ai'],
   [/^minimax-/i, 'minimax'],
@@ -195,7 +196,8 @@ const MY_FAMILIES: ReadonlyArray<readonly [RegExp, string]> = [
 export const normalizer: ModelNormalizer = (raw) => {
   const model = defaultModelNormalizer(raw)
   if (model.provider !== '') return model
-  const row = MY_FAMILIES.find(([pattern]) => pattern.test(model.id))
+  const id = model.id.replace(/^models\//, '')
+  const row = MY_FAMILIES.find(([pattern]) => pattern.test(id))
   return row ? { ...model, provider: row[1] } : model
 }
 ```

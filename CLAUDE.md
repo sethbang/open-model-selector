@@ -74,8 +74,8 @@ The public-facing flow is `fetch /models` → `responseExtractor` → `normalize
 How to add a provider family:
 
 1. Add a `[RegExp, slug]` row to `PROVIDER_FAMILIES`. Anchor it at the start of the id and end it on `-` or `$`; write the slug in lowercase.
-2. Run `npx vitest run --project unit src/utils/normalizers`. `provider-families.test.ts` fails if the row disagrees with a vendor the dataset already reports.
-3. Review the `blankProvider` / `providerValues` diff in the dataset snapshot, then update it.
+2. Run `npx vitest run --project unit src/utils/normalizers scripts/migration-claims.test.ts`. These are the tests CI runs against the table. `provider-families.test.ts` fails if the row disagrees with a vendor the dataset already reports; the MIGRATION claims check behaviour, not the table's size.
+3. If the dataset snapshot changes, review the `blankProvider` / `providerValues` diff, then update it with `-u` on `src/utils/normalizers/fixture-dataset.test.ts`.
 
 The table is maintainer-owned, frozen, and never mutated at runtime.
 

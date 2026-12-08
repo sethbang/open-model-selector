@@ -9,7 +9,6 @@ import { createRequire } from 'node:module'
 import { describe, expect, it } from 'vitest'
 
 import * as utils from '../src/utils/index'
-import { explicitProvider } from '../src/utils/normalizers/base'
 import type { AnyModel } from '../src/types'
 
 const require = createRequire(import.meta.url)
@@ -244,16 +243,16 @@ describe('model-types', () => {
 })
 
 describe('provider', () => {
-  const { defaultModelNormalizer, PROVIDER_FAMILIES } = utils
+  const { defaultModelNormalizer } = utils
   const providerOf = (raw: Record<string, unknown>) => defaultModelNormalizer(raw).provider
 
   // The "Examples of the change" table: [raw, 0.5.0 provider].
   const examples: Array<[Record<string, unknown>, string]> = [
     [{ id: 'gpt-4o', owned_by: 'system' }, 'openai'],
-    [{ id: 'chat-latest', owned_by: 'system' }, ''],
+    [{ id: 'acme-model-1', owned_by: 'system' }, ''],
     [{ id: 'ada:ft-example-2023-07-15-02-24-22', owned_by: 'user-REDACTED' }, ''],
     [{ id: 'gpt-oss-120b', owned_by: 'no-reply@sambanova.ai' }, 'openai'],
-    [{ id: 'GLM-5.3', owned_by: 'no-reply@sambanova.ai' }, ''],
+    [{ id: 'acme-model-1', owned_by: 'no-reply@sambanova.ai' }, ''],
     [{ id: 'models/gemini-2.5-flash', owned_by: 'google' }, 'google'],
     [{ id: '~anthropic/claude-opus-latest' }, 'anthropic'],
     [{ id: 'gpt-oss-120b', owned_by: 'Cerebras' }, 'cerebras'],
@@ -329,26 +328,21 @@ describe('provider', () => {
       expect(familyOf(id), id).toBe('google')
     }
     expect(familyOf('models/gemini-x')).toBe('google')
-    expect(PROVIDER_FAMILIES).toHaveLength(16)
-    expect(new Set(PROVIDER_FAMILIES.map(([, slug]) => slug))).toEqual(
-      new Set(['openai', 'google']),
-    )
   })
 
-  it('the catalog counts match the dataset', () => {
-    const fromFamily: Record<string, number> = {}
-    const blank: Record<string, number> = {}
-    const bump = (counts: Record<string, number>, key: string) => {
-      counts[key] = (counts[key] ?? 0) + 1
-    }
-    for (const { provider, data } of loadDataset()) {
+  it('no catalog model gets an account id, an email or a placeholder as its provider', () => {
+    let blank = 0
+    for (const { data } of loadDataset()) {
       for (const raw of data) {
-        if (providerOf(raw) === '') bump(blank, provider)
-        else if (explicitProvider(raw) === undefined) bump(fromFamily, provider)
+        const provider = providerOf(raw)
+        if (provider === '') blank++
+        expect(provider, String(raw.id)).toMatch(/^[a-z0-9.-]*$/)
+        expect(provider, String(raw.id)).not.toMatch(/^(user|org|acct)[-_]|@|redacted|example/)
+        expect(['system', 'openai-internal', 'models', 'unknown']).not.toContain(provider)
       }
     }
-    expect(fromFamily).toEqual({ openai: 99, sambanova: 2 })
-    expect(blank).toEqual({ openai: 5, sambanova: 2 })
+    // The section says some catalog models get ''.
+    expect(blank).toBeGreaterThan(0)
   })
 
   it('the "What to do" normalizer names more families only when provider is empty', () => {
@@ -357,6 +351,7 @@ describe('provider', () => {
     }
     expect(normalizer({ id: 'GLM-5.3', owned_by: 'no-reply@sambanova.ai' }).provider).toBe('z-ai')
     expect(normalizer({ id: 'MiniMax-M3.1-Flash' }).provider).toBe('minimax')
+    expect(normalizer({ id: 'models/glm-x' }).provider).toBe('z-ai')
     expect(normalizer({ id: 'glm-x', owned_by: 'acme' }).provider).toBe('acme')
     expect(normalizer({ id: 'gpt-4o' }).provider).toBe('openai')
     expect(normalizer({ id: 'mystery-model' }).provider).toBe('')

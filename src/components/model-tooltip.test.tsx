@@ -506,6 +506,45 @@ describe('ModelTooltip', () => {
       expect(screen.queryByText('Functions')).not.toBeInTheDocument()
     })
 
+    it.each([
+      textModel,
+      textModelMinimal,
+      imageModelFlat,
+      videoModel,
+      inpaintModel,
+      embeddingModel,
+      ttsModel,
+      asrModel,
+      upscaleModel,
+    ])('a $type model with an empty provider shows no provider badge', async (model) => {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+      render(
+        <ModelTooltip model={{ ...model, provider: '' }}>
+          <span data-testid="tooltip-trigger">trigger</span>
+        </ModelTooltip>,
+      )
+
+      await showTooltip(user)
+
+      expect(document.querySelector('.oms-hover-content')).not.toBeNull()
+      expect(document.querySelectorAll('.oms-badge-outline')).toHaveLength(0)
+    })
+
+    it('a text model with an empty provider and no context has no empty badge row', async () => {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+      render(
+        <ModelTooltip model={{ ...textModelMinimal, provider: '' }}>
+          <span data-testid="tooltip-trigger">trigger</span>
+        </ModelTooltip>,
+      )
+
+      await showTooltip(user)
+
+      for (const row of document.querySelectorAll('.oms-hover-content .oms-flex-wrap')) {
+        expect(row.childElementCount).toBeGreaterThan(0)
+      }
+    })
+
     it('omits context length badge when context_length is 0', async () => {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
       render(

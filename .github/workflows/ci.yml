@@ -8,9 +8,21 @@ on:
     - cron: '17 6 * * 1'
   workflow_dispatch: {}
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   ci:
     runs-on: ubuntu-24.04 # pinned for reproducibility; revisit ubuntu-latest
+    # Playwright's image ships Chromium and its system libraries, so no apt-get runs.
+    # The tag must equal the playwright version in package-lock.json
+    # (scripts/ci-playwright-image.test.ts enforces it). Runs as root, which
+    # the Playwright Docker docs allow for trusted code; --ipc=host avoids
+    # Chromium shared-memory crashes.
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.2-noble
+      options: --ipc=host
     strategy:
       fail-fast: false
       matrix:
@@ -27,9 +39,6 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
-
-      - name: Install Playwright browsers
-        run: npx playwright install --with-deps chromium
 
       - name: Downgrade to React 18
         if: matrix.react-version == 18
@@ -71,6 +80,14 @@ jobs:
   # Proves the widened peer floor (react >=19.0.0) actually works.
   react-floor:
     runs-on: ubuntu-24.04 # pinned for reproducibility; revisit ubuntu-latest
+    # Playwright's image ships Chromium and its system libraries, so no apt-get runs.
+    # The tag must equal the playwright version in package-lock.json
+    # (scripts/ci-playwright-image.test.ts enforces it). Runs as root, which
+    # the Playwright Docker docs allow for trusted code; --ipc=host avoids
+    # Chromium shared-memory crashes.
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.2-noble
+      options: --ipc=host
     name: React floor (19.0.0)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -82,9 +99,6 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
-
-      - name: Install Playwright browsers
-        run: npx playwright install --with-deps chromium
 
       - name: Install React 19.0.0 floor
         run: npm install --no-save react@19.0.0 react-dom@19.0.0 @types/react@19.0.0 @types/react-dom@19.0.0
@@ -103,6 +117,14 @@ jobs:
   # (e.g. cmdk, radix), so a failure here signals upcoming work, not a broken release.
   latest-peers:
     runs-on: ubuntu-24.04 # pinned for reproducibility; revisit ubuntu-latest
+    # Playwright's image ships Chromium and its system libraries, so no apt-get runs.
+    # The tag must equal the playwright version in package-lock.json
+    # (scripts/ci-playwright-image.test.ts enforces it). Runs as root, which
+    # the Playwright Docker docs allow for trusted code; --ipc=host avoids
+    # Chromium shared-memory crashes.
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.2-noble
+      options: --ipc=host
     name: Latest peers (Node 24, React 19)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -114,9 +136,6 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
-
-      - name: Install Playwright browsers
-        run: npx playwright install --with-deps chromium
 
       - name: Install latest peers
         run: npm install --no-save @radix-ui/react-popover@latest cmdk@latest react@latest react-dom@latest

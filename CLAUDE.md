@@ -20,7 +20,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 | Storybook dev                                                             | `npm run storybook` (port 6006)                                |
 | Capture real provider `/models` responses into `test-fixtures/providers/` | `node scripts/capture-provider-snapshots.cjs` (reads `.env`)   |
 
-Node 24 is the dev/publish baseline (`.nvmrc`); CI runs Node 22 and 24 × React 18 and 19.
+Node 24 is the dev/publish baseline (`.nvmrc`); the dev toolchain needs Node >=22.22.2 (`devEngines`). CI runs Node 22 and 24 × React 18 and 19.
 
 Running `npm test` uses three Vitest projects configured in `vitest.config.ts`:
 

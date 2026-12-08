@@ -168,6 +168,14 @@ export default [
     },
   },
   {
+    // Node ESM scripts (run directly by Node, not bundled).
+    files: ['scripts/**/*.mjs'],
+    languageOptions: {
+      sourceType: 'module',
+      globals: { process: 'readonly', console: 'readonly' },
+    },
+  },
+  {
     // Perf dataset generator and harness build script (Node ESM).
     files: ['perf/data/**/*.mjs', 'perf/harness/**/*.mjs'],
     languageOptions: {

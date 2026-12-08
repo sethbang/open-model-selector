@@ -20,6 +20,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 | Storybook dev                                                             | `npm run storybook` (port 6006)                                |
 | Capture real provider `/models` responses into `test-fixtures/providers/` | `node scripts/capture-provider-snapshots.cjs` (reads `.env`)   |
 | Bundle-size budget for `dist/` (gzip + brotli; `-- --update` rewrites it) | `npm run build && npm run perf:size`                           |
+| Check `MIGRATION.md` layout and typecheck its `ts`/`tsx` blocks           | `npm run build && npm run check:migration`                     |
 | Generate perf datasets into `perf/results/`                               | `npm run perf:data`                                            |
 | Build the perf harness page (production React)                            | `npm run perf:build`                                           |
 | Perf guard: scenarios + count gates against `perf/budgets.json`           | `npm run perf:guard`                                           |
@@ -37,6 +38,8 @@ Running `npm test` uses three Vitest projects configured in `vitest.config.ts`:
 Perf lives in `perf/` (see `perf/README.md`) and never runs under `npm test` or coverage. `.github/workflows/perf.yml` runs on PRs that touch `src/`, `perf/`, the package manifests, the fixture dataset, `tsup.config.ts` or the workflow itself, and on every push to main. It runs the scenarios on React 19 and writes the count table (and report-only timings) to the job summary. A count over its budget in `perf/budgets.json` fails `npm run perf:guard` locally and in CI; a deliberate change is re-baselined with `npm run perf:baseline` in the same PR.
 
 `npm run prepublishOnly` and `preversion` chain typecheck → test → build. `npm version` is gated by `scripts/check-changelog.cjs`, which requires a `## [<new-version>]` section in `CHANGELOG.md` between the last tag and HEAD.
+
+`MIGRATION.md` ships in the npm package and has one section per behaviour change: an `<a id="…"></a>` anchor, a `## ` title, then `### What changed`, `### Am I affected?`, `### What to do` and, only where restoring makes sense, `### Keep the old behaviour`, in that order. Each section has a row in the summary table that links to its anchor. Write plainly and imperatively; the words "may" and "consider" are rejected. `npm run check:migration` (CI, after `Build`) enforces this layout via `scripts/migration-snippets.cjs`, then typechecks every `ts`/`tsx` fence against `dist/*.d.ts` as `open-model-selector` and `open-model-selector/utils`. Each fence is compiled as its own module, so it must import or declare everything it uses; name a fence with `<!-- snippet: <name> -->` on the line above it. Other fence languages (`sh`, `css`, `html`) are not checked.
 
 ## Architecture
 

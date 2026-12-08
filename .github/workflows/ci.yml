@@ -50,6 +50,9 @@ jobs:
       - name: Build
         run: npm run build
 
+      - name: Check MIGRATION.md snippets
+        run: npm run check:migration
+
       - name: Bundle size
         if: matrix.node-version == '24' && matrix.react-version == 19
         run: npm run perf:size

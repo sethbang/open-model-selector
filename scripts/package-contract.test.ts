@@ -32,7 +32,7 @@ describe('package.json public contract', () => {
   })
 
   it('keeps files and sideEffects unchanged', () => {
-    expect(pkg.files).toEqual(['dist', 'README.md', 'LICENSE', 'CHANGELOG.md'])
+    expect(pkg.files).toEqual(['dist', 'README.md', 'LICENSE', 'CHANGELOG.md', 'MIGRATION.md'])
     expect(pkg.sideEffects).toEqual(['*.css'])
   })
 })

@@ -589,9 +589,9 @@ All CSS variables are scoped under `.oms-reset` and use the `--oms-` prefix — 
 | `--oms-foreground`       | `222.2 84% 4.9%`    | Text color                |
 | `--oms-primary`          | `222.2 47.4% 11.2%` | Primary/action color      |
 | `--oms-accent`           | `210 40% 96.1%`     | Hover/selection highlight |
-| `--oms-muted-foreground` | `215.4 16.3% 46.9%` | Subdued text              |
+| `--oms-muted-foreground` | `215.4 16.3% 43%`   | Subdued text              |
 | `--oms-border`           | `214.3 31.8% 91.4%` | Border color              |
-| `--oms-destructive`      | `0 84.2% 60.2%`     | Error/destructive color   |
+| `--oms-destructive`      | `0 72.2% 47%`       | Error/destructive color   |
 | `--oms-radius`           | `0.5rem`            | Border radius             |
 | `--oms-popover-width`    | trigger, min 300px  | Popover width             |
 

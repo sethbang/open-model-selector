@@ -207,3 +207,145 @@ describe('styles.css theming contract', () => {
     expect(minWidths.map((d) => d.value)).toEqual(['300px'])
   })
 })
+
+/** sRGB channels (0..1) of a space-separated HSL triplet such as `0 72.2% 47%`. */
+function hslToRgb(triplet: string): [number, number, number] {
+  const [h, s, l] = triplet.split(' ').map((part) => Number.parseFloat(part)) as [
+    number,
+    number,
+    number,
+  ]
+  const sat = s / 100
+  const light = l / 100
+  const a = sat * Math.min(light, 1 - light)
+  const f = (n: number) => {
+    const k = (n + h / 30) % 12
+    return light - a * Math.max(-1, Math.min(k - 3, 9 - k, 1))
+  }
+  return [f(0), f(8), f(4)]
+}
+
+/** WCAG 2 relative luminance. */
+function luminance(colour: string): number {
+  const [r, g, b] = channels(colour).map((c) =>
+    c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4,
+  ) as [number, number, number]
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+
+/** sRGB channels (0..1) of `rgb(r g b)` or a space-separated HSL triplet. */
+function channels(colour: string): [number, number, number] {
+  const rgb = /^rgb\((\d+) (\d+) (\d+)\)$/.exec(colour)
+  if (rgb) return [Number(rgb[1]) / 255, Number(rgb[2]) / 255, Number(rgb[3]) / 255]
+  return hslToRgb(colour)
+}
+
+/** WCAG 2 contrast ratio between two colours (HSL triplets or `rgb(r g b)`). */
+function contrast(a: string, b: string): number {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [number, number]
+  return (hi + 0.05) / (lo + 0.05)
+}
+
+describe('styles.css colour contrast', () => {
+  const palettes = {
+    light: declaredOn('.oms-reset', null, isPublic),
+    dark: declaredOn('.dark .oms-reset', null, isPublic),
+  }
+
+  it('computes known WCAG ratios', () => {
+    expect(contrast('0 0% 0%', '0 0% 100%')).toBeCloseTo(21, 5)
+    expect(contrast('0 0% 100%', '0 0% 100%')).toBeCloseTo(1, 5)
+  })
+
+  const v = (mode: keyof typeof palettes, name: string) => {
+    const value = palettes[mode][`--oms-${name}`]
+    if (!value) throw new Error(`--oms-${name} is not declared in the ${mode} palette`)
+    return value
+  }
+  const modes = Object.keys(palettes) as (keyof typeof palettes)[]
+
+  it('destructive text is at least 4.5:1 on background and on the highlighted row, light and dark', () => {
+    for (const mode of modes) {
+      for (const bg of ['background', 'accent']) {
+        expect(
+          contrast(v(mode, 'destructive'), v(mode, bg)),
+          `${mode} on ${bg}`,
+        ).toBeGreaterThanOrEqual(4.5)
+      }
+    }
+  })
+
+  it('muted text is at least 4.5:1 on the highlighted row, light and dark', () => {
+    for (const mode of modes) {
+      for (const bg of ['background', 'accent']) {
+        expect(
+          contrast(v(mode, 'muted-foreground'), v(mode, bg)),
+          `${mode} on ${bg}`,
+        ).toBeGreaterThanOrEqual(4.5)
+      }
+    }
+  })
+
+  it('the favourite star outline is at least 3:1 on background and on the highlighted row, light and dark', () => {
+    const starColour = (selector: string, atRule: string | null) =>
+      rules
+        .filter((r) => r.atRule === atRule && r.selectors.includes(selector))
+        .flatMap((r) => r.declarations.filter((d) => d.prop === 'color').map((d) => d.value))
+        .at(-1)
+    const light = starColour('.oms-star-filled', null)
+    expect(light).toBeDefined()
+    const darkByMode = {
+      light: [light],
+      dark: [
+        starColour('.oms-star-filled', DARK_MEDIA) ?? light,
+        starColour('.dark .oms-star-filled', null) ?? light,
+      ],
+    }
+    for (const mode of modes) {
+      for (const colour of darkByMode[mode]) {
+        for (const bg of ['background', 'accent']) {
+          expect(
+            contrast(colour!, v(mode, bg)),
+            `${mode} ${colour} on ${bg}`,
+          ).toBeGreaterThanOrEqual(3)
+        }
+      }
+    }
+  })
+})
+
+describe('styles.css forced-colors support', () => {
+  const FORCED = '@media (forced-colors: active)'
+  const forced = rules.filter((r) => r.atRule === FORCED)
+  const valueOf = (selector: string, prop: string) =>
+    forced
+      .filter((r) => r.selectors.includes(selector))
+      .flatMap((r) => r.declarations.filter((d) => d.prop === prop).map((d) => d.value))
+      .at(-1)
+
+  it('a forced-colors block outlines the selected row and borders pills and the popover', () => {
+    const selectedRow = ".oms-popover-content [cmdk-item][data-selected='true']"
+    expect(valueOf(selectedRow, 'outline')).toBe('2px solid Highlight')
+    expect(valueOf(selectedRow, 'outline-offset')).toBe('-2px')
+    expect(valueOf('.oms-star-filled', 'fill')).toBe('CanvasText')
+    for (const selector of [
+      '.oms-pill',
+      '.oms-badge-type',
+      '.oms-popover-content',
+      '.oms-hover-content',
+    ]) {
+      expect(valueOf(selector, 'border'), selector).toBe('1px solid CanvasText')
+    }
+  })
+
+  it('every focus-visible outline turns Highlight in forced-colors mode', () => {
+    const focusSelectors = rules
+      .filter((r) => r.atRule === null && r.declarations.some((d) => d.prop === 'outline'))
+      .flatMap((r) => r.selectors)
+      .filter((s) => s.includes(':focus-visible'))
+    expect(focusSelectors.length).toBeGreaterThan(0)
+    for (const selector of focusSelectors) {
+      expect(valueOf(selector, 'outline-color'), selector).toBe('Highlight')
+    }
+  })
+})

@@ -1,7 +1,7 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
-import { useState } from "react";
-import { ModelSelector } from "./model-selector";
-import type { AnyModel, ModelType } from "../types";
+import type { Meta, StoryObj } from '@storybook/react-vite'
+import { useState } from 'react'
+import { ModelSelector } from './model-selector'
+import type { AnyModel, ModelType } from '../types'
 
 // ─── Provider Configuration ─────────────────────────────────────────────────
 //
@@ -9,133 +9,137 @@ import type { AnyModel, ModelType } from "../types";
 // .storybook/main.ts) to bypass CORS restrictions. The proxy rewrites
 // `/proxy/<slug>/*` → the real upstream endpoint.
 //
-// API keys are loaded from .env via Vite's `define` (also in main.ts) and
-// injected as `import.meta.env.STORYBOOK_*` at build time.
+// API keys are read from .env by the dev proxy (also in main.ts), which adds
+// the `Authorization` header server-side. Keys never enter the browser bundle;
+// only boolean `import.meta.env.STORYBOOK_HAS_<PROVIDER>_KEY` flags are defined.
+//
+// These stories hit real APIs, so they are tagged `!test` and excluded from
+// `npm test`. They run only in `npm run storybook`.
 // ─────────────────────────────────────────────────────────────────────────────
 
 interface ProviderConfig {
-  name: string;
+  name: string
   /** Shorter name used in placeholder text (e.g. "Venice" instead of "Venice AI") */
-  shortName: string;
+  shortName: string
   /** Local proxy path — Vite rewrites this to the real upstream */
-  baseUrl: string;
-  /** API key loaded from .env (empty string if not set) */
-  apiKey: string;
+  baseUrl: string
+  /** Whether a key for this provider is configured in .env (the key itself never reaches the browser) */
+  hasKey: boolean
   /** Whether this provider requires an API key to list models */
-  requiresKey: boolean;
+  requiresKey: boolean
   /** Extra query params (e.g., Venice needs type=all) */
-  queryParams?: Record<string, string>;
+  queryParams?: Record<string, string>
   /** Model count from our test fixtures for reference */
-  expectedModels?: string;
+  expectedModels?: string
 }
 
 const PROVIDERS: Record<string, ProviderConfig> = {
   venice: {
-    name: "Venice AI",
-    shortName: "Venice",
-    baseUrl: "/proxy/venice",
-    apiKey: (import.meta.env.STORYBOOK_VENICE_KEY as string) ?? "",
+    name: 'Venice AI',
+    shortName: 'Venice',
+    baseUrl: '/proxy/venice',
+    hasKey: Boolean(import.meta.env.STORYBOOK_HAS_VENICE_KEY),
     requiresKey: false,
-    queryParams: { type: "all" },
-    expectedModels: "~98 (text, image, video, embedding, tts, asr, upscale, inpaint)",
+    queryParams: { type: 'all' },
+    expectedModels: '~98 (text, image, video, embedding, tts, asr, upscale, inpaint)',
   },
   openrouter: {
-    name: "OpenRouter",
-    shortName: "OpenRouter",
-    baseUrl: "/proxy/openrouter",
-    apiKey: (import.meta.env.STORYBOOK_OPENROUTER_KEY as string) ?? "",
+    name: 'OpenRouter',
+    shortName: 'OpenRouter',
+    baseUrl: '/proxy/openrouter',
+    hasKey: Boolean(import.meta.env.STORYBOOK_HAS_OPENROUTER_KEY),
     requiresKey: false,
-    expectedModels: "~342 (mostly text, some image via architecture.output_modalities)",
+    expectedModels: '~342 (mostly text, some image via architecture.output_modalities)',
   },
   together: {
-    name: "Together AI",
-    shortName: "Together",
-    baseUrl: "/proxy/together",
-    apiKey: (import.meta.env.STORYBOOK_TOGETHER_KEY as string) ?? "",
+    name: 'Together AI',
+    shortName: 'Together',
+    baseUrl: '/proxy/together',
+    hasKey: Boolean(import.meta.env.STORYBOOK_HAS_TOGETHER_KEY),
     requiresKey: true,
-    expectedModels: "~260 (chat, image, video, audio, embedding, moderation, rerank)",
+    expectedModels: '~260 (chat, image, video, audio, embedding, moderation, rerank)',
   },
   openai: {
-    name: "OpenAI",
-    shortName: "OpenAI",
-    baseUrl: "/proxy/openai",
-    apiKey: (import.meta.env.STORYBOOK_OPENAI_KEY as string) ?? "",
+    name: 'OpenAI',
+    shortName: 'OpenAI',
+    baseUrl: '/proxy/openai',
+    hasKey: Boolean(import.meta.env.STORYBOOK_HAS_OPENAI_KEY),
     requiresKey: true,
-    expectedModels: "~120 (text, image, tts, asr, embedding — inferred from model ID)",
+    expectedModels: '~120 (text, image, tts, asr, embedding — inferred from model ID)',
   },
   mistral: {
-    name: "Mistral AI",
-    shortName: "Mistral",
-    baseUrl: "/proxy/mistral",
-    apiKey: (import.meta.env.STORYBOOK_MISTRAL_KEY as string) ?? "",
+    name: 'Mistral AI',
+    shortName: 'Mistral',
+    baseUrl: '/proxy/mistral',
+    hasKey: Boolean(import.meta.env.STORYBOOK_HAS_MISTRAL_KEY),
     requiresKey: true,
     expectedModels: '~57 (all type:"base" — embedding detected via ID)',
   },
   groq: {
-    name: "Groq",
-    shortName: "Groq",
-    baseUrl: "/proxy/groq",
-    apiKey: (import.meta.env.STORYBOOK_GROQ_KEY as string) ?? "",
+    name: 'Groq',
+    shortName: 'Groq',
+    baseUrl: '/proxy/groq',
+    hasKey: Boolean(import.meta.env.STORYBOOK_HAS_GROQ_KEY),
     requiresKey: true,
-    expectedModels: "~20 (text models, fast inference)",
+    expectedModels: '~20 (text models, fast inference)',
   },
   nvidia: {
-    name: "Nvidia NIM",
-    shortName: "Nvidia",
-    baseUrl: "/proxy/nvidia",
-    apiKey: (import.meta.env.STORYBOOK_NVIDIA_KEY as string) ?? "",
+    name: 'Nvidia NIM',
+    shortName: 'Nvidia',
+    baseUrl: '/proxy/nvidia',
+    hasKey: Boolean(import.meta.env.STORYBOOK_HAS_NVIDIA_KEY),
     requiresKey: true,
-    expectedModels: "~186 (text, embedding — embedqa detected via ID)",
+    expectedModels: '~186 (text, embedding — embedqa detected via ID)',
   },
   cerebras: {
-    name: "Cerebras",
-    shortName: "Cerebras",
-    baseUrl: "/proxy/cerebras",
-    apiKey: (import.meta.env.STORYBOOK_CEREBRAS_KEY as string) ?? "",
+    name: 'Cerebras',
+    shortName: 'Cerebras',
+    baseUrl: '/proxy/cerebras',
+    hasKey: Boolean(import.meta.env.STORYBOOK_HAS_CEREBRAS_KEY),
     requiresKey: true,
-    expectedModels: "~4 (text models, ultra-fast inference)",
+    expectedModels: '~4 (text models, ultra-fast inference)',
   },
   deepseek: {
-    name: "DeepSeek",
-    shortName: "DeepSeek",
-    baseUrl: "/proxy/deepseek",
-    apiKey: (import.meta.env.STORYBOOK_DEEPSEEK_KEY as string) ?? "",
+    name: 'DeepSeek',
+    shortName: 'DeepSeek',
+    baseUrl: '/proxy/deepseek',
+    hasKey: Boolean(import.meta.env.STORYBOOK_HAS_DEEPSEEK_KEY),
     requiresKey: true,
-    expectedModels: "~2 (deepseek-chat, deepseek-reasoner)",
+    expectedModels: '~2 (deepseek-chat, deepseek-reasoner)',
   },
   google: {
-    name: "Google AI Studio",
-    shortName: "Google AI",
-    baseUrl: "/proxy/google",
-    apiKey: (import.meta.env.STORYBOOK_GOOGLE_KEY as string) ?? "",
+    name: 'Google AI Studio',
+    shortName: 'Google AI',
+    baseUrl: '/proxy/google',
+    hasKey: Boolean(import.meta.env.STORYBOOK_HAS_GOOGLE_KEY),
     requiresKey: true,
-    expectedModels: "~46 (Gemini models via OpenAI-compatible endpoint)",
+    expectedModels: '~46 (Gemini models via OpenAI-compatible endpoint)',
   },
   sambanova: {
-    name: "SambaNova",
-    shortName: "SambaNova",
-    baseUrl: "/proxy/sambanova",
-    apiKey: (import.meta.env.STORYBOOK_SAMBANOVA_KEY as string) ?? "",
+    name: 'SambaNova',
+    shortName: 'SambaNova',
+    baseUrl: '/proxy/sambanova',
+    hasKey: Boolean(import.meta.env.STORYBOOK_HAS_SAMBANOVA_KEY),
     requiresKey: true,
-    expectedModels: "~17 (text models with pricing)",
+    expectedModels: '~17 (text models with pricing)',
   },
   helicone: {
-    name: "Helicone",
-    shortName: "Helicone",
-    baseUrl: "/proxy/helicone",
-    apiKey: (import.meta.env.STORYBOOK_HELICONE_KEY as string) ?? "",
+    name: 'Helicone',
+    shortName: 'Helicone',
+    baseUrl: '/proxy/helicone',
+    hasKey: Boolean(import.meta.env.STORYBOOK_HAS_HELICONE_KEY),
     requiresKey: false,
-    expectedModels: "~106 (OpenAI proxy, type inferred from ID)",
+    expectedModels: '~106 (OpenAI proxy, type inferred from ID)',
   },
   vercel: {
-    name: "Vercel AI Gateway",
-    shortName: "Vercel",
-    baseUrl: "/proxy/vercel",
-    apiKey: (import.meta.env.STORYBOOK_VERCEL_KEY as string) ?? "",
+    name: 'Vercel AI Gateway',
+    shortName: 'Vercel',
+    baseUrl: '/proxy/vercel',
+    hasKey: Boolean(import.meta.env.STORYBOOK_HAS_VERCEL_KEY),
     requiresKey: false,
     expectedModels: '~194 (language, embedding, image — explicit type field)',
   },
-};
+}
 
 // ─── Shared Render Helpers ───────────────────────────────────────────────────
 
@@ -146,19 +150,19 @@ function ProviderInfo({
   hasKey,
   expectedModels,
 }: {
-  provider: string;
-  value: string;
-  requiresKey?: boolean;
-  hasKey?: boolean;
-  expectedModels?: string;
+  provider: string
+  value: string
+  requiresKey?: boolean
+  hasKey?: boolean
+  expectedModels?: string
 }) {
   return (
-    <div style={{ marginTop: 16, fontSize: 12, color: "#888" }}>
+    <div style={{ marginTop: 16, fontSize: 12, color: '#888' }}>
       <p>
         Provider: <code>{provider}</code>
       </p>
       <p>
-        Selected: <code>{value || "none"}</code>
+        Selected: <code>{value || 'none'}</code>
       </p>
       {expectedModels && (
         <p>
@@ -166,35 +170,35 @@ function ProviderInfo({
         </p>
       )}
       {requiresKey && !hasKey && (
-        <p style={{ color: "#c9a227", marginTop: 4 }}>
+        <p style={{ color: '#c9a227', marginTop: 4 }}>
           ⚠️ Requires API key — add it to <code>.env</code> and restart Storybook.
         </p>
       )}
       {requiresKey && hasKey && (
-        <p style={{ color: "#4ade80", marginTop: 4 }}>
+        <p style={{ color: '#4ade80', marginTop: 4 }}>
           ✅ API key loaded from <code>.env</code>
         </p>
       )}
     </div>
-  );
+  )
 }
 
 function SelectedModelDetail({ model }: { model: AnyModel | null }) {
-  if (!model) return null;
+  if (!model) return null
   return (
     <pre
       style={{
         marginTop: 8,
         fontSize: 10,
-        color: "#888",
-        whiteSpace: "pre-wrap",
+        color: '#888',
+        whiteSpace: 'pre-wrap',
         maxHeight: 200,
-        overflow: "auto",
+        overflow: 'auto',
       }}
     >
       {JSON.stringify(model, null, 2)}
     </pre>
-  );
+  )
 }
 
 // ─── Story Factory ───────────────────────────────────────────────────────────
@@ -208,27 +212,26 @@ function ProviderStoryRenderer({
   type,
   showDetail = false,
 }: {
-  providerKey: string;
-  type?: ModelType;
-  showDetail?: boolean;
+  providerKey: string
+  type?: ModelType
+  showDetail?: boolean
 }) {
-  const p = PROVIDERS[providerKey];
-  const [value, setValue] = useState("");
-  const [selectedModel, setSelectedModel] = useState<AnyModel | null>(null);
-  const typeLabel = type ? ` ${type}` : "";
-  const placeholder = `Select${typeLabel} model (${p.shortName})...`;
+  const p = PROVIDERS[providerKey]
+  const [value, setValue] = useState('')
+  const [selectedModel, setSelectedModel] = useState<AnyModel | null>(null)
+  const typeLabel = type ? ` ${type}` : ''
+  const placeholder = `Select${typeLabel} model (${p.shortName})...`
 
   return (
     <>
       <ModelSelector
         baseUrl={p.baseUrl}
-        apiKey={p.apiKey || undefined}
         {...(p.queryParams ? { queryParams: p.queryParams } : {})}
         {...(type ? { type } : {})}
         value={value}
         onChange={(id, model) => {
-          setValue(id);
-          setSelectedModel(model);
+          setValue(id)
+          setSelectedModel(model)
         }}
         placeholder={placeholder}
       />
@@ -236,12 +239,12 @@ function ProviderStoryRenderer({
         provider={p.name}
         value={value}
         requiresKey={p.requiresKey}
-        hasKey={!!p.apiKey}
+        hasKey={p.hasKey}
         expectedModels={type ? undefined : p.expectedModels}
       />
       {showDetail && <SelectedModelDetail model={selectedModel} />}
     </>
-  );
+  )
 }
 
 /**
@@ -263,16 +266,16 @@ function createProviderStory(
         showDetail={options?.showDetail}
       />
     ),
-  };
+  }
 }
 
 // ─── Meta ────────────────────────────────────────────────────────────────────
 
 const meta: Meta<typeof ModelSelector> = {
-  title: "Live Providers",
+  title: 'Live Providers',
   component: ModelSelector,
   parameters: {
-    layout: "centered",
+    layout: 'centered',
   },
   decorators: [
     (Story) => (
@@ -281,11 +284,11 @@ const meta: Meta<typeof ModelSelector> = {
       </div>
     ),
   ],
-  tags: ["autodocs"],
-};
-export default meta;
+  tags: ['autodocs', '!test'],
+}
+export default meta
 
-type Story = StoryObj<typeof ModelSelector>;
+type Story = StoryObj<typeof ModelSelector>
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // FREE PROVIDERS (no API key required)
@@ -294,43 +297,43 @@ type Story = StoryObj<typeof ModelSelector>;
 // ─── Venice AI ───────────────────────────────────────────────────────────────
 
 /** Venice.ai — All model types. No API key required. Uses `queryParams={{ type: "all" }}` to return non-text models. */
-export const VeniceAllTypes: Story = createProviderStory("venice", { showDetail: true });
+export const VeniceAllTypes: Story = createProviderStory('venice', { showDetail: true })
 
 /** Venice.ai — Text models only. */
-export const VeniceTextModels: Story = createProviderStory("venice", { type: "text" });
+export const VeniceTextModels: Story = createProviderStory('venice', { type: 'text' })
 
 /** Venice.ai — Image models only. */
-export const VeniceImageModels: Story = createProviderStory("venice", { type: "image" });
+export const VeniceImageModels: Story = createProviderStory('venice', { type: 'image' })
 
 /** Venice.ai — Video models only. */
-export const VeniceVideoModels: Story = createProviderStory("venice", { type: "video" });
+export const VeniceVideoModels: Story = createProviderStory('venice', { type: 'video' })
 
 // ─── OpenRouter ──────────────────────────────────────────────────────────────
 
 /** OpenRouter — All models. No API key required for model discovery. ~340+ models from multiple providers. */
-export const OpenRouterAllTypes: Story = createProviderStory("openrouter", { showDetail: true });
+export const OpenRouterAllTypes: Story = createProviderStory('openrouter', { showDetail: true })
 
 /** OpenRouter — Text models only. */
-export const OpenRouterTextModels: Story = createProviderStory("openrouter", { type: "text" });
+export const OpenRouterTextModels: Story = createProviderStory('openrouter', { type: 'text' })
 
 /** OpenRouter — Image models only. Detects image models via `architecture.output_modalities`. */
-export const OpenRouterImageModels: Story = createProviderStory("openrouter", { type: "image" });
+export const OpenRouterImageModels: Story = createProviderStory('openrouter', { type: 'image' })
 
 // ─── Helicone ────────────────────────────────────────────────────────────────
 
 /** Helicone — OpenAI proxy gateway. No API key required for model listing. ~106 models. */
-export const HeliconeAllTypes: Story = createProviderStory("helicone");
+export const HeliconeAllTypes: Story = createProviderStory('helicone')
 
 // ─── Vercel AI Gateway ───────────────────────────────────────────────────────
 
 /** Vercel AI Gateway — All models. No API key required. ~194 models with explicit `type` field (language/embedding/image). */
-export const VercelAllTypes: Story = createProviderStory("vercel", { showDetail: true });
+export const VercelAllTypes: Story = createProviderStory('vercel', { showDetail: true })
 
 /** Vercel AI Gateway — Text models only. */
-export const VercelTextModels: Story = createProviderStory("vercel", { type: "text" });
+export const VercelTextModels: Story = createProviderStory('vercel', { type: 'text' })
 
 /** Vercel AI Gateway — Image models only. */
-export const VercelImageModels: Story = createProviderStory("vercel", { type: "image" });
+export const VercelImageModels: Story = createProviderStory('vercel', { type: 'image' })
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // API KEY REQUIRED PROVIDERS
@@ -340,59 +343,59 @@ export const VercelImageModels: Story = createProviderStory("vercel", { type: "i
 // ─── Together AI ─────────────────────────────────────────────────────────────
 
 /** Together AI — All models. Requires API key. ~260 models with explicit `type` field (chat/image/video/audio/embedding). */
-export const TogetherAllTypes: Story = createProviderStory("together", { showDetail: true });
+export const TogetherAllTypes: Story = createProviderStory('together', { showDetail: true })
 
 /** Together AI — Text models only. */
-export const TogetherTextModels: Story = createProviderStory("together", { type: "text" });
+export const TogetherTextModels: Story = createProviderStory('together', { type: 'text' })
 
 /** Together AI — Image models only. */
-export const TogetherImageModels: Story = createProviderStory("together", { type: "image" });
+export const TogetherImageModels: Story = createProviderStory('together', { type: 'image' })
 
 /** Together AI — Video models only. */
-export const TogetherVideoModels: Story = createProviderStory("together", { type: "video" });
+export const TogetherVideoModels: Story = createProviderStory('together', { type: 'video' })
 
 // ─── OpenAI ──────────────────────────────────────────────────────────────────
 
 /** OpenAI — All models. Requires API key. ~120 models. Type inferred from model ID (gpt-image, dall-e, tts, whisper, text-embedding). */
-export const OpenAIAllTypes: Story = createProviderStory("openai", { showDetail: true });
+export const OpenAIAllTypes: Story = createProviderStory('openai', { showDetail: true })
 
 /** OpenAI — Text models only. */
-export const OpenAITextModels: Story = createProviderStory("openai", { type: "text" });
+export const OpenAITextModels: Story = createProviderStory('openai', { type: 'text' })
 
 // ─── Mistral AI ──────────────────────────────────────────────────────────────
 
 /** Mistral AI — All models. Requires API key. ~57 models. Uses `type: "base"` for all; embedding detected via ID. */
-export const MistralAllTypes: Story = createProviderStory("mistral", { showDetail: true });
+export const MistralAllTypes: Story = createProviderStory('mistral', { showDetail: true })
 
 // ─── Groq ────────────────────────────────────────────────────────────────────
 
 /** Groq — All models. Requires API key. ~20 models. Fast inference provider. */
-export const GroqAllTypes: Story = createProviderStory("groq");
+export const GroqAllTypes: Story = createProviderStory('groq')
 
 // ─── Nvidia NIM ──────────────────────────────────────────────────────────────
 
 /** Nvidia NIM — All models. Requires API key. ~186 models. Type inferred from ID (embedqa, nv-embed, etc.). */
-export const NvidiaAllTypes: Story = createProviderStory("nvidia");
+export const NvidiaAllTypes: Story = createProviderStory('nvidia')
 
 // ─── Cerebras ────────────────────────────────────────────────────────────────
 
 /** Cerebras — All models. Requires API key. ~4 models. Ultra-fast inference. */
-export const CerebrasAllTypes: Story = createProviderStory("cerebras");
+export const CerebrasAllTypes: Story = createProviderStory('cerebras')
 
 // ─── DeepSeek ────────────────────────────────────────────────────────────────
 
 /** DeepSeek — All models. Requires API key. ~2 models (deepseek-chat, deepseek-reasoner). */
-export const DeepSeekAllTypes: Story = createProviderStory("deepseek");
+export const DeepSeekAllTypes: Story = createProviderStory('deepseek')
 
 // ─── Google AI Studio ────────────────────────────────────────────────────────
 
 /** Google AI Studio (Gemini) — All models. Requires API key. ~46 models. Uses OpenAI-compatible endpoint. */
-export const GoogleAIAllTypes: Story = createProviderStory("google");
+export const GoogleAIAllTypes: Story = createProviderStory('google')
 
 // ─── SambaNova ───────────────────────────────────────────────────────────────
 
 /** SambaNova — All models. Requires API key. ~17 models. Includes pricing data. */
-export const SambaNovaAllTypes: Story = createProviderStory("sambanova");
+export const SambaNovaAllTypes: Story = createProviderStory('sambanova')
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // SIDE-BY-SIDE COMPARISON
@@ -408,84 +411,72 @@ export const FreeProviderComparison: Story = {
     ),
   ],
   render: () => {
-    const [veniceValue, setVeniceValue] = useState("");
-    const [openrouterValue, setOpenrouterValue] = useState("");
-    const [vercelValue, setVercelValue] = useState("");
-    const [heliconeValue, setHeliconeValue] = useState("");
+    const [veniceValue, setVeniceValue] = useState('')
+    const [openrouterValue, setOpenrouterValue] = useState('')
+    const [vercelValue, setVercelValue] = useState('')
+    const [heliconeValue, setHeliconeValue] = useState('')
 
     return (
       <div
         style={{
-          display: "grid",
-          gridTemplateColumns: "1fr 1fr",
+          display: 'grid',
+          gridTemplateColumns: '1fr 1fr',
           gap: 24,
         }}
       >
         <div>
-          <h4 style={{ margin: "0 0 8px", fontSize: 13, color: "#ccc" }}>
-            Venice AI
-          </h4>
+          <h4 style={{ margin: '0 0 8px', fontSize: 13, color: '#ccc' }}>Venice AI</h4>
           <ModelSelector
             baseUrl={PROVIDERS.venice.baseUrl}
-            apiKey={PROVIDERS.venice.apiKey || undefined}
             queryParams={PROVIDERS.venice.queryParams}
             value={veniceValue}
             onChange={setVeniceValue}
             placeholder="Venice..."
           />
-          <p style={{ fontSize: 11, color: "#888", marginTop: 4 }}>
-            Selected: <code>{veniceValue || "none"}</code>
+          <p style={{ fontSize: 11, color: '#888', marginTop: 4 }}>
+            Selected: <code>{veniceValue || 'none'}</code>
           </p>
         </div>
 
         <div>
-          <h4 style={{ margin: "0 0 8px", fontSize: 13, color: "#ccc" }}>
-            OpenRouter
-          </h4>
+          <h4 style={{ margin: '0 0 8px', fontSize: 13, color: '#ccc' }}>OpenRouter</h4>
           <ModelSelector
             baseUrl={PROVIDERS.openrouter.baseUrl}
-            apiKey={PROVIDERS.openrouter.apiKey || undefined}
             value={openrouterValue}
             onChange={setOpenrouterValue}
             placeholder="OpenRouter..."
           />
-          <p style={{ fontSize: 11, color: "#888", marginTop: 4 }}>
-            Selected: <code>{openrouterValue || "none"}</code>
+          <p style={{ fontSize: 11, color: '#888', marginTop: 4 }}>
+            Selected: <code>{openrouterValue || 'none'}</code>
           </p>
         </div>
 
         <div>
-          <h4 style={{ margin: "0 0 8px", fontSize: 13, color: "#ccc" }}>
-            Vercel AI Gateway
-          </h4>
+          <h4 style={{ margin: '0 0 8px', fontSize: 13, color: '#ccc' }}>Vercel AI Gateway</h4>
           <ModelSelector
             baseUrl={PROVIDERS.vercel.baseUrl}
-            apiKey={PROVIDERS.vercel.apiKey || undefined}
             value={vercelValue}
             onChange={setVercelValue}
             placeholder="Vercel..."
           />
-          <p style={{ fontSize: 11, color: "#888", marginTop: 4 }}>
-            Selected: <code>{vercelValue || "none"}</code>
+          <p style={{ fontSize: 11, color: '#888', marginTop: 4 }}>
+            Selected: <code>{vercelValue || 'none'}</code>
           </p>
         </div>
 
         <div>
-          <h4 style={{ margin: "0 0 8px", fontSize: 13, color: "#ccc" }}>
-            Helicone
-          </h4>
+          <h4 style={{ margin: '0 0 8px', fontSize: 13, color: '#ccc' }}>Helicone</h4>
           <ModelSelector
             baseUrl={PROVIDERS.helicone.baseUrl}
-            apiKey={PROVIDERS.helicone.apiKey || undefined}
             value={heliconeValue}
             onChange={setHeliconeValue}
             placeholder="Helicone..."
           />
-          <p style={{ fontSize: 11, color: "#888", marginTop: 4 }}>
-            Selected: <code>{heliconeValue || "none"}</code>
+          <p style={{ fontSize: 11, color: '#888', marginTop: 4 }}>
+            Selected: <code>{heliconeValue || 'none'}</code>
           </p>
         </div>
       </div>
-    );
+    )
   },
-};
+}

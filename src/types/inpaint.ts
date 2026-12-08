@@ -1,7 +1,7 @@
 import type { BaseModel } from './base'
 
 export interface InpaintPricing {
-  generation?: number  // flat USD per inpaint generation
+  generation?: number // flat USD per inpaint generation
 }
 
 /** Generation constraints for an inpainting model (aspect ratios, image combining). */

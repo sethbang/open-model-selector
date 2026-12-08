@@ -137,7 +137,7 @@ async function fetchModels(provider) {
   const qs = new URLSearchParams(params).toString()
   const url = `${provider.endpoint.replace(/\/+$/, '')}/models${qs ? `?${qs}` : ''}`
 
-  const headers = { 'Accept': 'application/json' }
+  const headers = { Accept: 'application/json' }
   if (apiKey) {
     headers['Authorization'] = `Bearer ${apiKey}`
   }
@@ -163,7 +163,14 @@ async function fetchModels(provider) {
     return { ok: res.ok, status: res.status, body, error: null, authRequired, apiKeyUsed: !!apiKey }
   } catch (err) {
     clearTimeout(timeout)
-    return { ok: false, status: null, body: null, error: err.message, authRequired: false, apiKeyUsed: !!apiKey }
+    return {
+      ok: false,
+      status: null,
+      body: null,
+      error: err.message,
+      authRequired: false,
+      apiKeyUsed: !!apiKey,
+    }
   }
 }
 
@@ -281,7 +288,9 @@ async function main() {
       fs.writeFileSync(specimenPath, JSON.stringify(models[0], null, 2))
     }
 
-    console.log(`✅ ${models.length} models | wrapper: ${wrapper} | types: ${JSON.stringify(types)}`)
+    console.log(
+      `✅ ${models.length} models | wrapper: ${wrapper} | types: ${JSON.stringify(types)}`,
+    )
 
     report.push({
       provider: provider.name,
@@ -311,17 +320,19 @@ async function main() {
   console.log('├─────────────────────┼────────┼────────┼──────────────────────────┤')
   for (const r of report) {
     const name = r.provider.padEnd(19)
-    const status = r.ok ? ' ✅  ' : (r.authRequired ? ' 🔑  ' : ' ❌  ')
+    const status = r.ok ? ' ✅  ' : r.authRequired ? ' 🔑  ' : ' ❌  '
     const count = r.ok ? String(r.modelCount).padStart(6) : '     -'
     const types = r.ok
       ? JSON.stringify(r.types).substring(0, 24).padEnd(24)
-      : (r.authRequired ? `Need ${r.slug.toUpperCase()}_API_KEY`.padEnd(24) : 'Failed'.padEnd(24))
+      : r.authRequired
+        ? `Need ${r.slug.toUpperCase()}_API_KEY`.padEnd(24)
+        : 'Failed'.padEnd(24)
     console.log(`│ ${name} │${status} │${count} │ ${types} │`)
   }
   console.log('└─────────────────────┴────────┴────────┴──────────────────────────┘')
 }
 
-main().catch(err => {
+main().catch((err) => {
   console.error('Fatal error:', err)
   process.exit(1)
 })

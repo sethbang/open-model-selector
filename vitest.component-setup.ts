@@ -14,3 +14,18 @@ if (typeof globalThis.ResizeObserver === 'undefined') {
 if (typeof Element.prototype.scrollIntoView === 'undefined') {
   Element.prototype.scrollIntoView = function () {}
 }
+
+// Node >= 25 ships an experimental global Web Storage whose `localStorage`
+// getter returns undefined without --localstorage-file. In the jsdom project
+// `window === globalThis`, so that getter shadows jsdom's real Storage.
+// Redefine both from the JSDOM instance Vitest exposes on globalThis.
+const jsdomInstance = (globalThis as { jsdom?: { window: Window } }).jsdom
+if (jsdomInstance?.window) {
+  for (const name of ['localStorage', 'sessionStorage'] as const) {
+    Object.defineProperty(globalThis, name, {
+      value: jsdomInstance.window[name],
+      configurable: true,
+      writable: true,
+    })
+  }
+}

@@ -133,10 +133,16 @@ describe('formatContextLength', () => {
 })
 
 // ═══════════════════════════════════════════════════════════════════════════
-// New format functions — Phase 10A
+// Flat-price, duration and resolution formatters
 // ═══════════════════════════════════════════════════════════════════════════
 
-import { formatFlatPrice, formatAudioPrice, formatDuration, formatResolutions, formatAspectRatios } from './format'
+import {
+  formatFlatPrice,
+  formatAudioPrice,
+  formatDuration,
+  formatResolutions,
+  formatAspectRatios,
+} from './format'
 
 describe('formatFlatPrice', () => {
   it('returns "—" for undefined', () => {

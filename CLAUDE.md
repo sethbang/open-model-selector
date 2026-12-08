@@ -20,9 +20,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 | Storybook dev                                                             | `npm run storybook` (port 6006)                                |
 | Capture real provider `/models` responses into `test-fixtures/providers/` | `node scripts/capture-provider-snapshots.cjs` (reads `.env`)   |
 
+Node 24 is the dev/publish baseline (`.nvmrc`); CI runs Node 22 and 24 × React 18 and 19.
+
 Running `npm test` uses three Vitest projects configured in `vitest.config.ts`:
 
-- `unit` — Node env, matches `src/**/*.test.ts`
+- `unit` — Node env, matches `src/**/*.test.ts` and `scripts/**/*.test.ts`
 - `component` — jsdom env, matches `src/**/*.test.tsx`, setup at `vitest.component-setup.ts`
 - `storybook` — Playwright/chromium browser, runs `*.stories.tsx` as tests via `@storybook/addon-vitest`. Requires `npx playwright install chromium` locally; CI installs it explicitly.
 
@@ -59,7 +61,7 @@ The public-facing flow is `fetch /models` → `responseExtractor` → `normalize
 
 ### Storybook as testing harness
 
-Stories in `src/components/*.stories.tsx` are executed as browser tests by Vitest. `provider-live.stories.tsx` hits real APIs through Vite dev-server proxies defined in `.storybook/main.ts` (`/proxy/openai`, `/proxy/venice`, …) — this is how CORS is bypassed for live-data stories. API keys are injected at build time as `import.meta.env.STORYBOOK_<PROVIDER>_KEY`; `.storybook/main.ts` maps the `.env` names to those Storybook-prefixed ones via `config.define`.
+Stories in `src/components/*.stories.tsx` are executed as browser tests by Vitest, except `provider-live.stories.tsx`, which is tagged `['autodocs', '!test']` so `npm test` stays hermetic (no network, no keys) — it runs only under `npm run storybook`. It hits real APIs through Vite dev-server proxies defined in `.storybook/main.ts` (`/proxy/openai`, `/proxy/venice`, …) — this is how CORS is bypassed for live-data stories. API keys are read from `.env` by `.storybook/main.ts` and added server-side as an `Authorization: Bearer` header on each proxy entry; they are never defined into the browser bundle. Only boolean `import.meta.env.STORYBOOK_HAS_<PROVIDER>_KEY` flags are exposed, which drive the stories' "no key configured" UI. The dev proxy spends the maintainer's keys for anyone who can reach it, so don't run `storybook dev --host` on an untrusted network. Any story that fetches over the network (absolute `baseUrl`, `/proxy/…`, or managed mode without static `models`) must carry `tags: ['!test']`.
 
 ### CI matrix
 

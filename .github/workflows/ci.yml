@@ -4,21 +4,26 @@ on:
   pull_request:
   push:
     branches: [main, master]
+  schedule:
+    - cron: '17 6 * * 1'
+  workflow_dispatch: {}
 
 jobs:
   ci:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # Playwright 1.59 has no Chromium build for ubuntu-latest (26.04)
     strategy:
+      fail-fast: false
       matrix:
+        node-version: ['22', '24']
         react-version: [18, 19]
-    name: CI (React ${{ matrix.react-version }})
+    name: CI (Node ${{ matrix.node-version }}, React ${{ matrix.react-version }})
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
 
       - name: Setup Node.js
         uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
         with:
-          node-version: '20'
+          node-version: ${{ matrix.node-version }}
 
       - name: Install dependencies
         run: npm ci
@@ -33,11 +38,70 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      - name: Format check
+        run: npm run format:check
+
       - name: Run tests (with coverage thresholds)
         run: npm run test:coverage
 
       - name: Typecheck
         run: npx tsc --noEmit
+
+      - name: Build
+        run: npm run build
+
+  # Proves the widened peer floor (react >=19.0.0) actually works.
+  react-floor:
+    runs-on: ubuntu-24.04 # Playwright 1.59 has no Chromium build for ubuntu-latest (26.04)
+    name: React floor (19.0.0)
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+
+      - name: Setup Node.js
+        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        with:
+          node-version: '24'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium
+
+      - name: Install React 19.0.0 floor
+        run: npm install --no-save react@19.0.0 react-dom@19.0.0 @types/react@19.0.0 @types/react-dom@19.0.0
+
+      - name: Run tests
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+  # Deliberate early-warning / informational leg, NOT a release gate. It installs
+  # @latest peers, which may be a major outside the declared `^1` ranges
+  # (e.g. cmdk, radix), so a failure here signals upcoming work, not a broken release.
+  latest-peers:
+    runs-on: ubuntu-24.04 # Playwright 1.59 has no Chromium build for ubuntu-latest (26.04)
+    name: Latest peers (Node 24, React 19)
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+
+      - name: Setup Node.js
+        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        with:
+          node-version: '24'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium
+
+      - name: Install latest peers
+        run: npm install --no-save @radix-ui/react-popover@latest cmdk@latest react@latest react-dom@latest
+
+      - name: Run tests
+        run: npm test
 
       - name: Build
         run: npm run build

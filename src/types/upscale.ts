@@ -1,7 +1,7 @@
 import type { BaseModel } from './base'
 
 export interface UpscalePricing {
-  generation?: number  // flat USD per upscale
+  generation?: number // flat USD per upscale
 }
 
 /** An image upscaling model with flat per-generation pricing. */

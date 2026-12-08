@@ -22,12 +22,26 @@ export default [
     },
     languageOptions: {
       parserOptions: { ecmaFeatures: { jsx: true } },
-      globals: { window: 'readonly', document: 'readonly', localStorage: 'readonly',
-                 setTimeout: 'readonly', clearTimeout: 'readonly', console: 'readonly',
-                 fetch: 'readonly', AbortController: 'readonly', AbortSignal: 'readonly',
-                 DOMException: 'readonly', HTMLElement: 'readonly', HTMLButtonElement: 'readonly',
-                 HTMLDivElement: 'readonly', MouseEvent: 'readonly', KeyboardEvent: 'readonly',
-                 Event: 'readonly', Node: 'readonly', process: 'readonly' },
+      globals: {
+        window: 'readonly',
+        document: 'readonly',
+        localStorage: 'readonly',
+        setTimeout: 'readonly',
+        clearTimeout: 'readonly',
+        console: 'readonly',
+        fetch: 'readonly',
+        AbortController: 'readonly',
+        AbortSignal: 'readonly',
+        DOMException: 'readonly',
+        HTMLElement: 'readonly',
+        HTMLButtonElement: 'readonly',
+        HTMLDivElement: 'readonly',
+        MouseEvent: 'readonly',
+        KeyboardEvent: 'readonly',
+        Event: 'readonly',
+        Node: 'readonly',
+        process: 'readonly',
+      },
     },
     settings: { react: { version: 'detect' } },
     rules: {
@@ -41,10 +55,14 @@ export default [
       'react/react-in-jsx-scope': 'off',
       'react/prop-types': 'off',
       // Unused-vars: allow leading-underscore escape hatch (matches codebase style).
-      '@typescript-eslint/no-unused-vars': ['error', {
-        argsIgnorePattern: '^_', varsIgnorePattern: '^_',
-        caughtErrorsIgnorePattern: '^_',
-      }],
+      '@typescript-eslint/no-unused-vars': [
+        'error',
+        {
+          argsIgnorePattern: '^_',
+          varsIgnorePattern: '^_',
+          caughtErrorsIgnorePattern: '^_',
+        },
+      ],
       'no-unused-vars': 'off',
       // `any` is used deliberately in a few type-erase spots; warn, don't error.
       '@typescript-eslint/no-explicit-any': 'warn',
@@ -69,6 +87,31 @@ export default [
       '@typescript-eslint/no-unused-expressions': 'off',
       'jsx-a11y/no-static-element-interactions': 'off',
       'jsx-a11y/click-events-have-key-events': 'off',
+    },
+  },
+  {
+    // Node CommonJS scripts (run directly by Node, not bundled).
+    files: ['scripts/**/*.cjs'],
+    languageOptions: {
+      sourceType: 'commonjs',
+      globals: {
+        require: 'readonly',
+        module: 'writable',
+        exports: 'writable',
+        __dirname: 'readonly',
+        __filename: 'readonly',
+        process: 'readonly',
+        console: 'readonly',
+        Buffer: 'readonly',
+        URLSearchParams: 'readonly',
+        AbortController: 'readonly',
+        setTimeout: 'readonly',
+        clearTimeout: 'readonly',
+        fetch: 'readonly',
+      },
+    },
+    rules: {
+      '@typescript-eslint/no-require-imports': 'off',
     },
   },
   prettier,

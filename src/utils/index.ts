@@ -7,6 +7,9 @@ export {
   defaultResponseExtractor,
   extractBaseFields,
   toNum,
+  toBool,
+  toStr,
+  toStrArray,
   inferTypeFromId,
   MODEL_ID_TYPE_PATTERNS,
   TYPE_ALIASES,
@@ -20,10 +23,7 @@ export {
   normalizeUpscaleModel,
 } from './normalizers/index'
 
-export type {
-  ModelNormalizer,
-  ResponseExtractor,
-} from './normalizers/index'
+export type { ModelNormalizer, ResponseExtractor } from './normalizers/index'
 
 // Re-export helper utilities
 export { isDeprecated } from './helpers'

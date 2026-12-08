@@ -56,13 +56,21 @@
     "postversion": "git push && git push --tags",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build",
-    "lint": "eslint src",
+    "lint": "eslint src scripts .storybook",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "prepare": "husky"
   },
   "lint-staged": {
     "src/**/*.{ts,tsx}": [
+      "eslint --max-warnings=0",
+      "prettier --write"
+    ],
+    "scripts/**/*.cjs": [
+      "eslint --max-warnings=0",
+      "prettier --write"
+    ],
+    ".storybook/**/*.ts": [
       "eslint --max-warnings=0",
       "prettier --write"
     ],
@@ -102,8 +110,8 @@
   "peerDependencies": {
     "@radix-ui/react-popover": "^1.1.15",
     "cmdk": "^1.1.1",
-    "react": "^18.0.0 || ^19.2.5",
-    "react-dom": "^18.0.0 || ^19.2.5"
+    "react": "^18.0.0 || ^19.0.0",
+    "react-dom": "^18.0.0 || ^19.0.0"
   },
   "devDependencies": {
     "@chromatic-com/storybook": "^5.1.2",
@@ -143,6 +151,12 @@
   },
   "engines": {
     "node": ">=18.0.0"
+  },
+  "devEngines": {
+    "runtime": {
+      "name": "node",
+      "version": ">=22.12"
+    }
   },
   "publishConfig": {
     "access": "public"

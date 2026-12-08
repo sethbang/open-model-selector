@@ -889,7 +889,7 @@ The project includes comprehensive Storybook stories covering multiple scenarios
 **Live provider stories** are also available for testing against real APIs (OpenAI, OpenRouter, Together, Groq, Cerebras, Nvidia, Mistral, DeepSeek, SambaNova, Venice, Helicone, Vercel). To use them:
 
 1. Copy `.env.example` to `.env` and fill in the API keys you want to test
-2. Run `npm run storybook` — the Storybook config auto-loads your `.env` keys and configures CORS proxies
+2. Run `npm run storybook` — the Storybook dev server loads your `.env` keys and configures CORS proxies that add the `Authorization` header server-side (keys are never bundled into the browser). Live stories are excluded from `npm test`
 
 ```bash
 cp .env.example .env

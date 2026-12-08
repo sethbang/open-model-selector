@@ -862,6 +862,47 @@ describe('normalizeInpaintModel', () => {
     expect(result.constraints?.combineImages).toBe(true)
   })
 
+  it('reads real Venice shape pricing.inpaint.usd', () => {
+    const result = normalizeInpaintModel({
+      id: 'qwen-edit',
+      type: 'inpaint',
+      model_spec: { pricing: { inpaint: { usd: 0.04, diem: 0.04 } } },
+    })
+    expect(result.pricing.generation).toBe(0.04)
+  })
+
+  it('prefers inpaint.usd over generation.usd when both are valid', () => {
+    const result = normalizeInpaintModel({
+      id: 'qwen-edit',
+      model_spec: { pricing: { inpaint: { usd: 0.04 }, generation: { usd: 0.05 } } },
+    })
+    expect(result.pricing.generation).toBe(0.04)
+  })
+
+  it('falls back to generation.usd when inpaint.usd is null', () => {
+    const result = normalizeInpaintModel({
+      id: 'qwen-edit',
+      model_spec: { pricing: { inpaint: { usd: null }, generation: { usd: 0.05 } } },
+    })
+    expect(result.pricing.generation).toBe(0.05)
+  })
+
+  it('falls back to generation.usd when inpaint.usd is non-numeric', () => {
+    const result = normalizeInpaintModel({
+      id: 'qwen-edit',
+      model_spec: { pricing: { inpaint: { usd: 'n/a' }, generation: { usd: 0.05 } } },
+    })
+    expect(result.pricing.generation).toBe(0.05)
+  })
+
+  it('coerces numeric-string inpaint.usd', () => {
+    const result = normalizeInpaintModel({
+      id: 'qwen-edit',
+      model_spec: { pricing: { inpaint: { usd: '0.04' } } },
+    })
+    expect(result.pricing.generation).toBe(0.04)
+  })
+
   it('missing constraints → undefined', () => {
     const result = normalizeInpaintModel({ id: 'inpaint' })
     expect(result.constraints).toBeUndefined()

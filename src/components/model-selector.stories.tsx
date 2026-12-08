@@ -660,6 +660,8 @@ export const EmptyState: Story = {
 
 /** Loading state via a base URL that will trigger the hook's loading indicator. */
 export const LoadingState: Story = {
+  // Hits the network; excluded from `npm test` to keep tests hermetic
+  tags: ['!test'],
   render: () => {
     const [value, setValue] = useState('')
     return (
@@ -670,6 +672,8 @@ export const LoadingState: Story = {
 
 /** Error state via an invalid API endpoint. */
 export const ErrorState: Story = {
+  // Hits the network; excluded from `npm test` to keep tests hermetic
+  tags: ['!test'],
   render: () => {
     const [value, setValue] = useState('')
     return (
@@ -1084,6 +1088,8 @@ export const TypeFilter: Story = {
 
 /** Live Venice.ai API — fetches real models from the Venice endpoint. No API key needed for model discovery. */
 export const VeniceLive: Story = {
+  // Hits the network; excluded from `npm test` to keep tests hermetic
+  tags: ['!test'],
   render: () => {
     const [value, setValue] = useState('')
     return (
@@ -1099,6 +1105,8 @@ export const VeniceLive: Story = {
 
 /** Venice Live — all model types (no type filter). */
 export const VeniceLiveAllTypes: Story = {
+  // Hits the network; excluded from `npm test` to keep tests hermetic
+  tags: ['!test'],
   render: () => {
     const [value, setValue] = useState('')
     return (
@@ -1119,6 +1127,8 @@ export const VeniceLiveAllTypes: Story = {
 
 /** Venice Live — text models only. */
 export const VeniceLiveTextModels: Story = {
+  // Hits the network; excluded from `npm test` to keep tests hermetic
+  tags: ['!test'],
   render: () => {
     const [value, setValue] = useState('')
     return (
@@ -1139,6 +1149,8 @@ export const VeniceLiveTextModels: Story = {
 
 /** Venice Live — image models only. */
 export const VeniceLiveImageModels: Story = {
+  // Hits the network; excluded from `npm test` to keep tests hermetic
+  tags: ['!test'],
   render: () => {
     const [value, setValue] = useState('')
     return (
@@ -1159,6 +1171,8 @@ export const VeniceLiveImageModels: Story = {
 
 /** Venice Live — video models only. */
 export const VeniceLiveVideoModels: Story = {
+  // Hits the network; excluded from `npm test` to keep tests hermetic
+  tags: ['!test'],
   render: () => {
     const [value, setValue] = useState('')
     return (

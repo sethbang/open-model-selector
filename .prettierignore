@@ -4,3 +4,11 @@ coverage
 node_modules
 package-lock.json
 CHANGELOG.md
+.claude/
+.superpowers/
+test-fixtures/providers/
+test-fixtures/dataset/
+perf/results/
+perf/budgets.json
+perf/size-budget.json
+perf/baselines/

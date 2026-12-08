@@ -37,10 +37,7 @@ function parseEnvContent(content) {
       val = val.slice(0, commentIdx).trimEnd()
     }
     // Strip surrounding quotes (single or double)
-    if (
-      (val.startsWith('"') && val.endsWith('"')) ||
-      (val.startsWith("'") && val.endsWith("'"))
-    ) {
+    if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
       val = val.slice(1, -1)
     }
     if (val) vars[key] = val

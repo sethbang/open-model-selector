@@ -1,5 +1,5 @@
 import type { InpaintModel } from '../../types'
-import { extractBaseFields, toBool, toStrArray } from './base'
+import { extractBaseFields, toBool, toNum, toStrArray } from './base'
 
 /** Normalize a raw API response object into an InpaintModel. */
 export function normalizeInpaintModel(raw: Record<string, unknown>): InpaintModel {
@@ -8,13 +8,14 @@ export function normalizeInpaintModel(raw: Record<string, unknown>): InpaintMode
   const pricing = spec?.pricing as Record<string, unknown> | undefined
   const constraints = spec?.constraints as Record<string, unknown> | undefined
 
-  const generation = pricing?.generation as { usd?: number } | undefined
+  const inpaint = pricing?.inpaint as { usd?: unknown } | undefined
+  const generation = pricing?.generation as { usd?: unknown } | undefined
 
   return {
     ...base,
     type: 'inpaint',
     pricing: {
-      generation: generation?.usd,
+      generation: toNum(inpaint?.usd) ?? toNum(generation?.usd),
     },
     constraints: constraints
       ? {

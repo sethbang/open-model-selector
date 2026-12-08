@@ -12,19 +12,19 @@
       "commits": 6,
       "rowRenders": 300,
       "mountedRows": 300,
-      "domNodes": 4848
+      "domNodes": 4916
     },
     "typeShort@300": {
       "commits": 8,
       "rowRenders": 0,
       "mountedRows": 80,
-      "domNodes": 1280
+      "domNodes": 1292
     },
     "typeDesc@300": {
       "commits": 33,
       "rowRenders": 0,
       "mountedRows": 52,
-      "domNodes": 1066
+      "domNodes": 1102
     },
     "typeDesc.nodesc@300": {
       "commits": 34,
@@ -36,31 +36,31 @@
       "commits": 1,
       "rowRenders": 0,
       "mountedRows": 300,
-      "domNodes": 4848
+      "domNodes": 4916
     },
     "rerenderStable@300": {
       "commits": 1,
       "rowRenders": 0,
       "mountedRows": 300,
-      "domNodes": 4848
+      "domNodes": 4916
     },
     "open@1000": {
       "commits": 6,
       "rowRenders": 1000,
       "mountedRows": 1000,
-      "domNodes": 15960
+      "domNodes": 16174
     },
     "typeShort@1000": {
       "commits": 8,
       "rowRenders": 0,
       "mountedRows": 264,
-      "domNodes": 4163
+      "domNodes": 4208
     },
     "typeDesc@1000": {
       "commits": 36,
       "rowRenders": 0,
       "mountedRows": 169,
-      "domNodes": 3207
+      "domNodes": 3299
     },
     "typeDesc.nodesc@1000": {
       "commits": 36,
@@ -72,43 +72,43 @@
       "commits": 1,
       "rowRenders": 0,
       "mountedRows": 1000,
-      "domNodes": 15960
+      "domNodes": 16174
     },
     "rerenderStable@1000": {
       "commits": 1,
       "rowRenders": 0,
       "mountedRows": 1000,
-      "domNodes": 15960
+      "domNodes": 16174
     },
     "arrowNav@1000": {
       "commits": 40,
       "rowRenders": 0,
       "mountedRows": 1000,
-      "domNodes": 15960
+      "domNodes": 16174
     },
     "open@3000": {
       "commits": 6,
       "rowRenders": 3000,
       "mountedRows": 3000,
-      "domNodes": 47988
+      "domNodes": 48649
     },
     "typeShort@3000": {
       "commits": 8,
       "rowRenders": 0,
       "mountedRows": 754,
-      "domNodes": 11775
+      "domNodes": 11896
     },
     "rerender@3000": {
       "commits": 1,
       "rowRenders": 0,
       "mountedRows": 3000,
-      "domNodes": 47988
+      "domNodes": 48649
     },
     "rerenderStable@3000": {
       "commits": 1,
       "rowRenders": 0,
       "mountedRows": 3000,
-      "domNodes": 47988
+      "domNodes": 48649
     }
   }
 }

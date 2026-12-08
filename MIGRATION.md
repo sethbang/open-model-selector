@@ -582,14 +582,14 @@ The Enter, ArrowUp, ArrowDown, Home and End keys now stay with the sort button, 
 
 Only if your tests or your users relied on the old behaviour. A test is affected when it focuses the sort button, the filter chip or a filter menu item, presses Enter, ArrowUp, ArrowDown, Home or End, and expects a model to be selected (`onChange` fires, the popover closes) or the highlighted row to move.
 
-Tests find these controls by their accessible names (`Sort: name (A–Z)`, `Sort: newest first`, `Filter: All types`, `Filter: Image`), by the `menuitemradio` role, or by the `oms-sort-btn`, `oms-typefilter-btn` and `oms-typefilter-menuitem` classes. Run this in your project. It lists the files that use one of those controls, then the lines in them that press one of the five keys:
+Tests find these controls by their accessible names (`Sort: name (A–Z)`, `Sort: newest first`, `Filter: All types`, `Filter: Image`), by the `menuitemradio` role, or by the `oms-sort-btn`, `oms-typefilter-btn` and `oms-typefilter-menuitem` classes. Run this in your project. It lists the files that use one of those controls, then the lines in them that press one of the five keys. Add your other test folders, such as `tests` or `e2e`, after `src`:
 
 ```sh
-grep -rlE 'Sort:|Filter:|menuitemradio|oms-sort-btn|oms-typefilter' --exclude-dir=node_modules . \
-  | xargs grep -nE "[{'\"](Enter|ArrowUp|ArrowDown|Home|End)[}'\"]"
+grep -rliE 'Sort:|Filter:|menuitemradio|oms-sort-btn|oms-typefilter' src \
+  | xargs grep -niE "[{'\"](Enter|ArrowUp|ArrowDown|Home|End)[}'\"]"
 ```
 
-If it prints nothing, you are not affected. Otherwise, read each printed key press and check which element has focus when it runs.
+Read each printed key press and check which element has focus when it runs. If it prints nothing, you are not affected, unless your tests find these controls another way, such as `{ name: /sort/i }`. Search for those queries too.
 
 ### What to do
 

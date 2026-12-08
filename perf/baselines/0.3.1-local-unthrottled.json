@@ -1,0 +1,5239 @@
+{
+  "env": {
+    "react": "19.3.1",
+    "chromium": "159.0.8154.6",
+    "node": "v26.13.0",
+    "os": "darwin 24.6.0 arm64 (Apple M1 Max)",
+    "throttle": 1,
+    "datasetSha": "31462d53279b2e5ef848483cf7897a71ee31d265",
+    "profilingActive": true,
+    "harnessBuiltAt": {
+      "full": "2026-12-08T08:15:08.403Z",
+      "noTooltip": "2026-12-08T08:15:08.588Z"
+    },
+    "iterationWallMs": [
+      77541,
+      76735,
+      77369,
+      77859,
+      77617
+    ]
+  },
+  "runs": [
+    {
+      "scenario": "open",
+      "n": 300,
+      "variant": "full",
+      "iteration": 0,
+      "metrics": {
+        "mountMs": 6.099999997764826,
+        "clickMs": 0.30000000074505806,
+        "openMs": 43.899999998509884,
+        "readyMs": 95.39999999850988,
+        "commits": 6,
+        "actualMs": 13,
+        "rowRenders": 300,
+        "mountedRows": 300,
+        "domNodes": 4846
+      }
+    },
+    {
+      "scenario": "typeShort",
+      "n": 300,
+      "variant": "full",
+      "iteration": 0,
+      "metrics": {
+        "keyMs": 76.19999999925494,
+        "maxKeyMs": 77.80000000074506,
+        "actualMs": 0.9999999962747097,
+        "commits": 8,
+        "rowRenders": 0,
+        "mountedRows": 220,
+        "domNodes": 3682,
+        "matchedRows": 220
+      },
+      "keystrokes": [
+        {
+          "key": "g",
+          "keyMs": 64.3,
+          "actualMs": 0.2,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 248
+        },
+        {
+          "key": "p",
+          "keyMs": 76.2,
+          "actualMs": 0.4,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 223
+        },
+        {
+          "key": "t",
+          "keyMs": 77.8,
+          "actualMs": 0.4,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 220
+        }
+      ]
+    },
+    {
+      "scenario": "typeDesc",
+      "n": 300,
+      "variant": "full",
+      "iteration": 0,
+      "metrics": {
+        "keyMs": 93.89999999850988,
+        "maxKeyMs": 108.90000000223517,
+        "actualMs": 3.8000000044703484,
+        "commits": 34,
+        "rowRenders": 0,
+        "mountedRows": 98,
+        "domNodes": 1700,
+        "matchedRows": 98
+      },
+      "keystrokes": [
+        {
+          "key": "r",
+          "keyMs": 56.9,
+          "actualMs": 0.4,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 265
+        },
+        {
+          "key": "e",
+          "keyMs": 28.1,
+          "actualMs": 0.1,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 265
+        },
+        {
+          "key": "a",
+          "keyMs": 92.6,
+          "actualMs": 0.3,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 251
+        },
+        {
+          "key": "s",
+          "keyMs": 95.1,
+          "actualMs": 0.2,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 246
+        },
+        {
+          "key": "o",
+          "keyMs": 95.9,
+          "actualMs": 0.2,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 223
+        },
+        {
+          "key": "n",
+          "keyMs": 93.9,
+          "actualMs": 0.6,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 215
+        },
+        {
+          "key": "i",
+          "keyMs": 93.9,
+          "actualMs": 0.1,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 211
+        },
+        {
+          "key": "n",
+          "keyMs": 96.3,
+          "actualMs": 0.2,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 202
+        },
+        {
+          "key": "g",
+          "keyMs": 93.5,
+          "actualMs": 0.2,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 171
+        },
+        {
+          "key": " ",
+          "keyMs": 108.9,
+          "actualMs": 0.1,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 169
+        },
+        {
+          "key": "m",
+          "keyMs": 95.2,
+          "actualMs": 0.4,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 144
+        },
+        {
+          "key": "o",
+          "keyMs": 94.8,
+          "actualMs": 0.2,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 132
+        },
+        {
+          "key": "d",
+          "keyMs": 79.6,
+          "actualMs": 0.4,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 123
+        },
+        {
+          "key": "e",
+          "keyMs": 78.9,
+          "actualMs": 0.2,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 122
+        },
+        {
+          "key": "l",
+          "keyMs": 79.8,
+          "actualMs": 0.2,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 98
+        }
+      ]
+    },
+    {
+      "scenario": "typeDesc",
+      "n": 300,
+      "variant": "full",
+      "data": "nodesc",
+      "iteration": 0,
+      "metrics": {
+        "keyMs": 59,
+        "maxKeyMs": 77.5,
+        "actualMs": 4.899999994784594,
+        "commits": 34,
+        "rowRenders": 0,
+        "mountedRows": 0,
+        "domNodes": 43,
+        "matchedRows": 0
+      },
+      "keystrokes": [
+        {
+          "key": "r",
+          "keyMs": 62.4,
+          "actualMs": 0.5,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 172
+        },
+        {
+          "key": "e",
+          "keyMs": 25.9,
+          "actualMs": 0.1,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 172
+        },
+        {
+          "key": "a",
+          "keyMs": 63.3,
+          "actualMs": 0.5,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 147
+        },
+        {
+          "key": "s",
+          "keyMs": 57.7,
+          "actualMs": 0.8,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 98
+        },
+        {
+          "key": "o",
+          "keyMs": 58.7,
+          "actualMs": 0.4,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 59
+        },
+        {
+          "key": "n",
+          "keyMs": 77.5,
+          "actualMs": 0.2,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 39
+        },
+        {
+          "key": "i",
+          "keyMs": 59.8,
+          "actualMs": 0.1,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 33
+        },
+        {
+          "key": "n",
+          "keyMs": 60.7,
+          "actualMs": 0.2,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 25
+        },
+        {
+          "key": "g",
+          "keyMs": 62.6,
+          "actualMs": 0,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 8
+        },
+        {
+          "key": " ",
+          "keyMs": 60.2,
+          "actualMs": 0.4,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 7
+        },
+        {
+          "key": "m",
+          "keyMs": 59,
+          "actualMs": 1.4,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 0
+        },
+        {
+          "key": "o",
+          "keyMs": 29.2,
+          "actualMs": 0.1,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 0
+        },
+        {
+          "key": "d",
+          "keyMs": 45,
+          "actualMs": 0.1,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 0
+        },
+        {
+          "key": "e",
+          "keyMs": 42.9,
+          "actualMs": 0,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 0
+        },
+        {
+          "key": "l",
+          "keyMs": 42.4,
+          "actualMs": 0.1,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 0
+        }
+      ]
+    },
+    {
+      "scenario": "rerender",
+      "n": 300,
+      "variant": "full",
+      "iteration": 0,
+      "metrics": {
+        "rerenderMs": 14.399999998509884,
+        "actualMs": 9.00000000372529,
+        "commits": 1,
+        "rowRenders": 300,
+        "mountedRows": 300,
+        "domNodes": 4846
+      }
+    },
+    {
+      "scenario": "rerenderStable",
+      "n": 300,
+      "variant": "full",
+      "iteration": 0,
+      "metrics": {
+        "rerenderMs": 1,
+        "commits": 1,
+        "actualMs": 0.3999999985098839,
+        "rowRenders": 0,
+        "mountedRows": 300,
+        "domNodes": 4846
+      }
+    },
+    {
+      "scenario": "open",
+      "n": 1000,
+      "variant": "full",
+      "iteration": 0,
+      "metrics": {
+        "mountMs": 2.900000002235174,
+        "clickMs": 0.30000000074505806,
+        "openMs": 138.69999999925494,
+        "readyMs": 193.60000000149012,
+        "commits": 6,
+        "actualMs": 42.69999998435378,
+        "rowRenders": 1000,
+        "mountedRows": 1000,
+        "domNodes": 15957
+      }
+    },
+    {
+      "scenario": "typeShort",
+      "n": 1000,
+      "variant": "full",
+      "iteration": 0,
+      "metrics": {
+        "keyMs": 108.69999999925494,
+        "maxKeyMs": 110.5,
+        "actualMs": 1.3999999985098839,
+        "commits": 8,
+        "rowRenders": 0,
+        "mountedRows": 734,
+        "domNodes": 12181,
+        "matchedRows": 734
+      },
+      "keystrokes": [
+        {
+          "key": "g",
+          "keyMs": 108.7,
+          "actualMs": 0.6,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 829
+        },
+        {
+          "key": "p",
+          "keyMs": 108.4,
+          "actualMs": 0.7,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 744
+        },
+        {
+          "key": "t",
+          "keyMs": 110.5,
+          "actualMs": 0.1,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 734
+        }
+      ]
+    },
+    {
+      "scenario": "typeDesc",
+      "n": 1000,
+      "variant": "full",
+      "iteration": 0,
+      "metrics": {
+        "keyMs": 161.89999999850988,
+        "maxKeyMs": 193,
+        "actualMs": 5.2999999932944775,
+        "commits": 31,
+        "rowRenders": 0,
+        "mountedRows": 313,
+        "domNodes": 5242,
+        "matchedRows": 313
+      },
+      "keystrokes": [
+        {
+          "key": "r",
+          "keyMs": 100.6,
+          "actualMs": 0.9,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 880
+        },
+        {
+          "key": "e",
+          "keyMs": 81.6,
+          "actualMs": 0.1,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 880
+        },
+        {
+          "key": "a",
+          "keyMs": 139.2,
+          "actualMs": 0.4,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 831
+        },
+        {
+          "key": "s",
+          "keyMs": 159.3,
+          "actualMs": 0.3,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 800
+        },
+        {
+          "key": "o",
+          "keyMs": 159.2,
+          "actualMs": 0.1,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 740
+        },
+        {
+          "key": "n",
+          "keyMs": 162.7,
+          "actualMs": 0.3,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 712
+        },
+        {
+          "key": "i",
+          "keyMs": 174.9,
+          "actualMs": 0.2,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 701
+        },
+        {
+          "key": "n",
+          "keyMs": 177.3,
+          "actualMs": 0.4,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 676
+        },
+        {
+          "key": "g",
+          "keyMs": 193,
+          "actualMs": 0.7,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 579
+        },
+        {
+          "key": " ",
+          "keyMs": 177.1,
+          "actualMs": 0.1,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 575
+        },
+        {
+          "key": "m",
+          "keyMs": 178.2,
+          "actualMs": 0.5,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 479
+        },
+        {
+          "key": "o",
+          "keyMs": 161.4,
+          "actualMs": 0.3,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 449
+        },
+        {
+          "key": "d",
+          "keyMs": 162,
+          "actualMs": 0.5,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 409
+        },
+        {
+          "key": "e",
+          "keyMs": 161.9,
+          "actualMs": 0.2,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 408
+        },
+        {
+          "key": "l",
+          "keyMs": 160.9,
+          "actualMs": 0.3,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 313
+        }
+      ]
+    },
+    {
+      "scenario": "typeDesc",
+      "n": 1000,
+      "variant": "full",
+      "data": "nodesc",
+      "iteration": 0,
+      "metrics": {
+        "keyMs": 62.80000000074506,
+        "maxKeyMs": 100,
+        "actualMs": 8.900000017136335,
+        "commits": 36,
+        "rowRenders": 0,
+        "mountedRows": 0,
+        "domNodes": 43,
+        "matchedRows": 0
+      },
+      "keystrokes": [
+        {
+          "key": "r",
+          "keyMs": 100,
+          "actualMs": 1.7,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 577
+        },
+        {
+          "key": "e",
+          "keyMs": 78.6,
+          "actualMs": 0.1,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 575
+        },
+        {
+          "key": "a",
+          "keyMs": 90.2,
+          "actualMs": 0.4,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 484
+        },
+        {
+          "key": "s",
+          "keyMs": 76,
+          "actualMs": 1.1,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 310
+        },
+        {
+          "key": "o",
+          "keyMs": 63.4,
+          "actualMs": 0.4,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 206
+        },
+        {
+          "key": "n",
+          "keyMs": 62.8,
+          "actualMs": 0.2,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 148
+        },
+        {
+          "key": "i",
+          "keyMs": 76.7,
+          "actualMs": 0.3,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 130
+        },
+        {
+          "key": "n",
+          "keyMs": 62.3,
+          "actualMs": 0.2,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 101
+        },
+        {
+          "key": "g",
+          "keyMs": 62.6,
+          "actualMs": 0.4,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 34
+        },
+        {
+          "key": " ",
+          "keyMs": 60.3,
+          "actualMs": 0.6,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 32
+        },
+        {
+          "key": "m",
+          "keyMs": 62.2,
+          "actualMs": 0.4,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 4
+        },
+        {
+          "key": "o",
+          "keyMs": 62.1,
+          "actualMs": 0.1,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 2
+        },
+        {
+          "key": "d",
+          "keyMs": 62.7,
+          "actualMs": 0.4,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1
+        },
+        {
+          "key": "e",
+          "keyMs": 30,
+          "actualMs": 0,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1
+        },
+        {
+          "key": "l",
+          "keyMs": 72.2,
+          "actualMs": 2.6,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 0
+        }
+      ]
+    },
+    {
+      "scenario": "rerender",
+      "n": 1000,
+      "variant": "full",
+      "iteration": 0,
+      "metrics": {
+        "rerenderMs": 25.5,
+        "actualMs": 13.199999991804361,
+        "commits": 1,
+        "rowRenders": 1000,
+        "mountedRows": 1000,
+        "domNodes": 15957
+      }
+    },
+    {
+      "scenario": "rerenderStable",
+      "n": 1000,
+      "variant": "full",
+      "iteration": 0,
+      "metrics": {
+        "rerenderMs": 1.3999999985098839,
+        "commits": 1,
+        "actualMs": 0.7999999970197678,
+        "rowRenders": 0,
+        "mountedRows": 1000,
+        "domNodes": 15957
+      }
+    },
+    {
+      "scenario": "arrowNav",
+      "n": 1000,
+      "variant": "full",
+      "iteration": 0,
+      "metrics": {
+        "keyMs": 28.899999998509884,
+        "maxKeyMs": 44,
+        "actualMs": 5,
+        "commits": 40,
+        "rowRenders": 0,
+        "mountedRows": 1000,
+        "domNodes": 15957
+      },
+      "keystrokes": [
+        {
+          "key": "ArrowDown",
+          "keyMs": 19.5,
+          "actualMs": 0.2,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 28.6,
+          "actualMs": 0.4,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 28.6,
+          "actualMs": 0,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 44,
+          "actualMs": 0.4,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 28.9,
+          "actualMs": 0.2,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 27.6,
+          "actualMs": 0.3,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 29.2,
+          "actualMs": 0.2,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 28.8,
+          "actualMs": 0.2,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 29.3,
+          "actualMs": 0.4,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 28.8,
+          "actualMs": 0.3,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 29.1,
+          "actualMs": 0.1,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 28.8,
+          "actualMs": 0.1,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 29,
+          "actualMs": 0.3,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 28.8,
+          "actualMs": 0.1,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 28.9,
+          "actualMs": 0.6,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 29.1,
+          "actualMs": 0.3,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 29.2,
+          "actualMs": 0.4,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 28.6,
+          "actualMs": 0.1,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 28.9,
+          "actualMs": 0.2,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 29.1,
+          "actualMs": 0.2,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        }
+      ]
+    },
+    {
+      "scenario": "open",
+      "n": 3000,
+      "variant": "full",
+      "iteration": 0,
+      "metrics": {
+        "mountMs": 6.100000001490116,
+        "clickMs": 0.19999999925494194,
+        "openMs": 401.19999999925494,
+        "readyMs": 491.9000000022352,
+        "commits": 6,
+        "actualMs": 101.09999998658895,
+        "rowRenders": 3000,
+        "mountedRows": 3000,
+        "domNodes": 47973
+      }
+    },
+    {
+      "scenario": "typeShort",
+      "n": 3000,
+      "variant": "full",
+      "iteration": 0,
+      "metrics": {
+        "keyMs": 249.69999999925494,
+        "maxKeyMs": 257.19999999925494,
+        "actualMs": 3.4999999925494194,
+        "commits": 8,
+        "rowRenders": 0,
+        "mountedRows": 2184,
+        "domNodes": 36361,
+        "matchedRows": 2184
+      },
+      "keystrokes": [
+        {
+          "key": "g",
+          "keyMs": 249.7,
+          "actualMs": 1.8,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 2484
+        },
+        {
+          "key": "p",
+          "keyMs": 241.8,
+          "actualMs": 1.1,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 2213
+        },
+        {
+          "key": "t",
+          "keyMs": 257.2,
+          "actualMs": 0.6,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 2184
+        }
+      ]
+    },
+    {
+      "scenario": "rerender",
+      "n": 3000,
+      "variant": "full",
+      "iteration": 0,
+      "metrics": {
+        "rerenderMs": 87.69999999925494,
+        "actualMs": 39.69999998062849,
+        "commits": 1,
+        "rowRenders": 3000,
+        "mountedRows": 3000,
+        "domNodes": 47973
+      }
+    },
+    {
+      "scenario": "rerenderStable",
+      "n": 3000,
+      "variant": "full",
+      "iteration": 0,
+      "metrics": {
+        "rerenderMs": 3.699999999254942,
+        "commits": 1,
+        "actualMs": 2.0000000074505806,
+        "rowRenders": 0,
+        "mountedRows": 3000,
+        "domNodes": 47973
+      }
+    },
+    {
+      "scenario": "open",
+      "n": 300,
+      "variant": "noTooltip",
+      "iteration": 0,
+      "metrics": {
+        "mountMs": 8.199999999254942,
+        "clickMs": 0.09999999776482582,
+        "openMs": 43.099999997764826,
+        "readyMs": 96.69999999925494,
+        "commits": 6,
+        "actualMs": 12.800000000745058,
+        "rowRenders": 300,
+        "mountedRows": 300,
+        "domNodes": 4546
+      }
+    },
+    {
+      "scenario": "open",
+      "n": 1000,
+      "variant": "noTooltip",
+      "iteration": 0,
+      "metrics": {
+        "mountMs": 15.899999998509884,
+        "clickMs": 0.10000000149011612,
+        "openMs": 124.60000000149012,
+        "readyMs": 179.90000000223517,
+        "commits": 6,
+        "actualMs": 36.50000000372529,
+        "rowRenders": 1000,
+        "mountedRows": 1000,
+        "domNodes": 14957
+      }
+    },
+    {
+      "scenario": "open",
+      "n": 3000,
+      "variant": "noTooltip",
+      "iteration": 0,
+      "metrics": {
+        "mountMs": 5.699999999254942,
+        "clickMs": 0.10000000149011612,
+        "openMs": 378.6000000014901,
+        "readyMs": 461.6000000014901,
+        "commits": 6,
+        "actualMs": 96.40000000968575,
+        "rowRenders": 3000,
+        "mountedRows": 3000,
+        "domNodes": 44973
+      }
+    },
+    {
+      "scenario": "open",
+      "n": 300,
+      "variant": "full",
+      "iteration": 1,
+      "metrics": {
+        "mountMs": 6.899999998509884,
+        "clickMs": 0.19999999925494194,
+        "openMs": 40.599999997764826,
+        "readyMs": 79.59999999776483,
+        "commits": 6,
+        "actualMs": 11.599999986588955,
+        "rowRenders": 300,
+        "mountedRows": 300,
+        "domNodes": 4846
+      }
+    },
+    {
+      "scenario": "typeShort",
+      "n": 300,
+      "variant": "full",
+      "iteration": 1,
+      "metrics": {
+        "keyMs": 62.69999999925494,
+        "maxKeyMs": 63.79999999701977,
+        "actualMs": 0.8000000044703484,
+        "commits": 8,
+        "rowRenders": 0,
+        "mountedRows": 220,
+        "domNodes": 3682,
+        "matchedRows": 220
+      },
+      "keystrokes": [
+        {
+          "key": "g",
+          "keyMs": 63.8,
+          "actualMs": 0.2,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 248
+        },
+        {
+          "key": "p",
+          "keyMs": 62.6,
+          "actualMs": 0.4,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 223
+        },
+        {
+          "key": "t",
+          "keyMs": 62.7,
+          "actualMs": 0.2,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 220
+        }
+      ]
+    },
+    {
+      "scenario": "typeDesc",
+      "n": 300,
+      "variant": "full",
+      "iteration": 1,
+      "metrics": {
+        "keyMs": 79.5,
+        "maxKeyMs": 80.59999999776483,
+        "actualMs": 2.899999998509884,
+        "commits": 34,
+        "rowRenders": 0,
+        "mountedRows": 98,
+        "domNodes": 1700,
+        "matchedRows": 98
+      },
+      "keystrokes": [
+        {
+          "key": "r",
+          "keyMs": 59,
+          "actualMs": 0.4,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 265
+        },
+        {
+          "key": "e",
+          "keyMs": 28.7,
+          "actualMs": 0.2,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 265
+        },
+        {
+          "key": "a",
+          "keyMs": 80.6,
+          "actualMs": 0.3,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 251
+        },
+        {
+          "key": "s",
+          "keyMs": 79.4,
+          "actualMs": 0.2,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 246
+        },
+        {
+          "key": "o",
+          "keyMs": 78.6,
+          "actualMs": 0.1,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 223
+        },
+        {
+          "key": "n",
+          "keyMs": 79.3,
+          "actualMs": 0.2,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 215
+        },
+        {
+          "key": "i",
+          "keyMs": 78.8,
+          "actualMs": 0.1,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 211
+        },
+        {
+          "key": "n",
+          "keyMs": 80.2,
+          "actualMs": 0.1,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 202
+        },
+        {
+          "key": "g",
+          "keyMs": 79.5,
+          "actualMs": 0.1,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 171
+        },
+        {
+          "key": " ",
+          "keyMs": 79.5,
+          "actualMs": 0.1,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 169
+        },
+        {
+          "key": "m",
+          "keyMs": 79.6,
+          "actualMs": 0.4,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 144
+        },
+        {
+          "key": "o",
+          "keyMs": 80.1,
+          "actualMs": 0.3,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 132
+        },
+        {
+          "key": "d",
+          "keyMs": 80,
+          "actualMs": 0.1,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 123
+        },
+        {
+          "key": "e",
+          "keyMs": 80,
+          "actualMs": 0.2,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 122
+        },
+        {
+          "key": "l",
+          "keyMs": 78.8,
+          "actualMs": 0.1,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 98
+        }
+      ]
+    },
+    {
+      "scenario": "typeDesc",
+      "n": 300,
+      "variant": "full",
+      "data": "nodesc",
+      "iteration": 1,
+      "metrics": {
+        "keyMs": 62.600000001490116,
+        "maxKeyMs": 80.5,
+        "actualMs": 1.8000000081956387,
+        "commits": 34,
+        "rowRenders": 0,
+        "mountedRows": 0,
+        "domNodes": 43,
+        "matchedRows": 0
+      },
+      "keystrokes": [
+        {
+          "key": "r",
+          "keyMs": 58.1,
+          "actualMs": 0.1,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 172
+        },
+        {
+          "key": "e",
+          "keyMs": 29.8,
+          "actualMs": 0,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 172
+        },
+        {
+          "key": "a",
+          "keyMs": 80.5,
+          "actualMs": 0.4,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 147
+        },
+        {
+          "key": "s",
+          "keyMs": 62.3,
+          "actualMs": 0.1,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 98
+        },
+        {
+          "key": "o",
+          "keyMs": 63,
+          "actualMs": 0.3,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 59
+        },
+        {
+          "key": "n",
+          "keyMs": 62.9,
+          "actualMs": 0,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 39
+        },
+        {
+          "key": "i",
+          "keyMs": 62.6,
+          "actualMs": 0,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 33
+        },
+        {
+          "key": "n",
+          "keyMs": 62.8,
+          "actualMs": 0.1,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 25
+        },
+        {
+          "key": "g",
+          "keyMs": 62.9,
+          "actualMs": 0.3,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 8
+        },
+        {
+          "key": " ",
+          "keyMs": 63.5,
+          "actualMs": 0.1,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 7
+        },
+        {
+          "key": "m",
+          "keyMs": 63.6,
+          "actualMs": 0.2,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 0
+        },
+        {
+          "key": "o",
+          "keyMs": 29.9,
+          "actualMs": 0,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 0
+        },
+        {
+          "key": "d",
+          "keyMs": 46.8,
+          "actualMs": 0,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 0
+        },
+        {
+          "key": "e",
+          "keyMs": 46.8,
+          "actualMs": 0.2,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 0
+        },
+        {
+          "key": "l",
+          "keyMs": 46.5,
+          "actualMs": 0,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 0
+        }
+      ]
+    },
+    {
+      "scenario": "rerender",
+      "n": 300,
+      "variant": "full",
+      "iteration": 1,
+      "metrics": {
+        "rerenderMs": 6.299999997019768,
+        "actualMs": 3.199999999254942,
+        "commits": 1,
+        "rowRenders": 300,
+        "mountedRows": 300,
+        "domNodes": 4846
+      }
+    },
+    {
+      "scenario": "rerenderStable",
+      "n": 300,
+      "variant": "full",
+      "iteration": 1,
+      "metrics": {
+        "rerenderMs": 0.6000000014901161,
+        "commits": 1,
+        "actualMs": 0.5,
+        "rowRenders": 0,
+        "mountedRows": 300,
+        "domNodes": 4846
+      }
+    },
+    {
+      "scenario": "open",
+      "n": 1000,
+      "variant": "full",
+      "iteration": 1,
+      "metrics": {
+        "mountMs": 13.899999998509884,
+        "clickMs": 0.19999999925494194,
+        "openMs": 128.59999999776483,
+        "readyMs": 181.30000000074506,
+        "commits": 6,
+        "actualMs": 34.50000000745058,
+        "rowRenders": 1000,
+        "mountedRows": 1000,
+        "domNodes": 15957
+      }
+    },
+    {
+      "scenario": "typeShort",
+      "n": 1000,
+      "variant": "full",
+      "iteration": 1,
+      "metrics": {
+        "keyMs": 94.59999999776483,
+        "maxKeyMs": 111.09999999776483,
+        "actualMs": 1.7000000029802322,
+        "commits": 8,
+        "rowRenders": 0,
+        "mountedRows": 734,
+        "domNodes": 12181,
+        "matchedRows": 734
+      },
+      "keystrokes": [
+        {
+          "key": "g",
+          "keyMs": 93.5,
+          "actualMs": 0.8,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 829
+        },
+        {
+          "key": "p",
+          "keyMs": 94.6,
+          "actualMs": 0.7,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 744
+        },
+        {
+          "key": "t",
+          "keyMs": 111.1,
+          "actualMs": 0.2,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 734
+        }
+      ]
+    },
+    {
+      "scenario": "typeDesc",
+      "n": 1000,
+      "variant": "full",
+      "iteration": 1,
+      "metrics": {
+        "keyMs": 161.5,
+        "maxKeyMs": 163.30000000074506,
+        "actualMs": 4.700000010430813,
+        "commits": 31,
+        "rowRenders": 0,
+        "mountedRows": 313,
+        "domNodes": 5242,
+        "matchedRows": 313
+      },
+      "keystrokes": [
+        {
+          "key": "r",
+          "keyMs": 102.7,
+          "actualMs": 0.6,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 880
+        },
+        {
+          "key": "e",
+          "keyMs": 80.1,
+          "actualMs": 0.1,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 880
+        },
+        {
+          "key": "a",
+          "keyMs": 143.1,
+          "actualMs": 0.5,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 831
+        },
+        {
+          "key": "s",
+          "keyMs": 145.7,
+          "actualMs": 0.4,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 800
+        },
+        {
+          "key": "o",
+          "keyMs": 145.1,
+          "actualMs": 0.4,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 740
+        },
+        {
+          "key": "n",
+          "keyMs": 161.6,
+          "actualMs": 0.3,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 712
+        },
+        {
+          "key": "i",
+          "keyMs": 161.6,
+          "actualMs": 0.2,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 701
+        },
+        {
+          "key": "n",
+          "keyMs": 162.7,
+          "actualMs": 0.3,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 676
+        },
+        {
+          "key": "g",
+          "keyMs": 161.4,
+          "actualMs": 0.3,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 579
+        },
+        {
+          "key": " ",
+          "keyMs": 161.9,
+          "actualMs": 0.1,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 575
+        },
+        {
+          "key": "m",
+          "keyMs": 161.5,
+          "actualMs": 0.4,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 479
+        },
+        {
+          "key": "o",
+          "keyMs": 163.3,
+          "actualMs": 0.3,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 449
+        },
+        {
+          "key": "d",
+          "keyMs": 162,
+          "actualMs": 0.1,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 409
+        },
+        {
+          "key": "e",
+          "keyMs": 162.1,
+          "actualMs": 0.1,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 408
+        },
+        {
+          "key": "l",
+          "keyMs": 145.1,
+          "actualMs": 0.6,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 313
+        }
+      ]
+    },
+    {
+      "scenario": "typeDesc",
+      "n": 1000,
+      "variant": "full",
+      "data": "nodesc",
+      "iteration": 1,
+      "metrics": {
+        "keyMs": 63.100000001490116,
+        "maxKeyMs": 83.5,
+        "actualMs": 7.299999989569187,
+        "commits": 36,
+        "rowRenders": 0,
+        "mountedRows": 0,
+        "domNodes": 43,
+        "matchedRows": 0
+      },
+      "keystrokes": [
+        {
+          "key": "r",
+          "keyMs": 83.5,
+          "actualMs": 1,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 577
+        },
+        {
+          "key": "e",
+          "keyMs": 79.7,
+          "actualMs": 0.1,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 575
+        },
+        {
+          "key": "a",
+          "keyMs": 78.5,
+          "actualMs": 0.7,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 484
+        },
+        {
+          "key": "s",
+          "keyMs": 78.8,
+          "actualMs": 0.6,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 310
+        },
+        {
+          "key": "o",
+          "keyMs": 62.8,
+          "actualMs": 0.5,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 206
+        },
+        {
+          "key": "n",
+          "keyMs": 62,
+          "actualMs": 0.4,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 148
+        },
+        {
+          "key": "i",
+          "keyMs": 62.4,
+          "actualMs": 0.1,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 130
+        },
+        {
+          "key": "n",
+          "keyMs": 63,
+          "actualMs": 0.2,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 101
+        },
+        {
+          "key": "g",
+          "keyMs": 63.9,
+          "actualMs": 0.5,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 34
+        },
+        {
+          "key": " ",
+          "keyMs": 63.1,
+          "actualMs": 0,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 32
+        },
+        {
+          "key": "m",
+          "keyMs": 62.8,
+          "actualMs": 0.5,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 4
+        },
+        {
+          "key": "o",
+          "keyMs": 63.1,
+          "actualMs": 0.5,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 2
+        },
+        {
+          "key": "d",
+          "keyMs": 63.3,
+          "actualMs": 0.1,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1
+        },
+        {
+          "key": "e",
+          "keyMs": 29.5,
+          "actualMs": 0.1,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1
+        },
+        {
+          "key": "l",
+          "keyMs": 79.7,
+          "actualMs": 2,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 0
+        }
+      ]
+    },
+    {
+      "scenario": "rerender",
+      "n": 1000,
+      "variant": "full",
+      "iteration": 1,
+      "metrics": {
+        "rerenderMs": 21.100000001490116,
+        "actualMs": 11.400000002235174,
+        "commits": 1,
+        "rowRenders": 1000,
+        "mountedRows": 1000,
+        "domNodes": 15957
+      }
+    },
+    {
+      "scenario": "rerenderStable",
+      "n": 1000,
+      "variant": "full",
+      "iteration": 1,
+      "metrics": {
+        "rerenderMs": 1.300000000745058,
+        "commits": 1,
+        "actualMs": 0.5999999977648258,
+        "rowRenders": 0,
+        "mountedRows": 1000,
+        "domNodes": 15957
+      }
+    },
+    {
+      "scenario": "arrowNav",
+      "n": 1000,
+      "variant": "full",
+      "iteration": 1,
+      "metrics": {
+        "keyMs": 28.84999999962747,
+        "maxKeyMs": 44,
+        "actualMs": 4.800000004470348,
+        "commits": 40,
+        "rowRenders": 0,
+        "mountedRows": 1000,
+        "domNodes": 15957
+      },
+      "keystrokes": [
+        {
+          "key": "ArrowDown",
+          "keyMs": 19,
+          "actualMs": 0,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 28.3,
+          "actualMs": 0.3,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 29.1,
+          "actualMs": 0.1,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 44,
+          "actualMs": 0.2,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 29.1,
+          "actualMs": 0,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 28.8,
+          "actualMs": 0.1,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 28.9,
+          "actualMs": 0.3,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 29.1,
+          "actualMs": 0.1,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 28.7,
+          "actualMs": 0.3,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 28.5,
+          "actualMs": 0.2,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 29.2,
+          "actualMs": 0.4,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 28.6,
+          "actualMs": 0.3,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 28.9,
+          "actualMs": 0.5,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 28.5,
+          "actualMs": 0.2,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 29.6,
+          "actualMs": 0.2,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 29,
+          "actualMs": 0.1,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 29,
+          "actualMs": 0.3,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 28.7,
+          "actualMs": 0.4,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 28.7,
+          "actualMs": 0.4,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 28.4,
+          "actualMs": 0.4,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        }
+      ]
+    },
+    {
+      "scenario": "open",
+      "n": 3000,
+      "variant": "full",
+      "iteration": 1,
+      "metrics": {
+        "mountMs": 5.799999997019768,
+        "clickMs": 0.19999999925494194,
+        "openMs": 391.5,
+        "readyMs": 477.0999999977648,
+        "commits": 6,
+        "actualMs": 101.40000000223517,
+        "rowRenders": 3000,
+        "mountedRows": 3000,
+        "domNodes": 47973
+      }
+    },
+    {
+      "scenario": "typeShort",
+      "n": 3000,
+      "variant": "full",
+      "iteration": 1,
+      "metrics": {
+        "keyMs": 242,
+        "maxKeyMs": 258.1000000014901,
+        "actualMs": 4.400000002235174,
+        "commits": 8,
+        "rowRenders": 0,
+        "mountedRows": 2184,
+        "domNodes": 36361,
+        "matchedRows": 2184
+      },
+      "keystrokes": [
+        {
+          "key": "g",
+          "keyMs": 232.1,
+          "actualMs": 1.9,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 2484
+        },
+        {
+          "key": "p",
+          "keyMs": 242,
+          "actualMs": 1.9,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 2213
+        },
+        {
+          "key": "t",
+          "keyMs": 258.1,
+          "actualMs": 0.6,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 2184
+        }
+      ]
+    },
+    {
+      "scenario": "rerender",
+      "n": 3000,
+      "variant": "full",
+      "iteration": 1,
+      "metrics": {
+        "rerenderMs": 71.39999999850988,
+        "actualMs": 33.099999986588955,
+        "commits": 1,
+        "rowRenders": 3000,
+        "mountedRows": 3000,
+        "domNodes": 47973
+      }
+    },
+    {
+      "scenario": "rerenderStable",
+      "n": 3000,
+      "variant": "full",
+      "iteration": 1,
+      "metrics": {
+        "rerenderMs": 3.300000000745058,
+        "commits": 1,
+        "actualMs": 1.9999999925494194,
+        "rowRenders": 0,
+        "mountedRows": 3000,
+        "domNodes": 47973
+      }
+    },
+    {
+      "scenario": "open",
+      "n": 300,
+      "variant": "noTooltip",
+      "iteration": 1,
+      "metrics": {
+        "mountMs": 7.199999999254942,
+        "clickMs": 0.19999999925494194,
+        "openMs": 41.80000000074506,
+        "readyMs": 94.80000000074506,
+        "commits": 6,
+        "actualMs": 13.899999998509884,
+        "rowRenders": 300,
+        "mountedRows": 300,
+        "domNodes": 4546
+      }
+    },
+    {
+      "scenario": "open",
+      "n": 1000,
+      "variant": "noTooltip",
+      "iteration": 1,
+      "metrics": {
+        "mountMs": 15.199999999254942,
+        "clickMs": 0.10000000149011612,
+        "openMs": 129.39999999850988,
+        "readyMs": 179.5,
+        "commits": 6,
+        "actualMs": 36.2999999858439,
+        "rowRenders": 1000,
+        "mountedRows": 1000,
+        "domNodes": 14957
+      }
+    },
+    {
+      "scenario": "open",
+      "n": 3000,
+      "variant": "noTooltip",
+      "iteration": 1,
+      "metrics": {
+        "mountMs": 5.800000000745058,
+        "clickMs": 0.30000000074505806,
+        "openMs": 388,
+        "readyMs": 475.19999999925494,
+        "commits": 6,
+        "actualMs": 100.69999999925494,
+        "rowRenders": 3000,
+        "mountedRows": 3000,
+        "domNodes": 44973
+      }
+    },
+    {
+      "scenario": "open",
+      "n": 300,
+      "variant": "full",
+      "iteration": 2,
+      "metrics": {
+        "mountMs": 7.100000001490116,
+        "clickMs": 0.10000000149011612,
+        "openMs": 41.80000000074506,
+        "readyMs": 79.90000000223517,
+        "commits": 6,
+        "actualMs": 12.700000002980232,
+        "rowRenders": 300,
+        "mountedRows": 300,
+        "domNodes": 4846
+      }
+    },
+    {
+      "scenario": "typeShort",
+      "n": 300,
+      "variant": "full",
+      "iteration": 2,
+      "metrics": {
+        "keyMs": 62.30000000074506,
+        "maxKeyMs": 63,
+        "actualMs": 1.3000000081956387,
+        "commits": 8,
+        "rowRenders": 0,
+        "mountedRows": 220,
+        "domNodes": 3682,
+        "matchedRows": 220
+      },
+      "keystrokes": [
+        {
+          "key": "g",
+          "keyMs": 60.4,
+          "actualMs": 0.5,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 248
+        },
+        {
+          "key": "p",
+          "keyMs": 62.3,
+          "actualMs": 0.5,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 223
+        },
+        {
+          "key": "t",
+          "keyMs": 63,
+          "actualMs": 0.3,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 220
+        }
+      ]
+    },
+    {
+      "scenario": "typeDesc",
+      "n": 300,
+      "variant": "full",
+      "iteration": 2,
+      "metrics": {
+        "keyMs": 79.39999999850988,
+        "maxKeyMs": 96.40000000223517,
+        "actualMs": 3.100000001490116,
+        "commits": 34,
+        "rowRenders": 0,
+        "mountedRows": 98,
+        "domNodes": 1700,
+        "matchedRows": 98
+      },
+      "keystrokes": [
+        {
+          "key": "r",
+          "keyMs": 57.5,
+          "actualMs": 0.2,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 265
+        },
+        {
+          "key": "e",
+          "keyMs": 29.7,
+          "actualMs": 0.2,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 265
+        },
+        {
+          "key": "a",
+          "keyMs": 77.9,
+          "actualMs": 0.4,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 251
+        },
+        {
+          "key": "s",
+          "keyMs": 79.4,
+          "actualMs": 0.1,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 246
+        },
+        {
+          "key": "o",
+          "keyMs": 79,
+          "actualMs": 0.2,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 223
+        },
+        {
+          "key": "n",
+          "keyMs": 93.5,
+          "actualMs": 0.2,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 215
+        },
+        {
+          "key": "i",
+          "keyMs": 93.6,
+          "actualMs": 0,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 211
+        },
+        {
+          "key": "n",
+          "keyMs": 96,
+          "actualMs": 0.2,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 202
+        },
+        {
+          "key": "g",
+          "keyMs": 96.1,
+          "actualMs": 0.3,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 171
+        },
+        {
+          "key": " ",
+          "keyMs": 96.4,
+          "actualMs": 0.1,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 169
+        },
+        {
+          "key": "m",
+          "keyMs": 95,
+          "actualMs": 0.4,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 144
+        },
+        {
+          "key": "o",
+          "keyMs": 78.7,
+          "actualMs": 0.1,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 132
+        },
+        {
+          "key": "d",
+          "keyMs": 76,
+          "actualMs": 0.2,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 123
+        },
+        {
+          "key": "e",
+          "keyMs": 79.1,
+          "actualMs": 0.2,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 122
+        },
+        {
+          "key": "l",
+          "keyMs": 80.1,
+          "actualMs": 0.3,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 98
+        }
+      ]
+    },
+    {
+      "scenario": "typeDesc",
+      "n": 300,
+      "variant": "full",
+      "data": "nodesc",
+      "iteration": 2,
+      "metrics": {
+        "keyMs": 59.599999997764826,
+        "maxKeyMs": 77.90000000223517,
+        "actualMs": 4.299999982118607,
+        "commits": 34,
+        "rowRenders": 0,
+        "mountedRows": 0,
+        "domNodes": 43,
+        "matchedRows": 0
+      },
+      "keystrokes": [
+        {
+          "key": "r",
+          "keyMs": 58.4,
+          "actualMs": 0.4,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 172
+        },
+        {
+          "key": "e",
+          "keyMs": 46,
+          "actualMs": 0.1,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 172
+        },
+        {
+          "key": "a",
+          "keyMs": 63.7,
+          "actualMs": 0.5,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 147
+        },
+        {
+          "key": "s",
+          "keyMs": 71.5,
+          "actualMs": 0.8,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 98
+        },
+        {
+          "key": "o",
+          "keyMs": 63.5,
+          "actualMs": 0.3,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 59
+        },
+        {
+          "key": "n",
+          "keyMs": 62.6,
+          "actualMs": 0.1,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 39
+        },
+        {
+          "key": "i",
+          "keyMs": 62.8,
+          "actualMs": 0,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 33
+        },
+        {
+          "key": "n",
+          "keyMs": 59.6,
+          "actualMs": 0.2,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 25
+        },
+        {
+          "key": "g",
+          "keyMs": 77.9,
+          "actualMs": 0.5,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 8
+        },
+        {
+          "key": " ",
+          "keyMs": 63,
+          "actualMs": 0,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 7
+        },
+        {
+          "key": "m",
+          "keyMs": 58,
+          "actualMs": 1.3,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 0
+        },
+        {
+          "key": "o",
+          "keyMs": 27.3,
+          "actualMs": 0.1,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 0
+        },
+        {
+          "key": "d",
+          "keyMs": 46.1,
+          "actualMs": 0,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 0
+        },
+        {
+          "key": "e",
+          "keyMs": 46.3,
+          "actualMs": 0,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 0
+        },
+        {
+          "key": "l",
+          "keyMs": 45.7,
+          "actualMs": 0,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 0
+        }
+      ]
+    },
+    {
+      "scenario": "rerender",
+      "n": 300,
+      "variant": "full",
+      "iteration": 2,
+      "metrics": {
+        "rerenderMs": 6.399999998509884,
+        "actualMs": 3.1999999955296516,
+        "commits": 1,
+        "rowRenders": 300,
+        "mountedRows": 300,
+        "domNodes": 4846
+      }
+    },
+    {
+      "scenario": "rerenderStable",
+      "n": 300,
+      "variant": "full",
+      "iteration": 2,
+      "metrics": {
+        "rerenderMs": 0.8000000007450581,
+        "commits": 1,
+        "actualMs": 0.30000000074505806,
+        "rowRenders": 0,
+        "mountedRows": 300,
+        "domNodes": 4846
+      }
+    },
+    {
+      "scenario": "open",
+      "n": 1000,
+      "variant": "full",
+      "iteration": 2,
+      "metrics": {
+        "mountMs": 9,
+        "clickMs": 0.29999999701976776,
+        "openMs": 144.59999999776483,
+        "readyMs": 195.69999999925494,
+        "commits": 6,
+        "actualMs": 38.5,
+        "rowRenders": 1000,
+        "mountedRows": 1000,
+        "domNodes": 15957
+      }
+    },
+    {
+      "scenario": "typeShort",
+      "n": 1000,
+      "variant": "full",
+      "iteration": 2,
+      "metrics": {
+        "keyMs": 106.5,
+        "maxKeyMs": 111.60000000149012,
+        "actualMs": 2.300000000745058,
+        "commits": 8,
+        "rowRenders": 0,
+        "mountedRows": 734,
+        "domNodes": 12181,
+        "matchedRows": 734
+      },
+      "keystrokes": [
+        {
+          "key": "g",
+          "keyMs": 106.5,
+          "actualMs": 0.9,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 829
+        },
+        {
+          "key": "p",
+          "keyMs": 105,
+          "actualMs": 1,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 744
+        },
+        {
+          "key": "t",
+          "keyMs": 111.6,
+          "actualMs": 0.4,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 734
+        }
+      ]
+    },
+    {
+      "scenario": "typeDesc",
+      "n": 1000,
+      "variant": "full",
+      "iteration": 2,
+      "metrics": {
+        "keyMs": 161.70000000298023,
+        "maxKeyMs": 178.59999999776483,
+        "actualMs": 5.799999997019768,
+        "commits": 31,
+        "rowRenders": 0,
+        "mountedRows": 313,
+        "domNodes": 5242,
+        "matchedRows": 313
+      },
+      "keystrokes": [
+        {
+          "key": "r",
+          "keyMs": 101.8,
+          "actualMs": 1.2,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 880
+        },
+        {
+          "key": "e",
+          "keyMs": 79.8,
+          "actualMs": 0.2,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 880
+        },
+        {
+          "key": "a",
+          "keyMs": 143,
+          "actualMs": 0.4,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 831
+        },
+        {
+          "key": "s",
+          "keyMs": 145.6,
+          "actualMs": 0.1,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 800
+        },
+        {
+          "key": "o",
+          "keyMs": 161.6,
+          "actualMs": 0.3,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 740
+        },
+        {
+          "key": "n",
+          "keyMs": 161.2,
+          "actualMs": 0.5,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 712
+        },
+        {
+          "key": "i",
+          "keyMs": 175,
+          "actualMs": 0.2,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 701
+        },
+        {
+          "key": "n",
+          "keyMs": 174.8,
+          "actualMs": 0.7,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 676
+        },
+        {
+          "key": "g",
+          "keyMs": 161.7,
+          "actualMs": 0.4,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 579
+        },
+        {
+          "key": " ",
+          "keyMs": 161.9,
+          "actualMs": 0.1,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 575
+        },
+        {
+          "key": "m",
+          "keyMs": 178.6,
+          "actualMs": 0.7,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 479
+        },
+        {
+          "key": "o",
+          "keyMs": 162.2,
+          "actualMs": 0.2,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 449
+        },
+        {
+          "key": "d",
+          "keyMs": 160.2,
+          "actualMs": 0.5,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 409
+        },
+        {
+          "key": "e",
+          "keyMs": 162.7,
+          "actualMs": 0.2,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 408
+        },
+        {
+          "key": "l",
+          "keyMs": 161.9,
+          "actualMs": 0.1,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 313
+        }
+      ]
+    },
+    {
+      "scenario": "typeDesc",
+      "n": 1000,
+      "variant": "full",
+      "data": "nodesc",
+      "iteration": 2,
+      "metrics": {
+        "keyMs": 63,
+        "maxKeyMs": 84.90000000223517,
+        "actualMs": 7.399999991059303,
+        "commits": 36,
+        "rowRenders": 0,
+        "mountedRows": 0,
+        "domNodes": 43,
+        "matchedRows": 0
+      },
+      "keystrokes": [
+        {
+          "key": "r",
+          "keyMs": 84.9,
+          "actualMs": 0.8,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 577
+        },
+        {
+          "key": "e",
+          "keyMs": 78.9,
+          "actualMs": 0.2,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 575
+        },
+        {
+          "key": "a",
+          "keyMs": 78.8,
+          "actualMs": 0.6,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 484
+        },
+        {
+          "key": "s",
+          "keyMs": 79.1,
+          "actualMs": 0.3,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 310
+        },
+        {
+          "key": "o",
+          "keyMs": 62.6,
+          "actualMs": 0.3,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 206
+        },
+        {
+          "key": "n",
+          "keyMs": 62.2,
+          "actualMs": 0.1,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 148
+        },
+        {
+          "key": "i",
+          "keyMs": 63,
+          "actualMs": 0.3,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 130
+        },
+        {
+          "key": "n",
+          "keyMs": 63.2,
+          "actualMs": 0,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 101
+        },
+        {
+          "key": "g",
+          "keyMs": 63.7,
+          "actualMs": 0.3,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 34
+        },
+        {
+          "key": " ",
+          "keyMs": 63.2,
+          "actualMs": 0.1,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 32
+        },
+        {
+          "key": "m",
+          "keyMs": 62.8,
+          "actualMs": 0.5,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 4
+        },
+        {
+          "key": "o",
+          "keyMs": 58.5,
+          "actualMs": 0.5,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 2
+        },
+        {
+          "key": "d",
+          "keyMs": 58.9,
+          "actualMs": 0.3,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1
+        },
+        {
+          "key": "e",
+          "keyMs": 24.3,
+          "actualMs": 0.1,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1
+        },
+        {
+          "key": "l",
+          "keyMs": 61.6,
+          "actualMs": 3,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 0
+        }
+      ]
+    },
+    {
+      "scenario": "rerender",
+      "n": 1000,
+      "variant": "full",
+      "iteration": 2,
+      "metrics": {
+        "rerenderMs": 27.899999998509884,
+        "actualMs": 13.600000005215406,
+        "commits": 1,
+        "rowRenders": 1000,
+        "mountedRows": 1000,
+        "domNodes": 15957
+      }
+    },
+    {
+      "scenario": "rerenderStable",
+      "n": 1000,
+      "variant": "full",
+      "iteration": 2,
+      "metrics": {
+        "rerenderMs": 1.8999999985098839,
+        "commits": 1,
+        "actualMs": 1.2000000029802322,
+        "rowRenders": 0,
+        "mountedRows": 1000,
+        "domNodes": 15957
+      }
+    },
+    {
+      "scenario": "arrowNav",
+      "n": 1000,
+      "variant": "full",
+      "iteration": 2,
+      "metrics": {
+        "keyMs": 27.849999997764826,
+        "maxKeyMs": 32.899999998509884,
+        "actualMs": 6.000000011175871,
+        "commits": 40,
+        "rowRenders": 0,
+        "mountedRows": 1000,
+        "domNodes": 15957
+      },
+      "keystrokes": [
+        {
+          "key": "ArrowDown",
+          "keyMs": 32.9,
+          "actualMs": 0,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 24.9,
+          "actualMs": 0.5,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 22.2,
+          "actualMs": 0.4,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 28.7,
+          "actualMs": 0.1,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 22,
+          "actualMs": 0.3,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 25.6,
+          "actualMs": 0.2,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 21.5,
+          "actualMs": 0.6,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 25.6,
+          "actualMs": 0.3,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 28.2,
+          "actualMs": 0.1,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 28.1,
+          "actualMs": 0.3,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 28.3,
+          "actualMs": 0.3,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 28.3,
+          "actualMs": 0.4,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 28.1,
+          "actualMs": 0.1,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 25.3,
+          "actualMs": 0.2,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 27.2,
+          "actualMs": 0.5,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 27.6,
+          "actualMs": 0.1,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 27.5,
+          "actualMs": 0.6,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 28.1,
+          "actualMs": 0.6,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 29.3,
+          "actualMs": 0.2,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 28.3,
+          "actualMs": 0.2,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        }
+      ]
+    },
+    {
+      "scenario": "open",
+      "n": 3000,
+      "variant": "full",
+      "iteration": 2,
+      "metrics": {
+        "mountMs": 9.199999999254942,
+        "clickMs": 0.19999999925494194,
+        "openMs": 394.69999999925494,
+        "readyMs": 479.5999999977648,
+        "commits": 6,
+        "actualMs": 110.29999999701977,
+        "rowRenders": 3000,
+        "mountedRows": 3000,
+        "domNodes": 47973
+      }
+    },
+    {
+      "scenario": "typeShort",
+      "n": 3000,
+      "variant": "full",
+      "iteration": 2,
+      "metrics": {
+        "keyMs": 249.59999999776483,
+        "maxKeyMs": 264.5,
+        "actualMs": 3.9999999962747097,
+        "commits": 8,
+        "rowRenders": 0,
+        "mountedRows": 2184,
+        "domNodes": 36361,
+        "matchedRows": 2184
+      },
+      "keystrokes": [
+        {
+          "key": "g",
+          "keyMs": 249.6,
+          "actualMs": 1.8,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 2484
+        },
+        {
+          "key": "p",
+          "keyMs": 241.5,
+          "actualMs": 1.6,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 2213
+        },
+        {
+          "key": "t",
+          "keyMs": 264.5,
+          "actualMs": 0.6,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 2184
+        }
+      ]
+    },
+    {
+      "scenario": "rerender",
+      "n": 3000,
+      "variant": "full",
+      "iteration": 2,
+      "metrics": {
+        "rerenderMs": 90.80000000074506,
+        "actualMs": 47.00000000745058,
+        "commits": 1,
+        "rowRenders": 3000,
+        "mountedRows": 3000,
+        "domNodes": 47973
+      }
+    },
+    {
+      "scenario": "rerenderStable",
+      "n": 3000,
+      "variant": "full",
+      "iteration": 2,
+      "metrics": {
+        "rerenderMs": 9.899999998509884,
+        "commits": 1,
+        "actualMs": 6.700000002980232,
+        "rowRenders": 0,
+        "mountedRows": 3000,
+        "domNodes": 47973
+      }
+    },
+    {
+      "scenario": "open",
+      "n": 300,
+      "variant": "noTooltip",
+      "iteration": 2,
+      "metrics": {
+        "mountMs": 1.8999999985098839,
+        "clickMs": 0.5999999977648258,
+        "openMs": 62,
+        "readyMs": 106.59999999776483,
+        "commits": 6,
+        "actualMs": 24.400000002235174,
+        "rowRenders": 300,
+        "mountedRows": 300,
+        "domNodes": 4546
+      }
+    },
+    {
+      "scenario": "open",
+      "n": 1000,
+      "variant": "noTooltip",
+      "iteration": 2,
+      "metrics": {
+        "mountMs": 12.400000002235174,
+        "clickMs": 0.20000000298023224,
+        "openMs": 123.30000000074506,
+        "readyMs": 162.70000000298023,
+        "commits": 6,
+        "actualMs": 33.80000000819564,
+        "rowRenders": 1000,
+        "mountedRows": 1000,
+        "domNodes": 14957
+      }
+    },
+    {
+      "scenario": "open",
+      "n": 3000,
+      "variant": "noTooltip",
+      "iteration": 2,
+      "metrics": {
+        "mountMs": 11.900000002235174,
+        "clickMs": 0.30000000074505806,
+        "openMs": 372.8999999985099,
+        "readyMs": 458.19999999925494,
+        "commits": 6,
+        "actualMs": 101.20000002533197,
+        "rowRenders": 3000,
+        "mountedRows": 3000,
+        "domNodes": 44973
+      }
+    },
+    {
+      "scenario": "open",
+      "n": 300,
+      "variant": "full",
+      "iteration": 3,
+      "metrics": {
+        "mountMs": 3,
+        "clickMs": 0.5,
+        "openMs": 61.400000002235174,
+        "readyMs": 108.40000000223517,
+        "commits": 6,
+        "actualMs": 24.900000009685755,
+        "rowRenders": 300,
+        "mountedRows": 300,
+        "domNodes": 4846
+      }
+    },
+    {
+      "scenario": "typeShort",
+      "n": 300,
+      "variant": "full",
+      "iteration": 3,
+      "metrics": {
+        "keyMs": 76.69999999925494,
+        "maxKeyMs": 79.70000000298023,
+        "actualMs": 0.9999999962747097,
+        "commits": 8,
+        "rowRenders": 0,
+        "mountedRows": 220,
+        "domNodes": 3682,
+        "matchedRows": 220
+      },
+      "keystrokes": [
+        {
+          "key": "g",
+          "keyMs": 60.3,
+          "actualMs": 0.5,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 248
+        },
+        {
+          "key": "p",
+          "keyMs": 76.7,
+          "actualMs": 0.4,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 223
+        },
+        {
+          "key": "t",
+          "keyMs": 79.7,
+          "actualMs": 0.1,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 220
+        }
+      ]
+    },
+    {
+      "scenario": "typeDesc",
+      "n": 300,
+      "variant": "full",
+      "iteration": 3,
+      "metrics": {
+        "keyMs": 93,
+        "maxKeyMs": 106.60000000149012,
+        "actualMs": 2.900000002235174,
+        "commits": 34,
+        "rowRenders": 0,
+        "mountedRows": 98,
+        "domNodes": 1700,
+        "matchedRows": 98
+      },
+      "keystrokes": [
+        {
+          "key": "r",
+          "keyMs": 71.4,
+          "actualMs": 0.1,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 265
+        },
+        {
+          "key": "e",
+          "keyMs": 28.8,
+          "actualMs": 0,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 265
+        },
+        {
+          "key": "a",
+          "keyMs": 79.5,
+          "actualMs": 0.1,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 251
+        },
+        {
+          "key": "s",
+          "keyMs": 76.7,
+          "actualMs": 0.4,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 246
+        },
+        {
+          "key": "o",
+          "keyMs": 95.3,
+          "actualMs": 0.2,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 223
+        },
+        {
+          "key": "n",
+          "keyMs": 79.1,
+          "actualMs": 0,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 215
+        },
+        {
+          "key": "i",
+          "keyMs": 94,
+          "actualMs": 0.3,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 211
+        },
+        {
+          "key": "n",
+          "keyMs": 93,
+          "actualMs": 0.2,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 202
+        },
+        {
+          "key": "g",
+          "keyMs": 79.4,
+          "actualMs": 0.1,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 171
+        },
+        {
+          "key": " ",
+          "keyMs": 95.5,
+          "actualMs": 0.2,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 169
+        },
+        {
+          "key": "m",
+          "keyMs": 93.5,
+          "actualMs": 0.4,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 144
+        },
+        {
+          "key": "o",
+          "keyMs": 95.5,
+          "actualMs": 0.1,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 132
+        },
+        {
+          "key": "d",
+          "keyMs": 92,
+          "actualMs": 0.4,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 123
+        },
+        {
+          "key": "e",
+          "keyMs": 106.6,
+          "actualMs": 0.2,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 122
+        },
+        {
+          "key": "l",
+          "keyMs": 93.6,
+          "actualMs": 0.2,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 98
+        }
+      ]
+    },
+    {
+      "scenario": "typeDesc",
+      "n": 300,
+      "variant": "full",
+      "data": "nodesc",
+      "iteration": 3,
+      "metrics": {
+        "keyMs": 60.100000001490116,
+        "maxKeyMs": 76.60000000149012,
+        "actualMs": 4.200000002980232,
+        "commits": 34,
+        "rowRenders": 0,
+        "mountedRows": 0,
+        "domNodes": 43,
+        "matchedRows": 0
+      },
+      "keystrokes": [
+        {
+          "key": "r",
+          "keyMs": 67.6,
+          "actualMs": 0.7,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 172
+        },
+        {
+          "key": "e",
+          "keyMs": 26.8,
+          "actualMs": 0.1,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 172
+        },
+        {
+          "key": "a",
+          "keyMs": 63.1,
+          "actualMs": 0.3,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 147
+        },
+        {
+          "key": "s",
+          "keyMs": 59.5,
+          "actualMs": 0.4,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 98
+        },
+        {
+          "key": "o",
+          "keyMs": 58.9,
+          "actualMs": 0.6,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 59
+        },
+        {
+          "key": "n",
+          "keyMs": 62,
+          "actualMs": 0.1,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 39
+        },
+        {
+          "key": "i",
+          "keyMs": 60.1,
+          "actualMs": 0.3,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 33
+        },
+        {
+          "key": "n",
+          "keyMs": 76.6,
+          "actualMs": 0.3,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 25
+        },
+        {
+          "key": "g",
+          "keyMs": 61.8,
+          "actualMs": 0.1,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 8
+        },
+        {
+          "key": " ",
+          "keyMs": 61.1,
+          "actualMs": 0.1,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 7
+        },
+        {
+          "key": "m",
+          "keyMs": 61.6,
+          "actualMs": 0.6,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 0
+        },
+        {
+          "key": "o",
+          "keyMs": 29.1,
+          "actualMs": 0.1,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 0
+        },
+        {
+          "key": "d",
+          "keyMs": 43.8,
+          "actualMs": 0.3,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 0
+        },
+        {
+          "key": "e",
+          "keyMs": 44.5,
+          "actualMs": 0.1,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 0
+        },
+        {
+          "key": "l",
+          "keyMs": 46.8,
+          "actualMs": 0.1,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 0
+        }
+      ]
+    },
+    {
+      "scenario": "rerender",
+      "n": 300,
+      "variant": "full",
+      "iteration": 3,
+      "metrics": {
+        "rerenderMs": 8.900000002235174,
+        "actualMs": 4.99999999627471,
+        "commits": 1,
+        "rowRenders": 300,
+        "mountedRows": 300,
+        "domNodes": 4846
+      }
+    },
+    {
+      "scenario": "rerenderStable",
+      "n": 300,
+      "variant": "full",
+      "iteration": 3,
+      "metrics": {
+        "rerenderMs": 0.7999999970197678,
+        "commits": 1,
+        "actualMs": 0.4999999962747097,
+        "rowRenders": 0,
+        "mountedRows": 300,
+        "domNodes": 4846
+      }
+    },
+    {
+      "scenario": "open",
+      "n": 1000,
+      "variant": "full",
+      "iteration": 3,
+      "metrics": {
+        "mountMs": 15.400000002235174,
+        "clickMs": 0.30000000074505806,
+        "openMs": 141,
+        "readyMs": 194.89999999850988,
+        "commits": 6,
+        "actualMs": 38.80000002682209,
+        "rowRenders": 1000,
+        "mountedRows": 1000,
+        "domNodes": 15957
+      }
+    },
+    {
+      "scenario": "typeShort",
+      "n": 1000,
+      "variant": "full",
+      "iteration": 3,
+      "metrics": {
+        "keyMs": 109.80000000074506,
+        "maxKeyMs": 122,
+        "actualMs": 2.1000000052154064,
+        "commits": 8,
+        "rowRenders": 0,
+        "mountedRows": 734,
+        "domNodes": 12181,
+        "matchedRows": 734
+      },
+      "keystrokes": [
+        {
+          "key": "g",
+          "keyMs": 100.2,
+          "actualMs": 1.2,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 829
+        },
+        {
+          "key": "p",
+          "keyMs": 109.8,
+          "actualMs": 0.7,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 744
+        },
+        {
+          "key": "t",
+          "keyMs": 122,
+          "actualMs": 0.2,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 734
+        }
+      ]
+    },
+    {
+      "scenario": "typeDesc",
+      "n": 1000,
+      "variant": "full",
+      "iteration": 3,
+      "metrics": {
+        "keyMs": 162.19999999925494,
+        "maxKeyMs": 178.19999999925494,
+        "actualMs": 5.899999998509884,
+        "commits": 31,
+        "rowRenders": 0,
+        "mountedRows": 313,
+        "domNodes": 5242,
+        "matchedRows": 313
+      },
+      "keystrokes": [
+        {
+          "key": "r",
+          "keyMs": 111.5,
+          "actualMs": 0.8,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 880
+        },
+        {
+          "key": "e",
+          "keyMs": 77.9,
+          "actualMs": 0,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 880
+        },
+        {
+          "key": "a",
+          "keyMs": 144.9,
+          "actualMs": 0.3,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 831
+        },
+        {
+          "key": "s",
+          "keyMs": 158.2,
+          "actualMs": 0.5,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 800
+        },
+        {
+          "key": "o",
+          "keyMs": 161,
+          "actualMs": 0.6,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 740
+        },
+        {
+          "key": "n",
+          "keyMs": 161.2,
+          "actualMs": 0.4,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 712
+        },
+        {
+          "key": "i",
+          "keyMs": 177.4,
+          "actualMs": 0.5,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 701
+        },
+        {
+          "key": "n",
+          "keyMs": 177.4,
+          "actualMs": 0.3,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 676
+        },
+        {
+          "key": "g",
+          "keyMs": 177.6,
+          "actualMs": 0.6,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 579
+        },
+        {
+          "key": " ",
+          "keyMs": 176.2,
+          "actualMs": 0.2,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 575
+        },
+        {
+          "key": "m",
+          "keyMs": 178.2,
+          "actualMs": 0.5,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 479
+        },
+        {
+          "key": "o",
+          "keyMs": 160.7,
+          "actualMs": 0.3,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 449
+        },
+        {
+          "key": "d",
+          "keyMs": 177.7,
+          "actualMs": 0.4,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 409
+        },
+        {
+          "key": "e",
+          "keyMs": 177.5,
+          "actualMs": 0,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 408
+        },
+        {
+          "key": "l",
+          "keyMs": 162.2,
+          "actualMs": 0.5,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 313
+        }
+      ]
+    },
+    {
+      "scenario": "typeDesc",
+      "n": 1000,
+      "variant": "full",
+      "data": "nodesc",
+      "iteration": 3,
+      "metrics": {
+        "keyMs": 63.399999998509884,
+        "maxKeyMs": 96.19999999925494,
+        "actualMs": 9.399999998509884,
+        "commits": 36,
+        "rowRenders": 0,
+        "mountedRows": 0,
+        "domNodes": 43,
+        "matchedRows": 0
+      },
+      "keystrokes": [
+        {
+          "key": "r",
+          "keyMs": 96.2,
+          "actualMs": 1.6,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 577
+        },
+        {
+          "key": "e",
+          "keyMs": 77.1,
+          "actualMs": 0.2,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 575
+        },
+        {
+          "key": "a",
+          "keyMs": 95,
+          "actualMs": 0.7,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 484
+        },
+        {
+          "key": "s",
+          "keyMs": 79.1,
+          "actualMs": 0.5,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 310
+        },
+        {
+          "key": "o",
+          "keyMs": 76.2,
+          "actualMs": 0.3,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 206
+        },
+        {
+          "key": "n",
+          "keyMs": 61.9,
+          "actualMs": 0.8,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 148
+        },
+        {
+          "key": "i",
+          "keyMs": 77.2,
+          "actualMs": 0.6,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 130
+        },
+        {
+          "key": "n",
+          "keyMs": 60.8,
+          "actualMs": 0.6,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 101
+        },
+        {
+          "key": "g",
+          "keyMs": 62.6,
+          "actualMs": 0.3,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 34
+        },
+        {
+          "key": " ",
+          "keyMs": 60.6,
+          "actualMs": 0.2,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 32
+        },
+        {
+          "key": "m",
+          "keyMs": 62.6,
+          "actualMs": 0.9,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 4
+        },
+        {
+          "key": "o",
+          "keyMs": 60.2,
+          "actualMs": 0.4,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 2
+        },
+        {
+          "key": "d",
+          "keyMs": 63.4,
+          "actualMs": 0,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1
+        },
+        {
+          "key": "e",
+          "keyMs": 29,
+          "actualMs": 0.1,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1
+        },
+        {
+          "key": "l",
+          "keyMs": 78.9,
+          "actualMs": 2.2,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 0
+        }
+      ]
+    },
+    {
+      "scenario": "rerender",
+      "n": 1000,
+      "variant": "full",
+      "iteration": 3,
+      "metrics": {
+        "rerenderMs": 30.5,
+        "actualMs": 16.700000006705523,
+        "commits": 1,
+        "rowRenders": 1000,
+        "mountedRows": 1000,
+        "domNodes": 15957
+      }
+    },
+    {
+      "scenario": "rerenderStable",
+      "n": 1000,
+      "variant": "full",
+      "iteration": 3,
+      "metrics": {
+        "rerenderMs": 2.600000001490116,
+        "commits": 1,
+        "actualMs": 1.300000000745058,
+        "rowRenders": 0,
+        "mountedRows": 1000,
+        "domNodes": 15957
+      }
+    },
+    {
+      "scenario": "arrowNav",
+      "n": 1000,
+      "variant": "full",
+      "iteration": 3,
+      "metrics": {
+        "keyMs": 27.750000001862645,
+        "maxKeyMs": 44.400000002235174,
+        "actualMs": 8.19999997317791,
+        "commits": 40,
+        "rowRenders": 0,
+        "mountedRows": 1000,
+        "domNodes": 15957
+      },
+      "keystrokes": [
+        {
+          "key": "ArrowDown",
+          "keyMs": 24,
+          "actualMs": 0.9,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 26.9,
+          "actualMs": 0.2,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 26.9,
+          "actualMs": 0.8,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 26.5,
+          "actualMs": 0.3,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 27.9,
+          "actualMs": 0.2,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 29.1,
+          "actualMs": 0.2,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 28,
+          "actualMs": 0.4,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 28.3,
+          "actualMs": 0.5,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 27.9,
+          "actualMs": 0.3,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 44.4,
+          "actualMs": 0.5,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 27.7,
+          "actualMs": 0.6,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 26.7,
+          "actualMs": 0.2,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 27.8,
+          "actualMs": 0.2,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 28.8,
+          "actualMs": 0.2,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 26.7,
+          "actualMs": 0.3,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 23.2,
+          "actualMs": 0.9,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 28.1,
+          "actualMs": 0.2,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 38.6,
+          "actualMs": 0.5,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 26.5,
+          "actualMs": 0.2,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 23.9,
+          "actualMs": 0.6,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        }
+      ]
+    },
+    {
+      "scenario": "open",
+      "n": 3000,
+      "variant": "full",
+      "iteration": 3,
+      "metrics": {
+        "mountMs": 8.399999998509884,
+        "clickMs": 0.3999999985098839,
+        "openMs": 402.5,
+        "readyMs": 494.1000000014901,
+        "commits": 6,
+        "actualMs": 110.89999999850988,
+        "rowRenders": 3000,
+        "mountedRows": 3000,
+        "domNodes": 47973
+      }
+    },
+    {
+      "scenario": "typeShort",
+      "n": 3000,
+      "variant": "full",
+      "iteration": 3,
+      "metrics": {
+        "keyMs": 240.89999999850988,
+        "maxKeyMs": 256.30000000074506,
+        "actualMs": 4.49999999627471,
+        "commits": 8,
+        "rowRenders": 0,
+        "mountedRows": 2184,
+        "domNodes": 36361,
+        "matchedRows": 2184
+      },
+      "keystrokes": [
+        {
+          "key": "g",
+          "keyMs": 237.4,
+          "actualMs": 2,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 2484
+        },
+        {
+          "key": "p",
+          "keyMs": 240.9,
+          "actualMs": 1.9,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 2213
+        },
+        {
+          "key": "t",
+          "keyMs": 256.3,
+          "actualMs": 0.6,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 2184
+        }
+      ]
+    },
+    {
+      "scenario": "rerender",
+      "n": 3000,
+      "variant": "full",
+      "iteration": 3,
+      "metrics": {
+        "rerenderMs": 85.09999999776483,
+        "actualMs": 42.49999999627471,
+        "commits": 1,
+        "rowRenders": 3000,
+        "mountedRows": 3000,
+        "domNodes": 47973
+      }
+    },
+    {
+      "scenario": "rerenderStable",
+      "n": 3000,
+      "variant": "full",
+      "iteration": 3,
+      "metrics": {
+        "rerenderMs": 4.199999999254942,
+        "commits": 1,
+        "actualMs": 2.0000000037252903,
+        "rowRenders": 0,
+        "mountedRows": 3000,
+        "domNodes": 47973
+      }
+    },
+    {
+      "scenario": "open",
+      "n": 300,
+      "variant": "noTooltip",
+      "iteration": 3,
+      "metrics": {
+        "mountMs": 7,
+        "clickMs": 0.3999999985098839,
+        "openMs": 59.69999999925494,
+        "readyMs": 111.19999999925494,
+        "commits": 6,
+        "actualMs": 22.399999991059303,
+        "rowRenders": 300,
+        "mountedRows": 300,
+        "domNodes": 4546
+      }
+    },
+    {
+      "scenario": "open",
+      "n": 1000,
+      "variant": "noTooltip",
+      "iteration": 3,
+      "metrics": {
+        "mountMs": 11.400000002235174,
+        "clickMs": 0.09999999776482582,
+        "openMs": 140.09999999776483,
+        "readyMs": 196.39999999850988,
+        "commits": 6,
+        "actualMs": 40.50000000745058,
+        "rowRenders": 1000,
+        "mountedRows": 1000,
+        "domNodes": 14957
+      }
+    },
+    {
+      "scenario": "open",
+      "n": 3000,
+      "variant": "noTooltip",
+      "iteration": 3,
+      "metrics": {
+        "mountMs": 16.300000000745058,
+        "clickMs": 0.20000000298023224,
+        "openMs": 407.30000000074506,
+        "readyMs": 496.5,
+        "commits": 6,
+        "actualMs": 108.79999999329448,
+        "rowRenders": 3000,
+        "mountedRows": 3000,
+        "domNodes": 44973
+      }
+    },
+    {
+      "scenario": "open",
+      "n": 300,
+      "variant": "full",
+      "iteration": 4,
+      "metrics": {
+        "mountMs": 4,
+        "clickMs": 0.19999999925494194,
+        "openMs": 44.100000001490116,
+        "readyMs": 95.80000000074506,
+        "commits": 6,
+        "actualMs": 13.50000000745058,
+        "rowRenders": 300,
+        "mountedRows": 300,
+        "domNodes": 4846
+      }
+    },
+    {
+      "scenario": "typeShort",
+      "n": 300,
+      "variant": "full",
+      "iteration": 4,
+      "metrics": {
+        "keyMs": 62.100000001490116,
+        "maxKeyMs": 62.5,
+        "actualMs": 1.3999999985098839,
+        "commits": 8,
+        "rowRenders": 0,
+        "mountedRows": 220,
+        "domNodes": 3682,
+        "matchedRows": 220
+      },
+      "keystrokes": [
+        {
+          "key": "g",
+          "keyMs": 60.9,
+          "actualMs": 0.7,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 248
+        },
+        {
+          "key": "p",
+          "keyMs": 62.1,
+          "actualMs": 0.6,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 223
+        },
+        {
+          "key": "t",
+          "keyMs": 62.5,
+          "actualMs": 0.1,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 220
+        }
+      ]
+    },
+    {
+      "scenario": "typeDesc",
+      "n": 300,
+      "variant": "full",
+      "iteration": 4,
+      "metrics": {
+        "keyMs": 93.69999999925494,
+        "maxKeyMs": 109.80000000074506,
+        "actualMs": 3.400000002235174,
+        "commits": 34,
+        "rowRenders": 0,
+        "mountedRows": 98,
+        "domNodes": 1700,
+        "matchedRows": 98
+      },
+      "keystrokes": [
+        {
+          "key": "r",
+          "keyMs": 68.7,
+          "actualMs": 0.5,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 265
+        },
+        {
+          "key": "e",
+          "keyMs": 29.9,
+          "actualMs": 0.1,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 265
+        },
+        {
+          "key": "a",
+          "keyMs": 94.7,
+          "actualMs": 0.3,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 251
+        },
+        {
+          "key": "s",
+          "keyMs": 94.3,
+          "actualMs": 0.1,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 246
+        },
+        {
+          "key": "o",
+          "keyMs": 92.1,
+          "actualMs": 0.1,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 223
+        },
+        {
+          "key": "n",
+          "keyMs": 79.8,
+          "actualMs": 0.3,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 215
+        },
+        {
+          "key": "i",
+          "keyMs": 91.1,
+          "actualMs": 0.2,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 211
+        },
+        {
+          "key": "n",
+          "keyMs": 93.7,
+          "actualMs": 0,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 202
+        },
+        {
+          "key": "g",
+          "keyMs": 95.9,
+          "actualMs": 0.3,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 171
+        },
+        {
+          "key": " ",
+          "keyMs": 93.3,
+          "actualMs": 0.1,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 169
+        },
+        {
+          "key": "m",
+          "keyMs": 96.1,
+          "actualMs": 0.4,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 144
+        },
+        {
+          "key": "o",
+          "keyMs": 94.1,
+          "actualMs": 0.2,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 132
+        },
+        {
+          "key": "d",
+          "keyMs": 93.9,
+          "actualMs": 0.2,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 123
+        },
+        {
+          "key": "e",
+          "keyMs": 92.7,
+          "actualMs": 0.1,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 122
+        },
+        {
+          "key": "l",
+          "keyMs": 109.8,
+          "actualMs": 0.5,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 98
+        }
+      ]
+    },
+    {
+      "scenario": "typeDesc",
+      "n": 300,
+      "variant": "full",
+      "data": "nodesc",
+      "iteration": 4,
+      "metrics": {
+        "keyMs": 60.30000000074506,
+        "maxKeyMs": 78.10000000149012,
+        "actualMs": 3.600000001490116,
+        "commits": 34,
+        "rowRenders": 0,
+        "mountedRows": 0,
+        "domNodes": 43,
+        "matchedRows": 0
+      },
+      "keystrokes": [
+        {
+          "key": "r",
+          "keyMs": 53.9,
+          "actualMs": 0.5,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 172
+        },
+        {
+          "key": "e",
+          "keyMs": 29.1,
+          "actualMs": 0.1,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 172
+        },
+        {
+          "key": "a",
+          "keyMs": 62.1,
+          "actualMs": 0.3,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 147
+        },
+        {
+          "key": "s",
+          "keyMs": 61.6,
+          "actualMs": 0.4,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 98
+        },
+        {
+          "key": "o",
+          "keyMs": 62.2,
+          "actualMs": 0.5,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 59
+        },
+        {
+          "key": "n",
+          "keyMs": 62.9,
+          "actualMs": 0.1,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 39
+        },
+        {
+          "key": "i",
+          "keyMs": 62,
+          "actualMs": 0.3,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 33
+        },
+        {
+          "key": "n",
+          "keyMs": 60.3,
+          "actualMs": 0.2,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 25
+        },
+        {
+          "key": "g",
+          "keyMs": 62.5,
+          "actualMs": 0.1,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 8
+        },
+        {
+          "key": " ",
+          "keyMs": 59.1,
+          "actualMs": 0.2,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 7
+        },
+        {
+          "key": "m",
+          "keyMs": 78.1,
+          "actualMs": 0.7,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 0
+        },
+        {
+          "key": "o",
+          "keyMs": 27.2,
+          "actualMs": 0.1,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 0
+        },
+        {
+          "key": "d",
+          "keyMs": 40.8,
+          "actualMs": 0,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 0
+        },
+        {
+          "key": "e",
+          "keyMs": 45.7,
+          "actualMs": 0,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 0
+        },
+        {
+          "key": "l",
+          "keyMs": 45.5,
+          "actualMs": 0.1,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 0
+        }
+      ]
+    },
+    {
+      "scenario": "rerender",
+      "n": 300,
+      "variant": "full",
+      "iteration": 4,
+      "metrics": {
+        "rerenderMs": 9.5,
+        "actualMs": 5.000000007450581,
+        "commits": 1,
+        "rowRenders": 300,
+        "mountedRows": 300,
+        "domNodes": 4846
+      }
+    },
+    {
+      "scenario": "rerenderStable",
+      "n": 300,
+      "variant": "full",
+      "iteration": 4,
+      "metrics": {
+        "rerenderMs": 0.7000000029802322,
+        "commits": 1,
+        "actualMs": 0.30000000074505806,
+        "rowRenders": 0,
+        "mountedRows": 300,
+        "domNodes": 4846
+      }
+    },
+    {
+      "scenario": "open",
+      "n": 1000,
+      "variant": "full",
+      "iteration": 4,
+      "metrics": {
+        "mountMs": 4.199999999254942,
+        "clickMs": 0.3999999985098839,
+        "openMs": 149.19999999925494,
+        "readyMs": 193.89999999850988,
+        "commits": 6,
+        "actualMs": 49.10000002011657,
+        "rowRenders": 1000,
+        "mountedRows": 1000,
+        "domNodes": 15957
+      }
+    },
+    {
+      "scenario": "typeShort",
+      "n": 1000,
+      "variant": "full",
+      "iteration": 4,
+      "metrics": {
+        "keyMs": 107.10000000149012,
+        "maxKeyMs": 111,
+        "actualMs": 2.400000002235174,
+        "commits": 8,
+        "rowRenders": 0,
+        "mountedRows": 734,
+        "domNodes": 12181,
+        "matchedRows": 734
+      },
+      "keystrokes": [
+        {
+          "key": "g",
+          "keyMs": 106.2,
+          "actualMs": 1,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 829
+        },
+        {
+          "key": "p",
+          "keyMs": 107.1,
+          "actualMs": 0.9,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 744
+        },
+        {
+          "key": "t",
+          "keyMs": 111,
+          "actualMs": 0.5,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 734
+        }
+      ]
+    },
+    {
+      "scenario": "typeDesc",
+      "n": 1000,
+      "variant": "full",
+      "iteration": 4,
+      "metrics": {
+        "keyMs": 161.30000000074506,
+        "maxKeyMs": 188.19999999925494,
+        "actualMs": 5.2000000067055225,
+        "commits": 31,
+        "rowRenders": 0,
+        "mountedRows": 313,
+        "domNodes": 5242,
+        "matchedRows": 313
+      },
+      "keystrokes": [
+        {
+          "key": "r",
+          "keyMs": 110.2,
+          "actualMs": 0.9,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 880
+        },
+        {
+          "key": "e",
+          "keyMs": 77.6,
+          "actualMs": 0,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 880
+        },
+        {
+          "key": "a",
+          "keyMs": 142.8,
+          "actualMs": 0.3,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 831
+        },
+        {
+          "key": "s",
+          "keyMs": 160.5,
+          "actualMs": 0.3,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 800
+        },
+        {
+          "key": "o",
+          "keyMs": 160.6,
+          "actualMs": 0.6,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 740
+        },
+        {
+          "key": "n",
+          "keyMs": 161.3,
+          "actualMs": 0.2,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 712
+        },
+        {
+          "key": "i",
+          "keyMs": 178.3,
+          "actualMs": 0.3,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 701
+        },
+        {
+          "key": "n",
+          "keyMs": 176.3,
+          "actualMs": 0.4,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 676
+        },
+        {
+          "key": "g",
+          "keyMs": 176.4,
+          "actualMs": 0.5,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 579
+        },
+        {
+          "key": " ",
+          "keyMs": 188.2,
+          "actualMs": 0,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 575
+        },
+        {
+          "key": "m",
+          "keyMs": 177.6,
+          "actualMs": 0.2,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 479
+        },
+        {
+          "key": "o",
+          "keyMs": 160.9,
+          "actualMs": 0.5,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 449
+        },
+        {
+          "key": "d",
+          "keyMs": 162,
+          "actualMs": 0.3,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 409
+        },
+        {
+          "key": "e",
+          "keyMs": 162.3,
+          "actualMs": 0.3,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 408
+        },
+        {
+          "key": "l",
+          "keyMs": 161.2,
+          "actualMs": 0.4,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 313
+        }
+      ]
+    },
+    {
+      "scenario": "typeDesc",
+      "n": 1000,
+      "variant": "full",
+      "data": "nodesc",
+      "iteration": 4,
+      "metrics": {
+        "keyMs": 62.399999998509884,
+        "maxKeyMs": 94,
+        "actualMs": 8.300000004470348,
+        "commits": 36,
+        "rowRenders": 0,
+        "mountedRows": 0,
+        "domNodes": 43,
+        "matchedRows": 0
+      },
+      "keystrokes": [
+        {
+          "key": "r",
+          "keyMs": 86.1,
+          "actualMs": 1,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 577
+        },
+        {
+          "key": "e",
+          "keyMs": 90.3,
+          "actualMs": 0.3,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 575
+        },
+        {
+          "key": "a",
+          "keyMs": 94,
+          "actualMs": 0.5,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 484
+        },
+        {
+          "key": "s",
+          "keyMs": 91.5,
+          "actualMs": 1.2,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 310
+        },
+        {
+          "key": "o",
+          "keyMs": 62.4,
+          "actualMs": 0.4,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 206
+        },
+        {
+          "key": "n",
+          "keyMs": 62.5,
+          "actualMs": 0.3,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 148
+        },
+        {
+          "key": "i",
+          "keyMs": 61.3,
+          "actualMs": 0.6,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 130
+        },
+        {
+          "key": "n",
+          "keyMs": 60.1,
+          "actualMs": 0.4,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 101
+        },
+        {
+          "key": "g",
+          "keyMs": 62.3,
+          "actualMs": 0.2,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 34
+        },
+        {
+          "key": " ",
+          "keyMs": 62.9,
+          "actualMs": 0.2,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 32
+        },
+        {
+          "key": "m",
+          "keyMs": 61.5,
+          "actualMs": 0.5,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 4
+        },
+        {
+          "key": "o",
+          "keyMs": 60.8,
+          "actualMs": 0.1,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 2
+        },
+        {
+          "key": "d",
+          "keyMs": 62.9,
+          "actualMs": 0.2,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1
+        },
+        {
+          "key": "e",
+          "keyMs": 29.7,
+          "actualMs": 0.1,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1
+        },
+        {
+          "key": "l",
+          "keyMs": 60,
+          "actualMs": 2.3,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 0
+        }
+      ]
+    },
+    {
+      "scenario": "rerender",
+      "n": 1000,
+      "variant": "full",
+      "iteration": 4,
+      "metrics": {
+        "rerenderMs": 28.800000000745058,
+        "actualMs": 15.099999979138374,
+        "commits": 1,
+        "rowRenders": 1000,
+        "mountedRows": 1000,
+        "domNodes": 15957
+      }
+    },
+    {
+      "scenario": "rerenderStable",
+      "n": 1000,
+      "variant": "full",
+      "iteration": 4,
+      "metrics": {
+        "rerenderMs": 1.5,
+        "commits": 1,
+        "actualMs": 0.8000000007450581,
+        "rowRenders": 0,
+        "mountedRows": 1000,
+        "domNodes": 15957
+      }
+    },
+    {
+      "scenario": "arrowNav",
+      "n": 1000,
+      "variant": "full",
+      "iteration": 4,
+      "metrics": {
+        "keyMs": 26.700000001117587,
+        "maxKeyMs": 41.100000001490116,
+        "actualMs": 7.99999999627471,
+        "commits": 40,
+        "rowRenders": 0,
+        "mountedRows": 1000,
+        "domNodes": 15957
+      },
+      "keystrokes": [
+        {
+          "key": "ArrowDown",
+          "keyMs": 32.5,
+          "actualMs": 0.4,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 28.6,
+          "actualMs": 0.2,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 41.1,
+          "actualMs": 0.1,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 22.4,
+          "actualMs": 0.3,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 26.8,
+          "actualMs": 0.7,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 23.1,
+          "actualMs": 0.7,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 28.1,
+          "actualMs": 0.2,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 24.8,
+          "actualMs": 0.8,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 24.5,
+          "actualMs": 0.5,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 28.1,
+          "actualMs": 0.2,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 28,
+          "actualMs": 0.3,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 23.1,
+          "actualMs": 0.3,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 25.2,
+          "actualMs": 0.7,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 28.7,
+          "actualMs": 0.1,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 23,
+          "actualMs": 0.4,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 28.2,
+          "actualMs": 0.3,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 25.9,
+          "actualMs": 0.4,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 27.3,
+          "actualMs": 0.2,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 21.9,
+          "actualMs": 0.6,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        },
+        {
+          "key": "ArrowDown",
+          "keyMs": 26.6,
+          "actualMs": 0.6,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 1000
+        }
+      ]
+    },
+    {
+      "scenario": "open",
+      "n": 3000,
+      "variant": "full",
+      "iteration": 4,
+      "metrics": {
+        "mountMs": 5.800000000745058,
+        "clickMs": 0.4000000022351742,
+        "openMs": 392.9000000022352,
+        "readyMs": 476.9000000022352,
+        "commits": 6,
+        "actualMs": 107.09999997541308,
+        "rowRenders": 3000,
+        "mountedRows": 3000,
+        "domNodes": 47973
+      }
+    },
+    {
+      "scenario": "typeShort",
+      "n": 3000,
+      "variant": "full",
+      "iteration": 4,
+      "metrics": {
+        "keyMs": 240,
+        "maxKeyMs": 268.3999999985099,
+        "actualMs": 4.500000007450581,
+        "commits": 8,
+        "rowRenders": 0,
+        "mountedRows": 2184,
+        "domNodes": 36361,
+        "matchedRows": 2184
+      },
+      "keystrokes": [
+        {
+          "key": "g",
+          "keyMs": 222.7,
+          "actualMs": 2.2,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 2484
+        },
+        {
+          "key": "p",
+          "keyMs": 240,
+          "actualMs": 1.4,
+          "commits": 3,
+          "rowRenders": 0,
+          "matchedRows": 2213
+        },
+        {
+          "key": "t",
+          "keyMs": 268.4,
+          "actualMs": 0.9,
+          "commits": 2,
+          "rowRenders": 0,
+          "matchedRows": 2184
+        }
+      ]
+    },
+    {
+      "scenario": "rerender",
+      "n": 3000,
+      "variant": "full",
+      "iteration": 4,
+      "metrics": {
+        "rerenderMs": 80.90000000223517,
+        "actualMs": 42.900000005960464,
+        "commits": 1,
+        "rowRenders": 3000,
+        "mountedRows": 3000,
+        "domNodes": 47973
+      }
+    },
+    {
+      "scenario": "rerenderStable",
+      "n": 3000,
+      "variant": "full",
+      "iteration": 4,
+      "metrics": {
+        "rerenderMs": 8.799999997019768,
+        "commits": 1,
+        "actualMs": 5.900000002235174,
+        "rowRenders": 0,
+        "mountedRows": 3000,
+        "domNodes": 47973
+      }
+    },
+    {
+      "scenario": "open",
+      "n": 300,
+      "variant": "noTooltip",
+      "iteration": 4,
+      "metrics": {
+        "mountMs": 5.099999997764826,
+        "clickMs": 0.3999999985098839,
+        "openMs": 47.30000000074506,
+        "readyMs": 95.09999999776483,
+        "commits": 6,
+        "actualMs": 16.400000017136335,
+        "rowRenders": 300,
+        "mountedRows": 300,
+        "domNodes": 4546
+      }
+    },
+    {
+      "scenario": "open",
+      "n": 1000,
+      "variant": "noTooltip",
+      "iteration": 4,
+      "metrics": {
+        "mountMs": 10.600000001490116,
+        "clickMs": 0.20000000298023224,
+        "openMs": 136.90000000223517,
+        "readyMs": 179.10000000149012,
+        "commits": 6,
+        "actualMs": 42.19999999925494,
+        "rowRenders": 1000,
+        "mountedRows": 1000,
+        "domNodes": 14957
+      }
+    },
+    {
+      "scenario": "open",
+      "n": 3000,
+      "variant": "noTooltip",
+      "iteration": 4,
+      "metrics": {
+        "mountMs": 9.800000000745058,
+        "clickMs": 0.30000000074505806,
+        "openMs": 389.80000000074506,
+        "readyMs": 479.8999999985099,
+        "commits": 6,
+        "actualMs": 105.10000002011657,
+        "rowRenders": 3000,
+        "mountedRows": 3000,
+        "domNodes": 44973
+      }
+    }
+  ]
+}

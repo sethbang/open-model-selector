@@ -158,12 +158,21 @@ export default [
         console: 'readonly',
         URL: 'readonly',
         setTimeout: 'readonly',
+        clearTimeout: 'readonly',
         window: 'readonly',
         document: 'readonly',
         performance: 'readonly',
         requestAnimationFrame: 'readonly',
         MutationObserver: 'readonly',
       },
+    },
+  },
+  {
+    // Perf dataset generator (Node ESM).
+    files: ['perf/data/**/*.mjs'],
+    languageOptions: {
+      sourceType: 'module',
+      globals: { process: 'readonly', console: 'readonly' },
     },
   },
   prettier,

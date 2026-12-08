@@ -1,0 +1,102 @@
+// Bundle-size budget for the published files.
+//
+//   node scripts/check-size.cjs            check dist/ against perf/size-budget.json
+//   node scripts/check-size.cjs --update   rewrite perf/size-budget.json from dist/
+//
+// Measures every dist/*.{js,cjs,css} file gzipped (level 9) and brotli-compressed
+// (quality 11). Exits 1 when a file is over budget + max(3%, 512 B) in either
+// encoding, when a file has no budget entry (or a budgeted file is missing),
+// or when dist/utils.js or dist/utils.cjs imports React: `open-model-selector/utils`
+// must stay safe to import from a React Server Component.
+const fs = require('fs')
+const path = require('path')
+const zlib = require('zlib')
+
+const root = path.resolve(__dirname, '..')
+const dist = path.join(root, 'dist')
+const budgetFile = path.join(root, 'perf/size-budget.json')
+const update = process.argv.includes('--update')
+
+const SLACK_RATIO = 0.03
+const SLACK_MIN_BYTES = 512
+// The minifier-proof superset of `from "react` and `require("react`.
+const REACT_IMPORT = /from\s*["']react|require\(\s*["']react/
+const RSC_SAFE = ['utils.js', 'utils.cjs']
+
+if (!fs.existsSync(dist)) {
+  console.error('dist/ is missing; run `npm run build` first')
+  process.exit(1)
+}
+
+const files = fs
+  .readdirSync(dist)
+  .filter((f) => /\.(js|cjs|css)$/.test(f))
+  .sort()
+
+const sizes = {}
+for (const f of files) {
+  const buf = fs.readFileSync(path.join(dist, f))
+  sizes[f] = {
+    raw: buf.length,
+    gzip: zlib.gzipSync(buf, { level: 9 }).length,
+    brotli: zlib.brotliCompressSync(buf, {
+      params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 11 },
+    }).length,
+  }
+}
+
+const failures = []
+for (const f of RSC_SAFE) {
+  const file = path.join(dist, f)
+  if (fs.existsSync(file) && REACT_IMPORT.test(fs.readFileSync(file, 'utf8'))) {
+    failures.push(`dist/${f} imports react; the utils entry must stay free of React`)
+  }
+}
+
+const allowance = (budget) => budget + Math.max(Math.ceil(budget * SLACK_RATIO), SLACK_MIN_BYTES)
+
+if (update) {
+  fs.mkdirSync(path.dirname(budgetFile), { recursive: true })
+  const out = {}
+  for (const f of files) out[f] = { gzip: sizes[f].gzip, brotli: sizes[f].brotli }
+  fs.writeFileSync(budgetFile, JSON.stringify(out, null, 2) + '\n')
+  console.log(`wrote ${path.relative(process.cwd(), budgetFile)}`)
+} else {
+  if (!fs.existsSync(budgetFile)) {
+    console.error(`${path.relative(root, budgetFile)} is missing; run with --update`)
+    process.exit(1)
+  }
+  const budget = JSON.parse(fs.readFileSync(budgetFile, 'utf8'))
+  for (const f of files) {
+    if (!budget[f]) {
+      failures.push(`dist/${f} has no size budget; run \`npm run perf:size -- --update\``)
+      continue
+    }
+    for (const enc of ['gzip', 'brotli']) {
+      const limit = allowance(budget[f][enc])
+      if (sizes[f][enc] > limit) {
+        failures.push(
+          `dist/${f} ${enc} ${sizes[f][enc]} B > ${limit} B (budget ${budget[f][enc]} B + slack)`,
+        )
+      }
+    }
+  }
+  for (const f of Object.keys(budget)) {
+    if (!sizes[f]) failures.push(`dist/${f} is in the size budget but was not built`)
+  }
+}
+
+const pad = (s, w) => String(s).padStart(w)
+console.log(`${'file'.padEnd(12)} ${pad('raw', 8)} ${pad('gzip', 8)} ${pad('brotli', 8)}`)
+for (const f of files) {
+  const s = sizes[f]
+  console.log(`${f.padEnd(12)} ${pad(s.raw, 8)} ${pad(s.gzip, 8)} ${pad(s.brotli, 8)}`)
+}
+
+if (failures.length) {
+  console.error(`\n${failures.length} size check(s) failed:`)
+  for (const f of failures) console.error(`  - ${f}`)
+  process.exitCode = 1
+} else if (!update) {
+  console.log('\nall files within budget')
+}

@@ -10,6 +10,7 @@ import type { AnyModel } from '../../src/types'
 import '../../src/styles.css'
 
 type Variant = 'full' | 'noTooltip'
+type DataVariant = 'full' | 'nodesc'
 
 export interface PerfSnapshot {
   commits: number
@@ -20,7 +21,13 @@ export interface PerfSnapshot {
 }
 
 export interface PerfApi {
-  mount(opts: { n: number; variant: Variant; props?: Partial<ModelSelectorProps> }): Promise<void>
+  /** `data` picks the generated dataset: `full` (default) or `nodesc` (no descriptions). */
+  mount(opts: {
+    n: number
+    variant: Variant
+    data?: DataVariant
+    props?: Partial<ModelSelectorProps>
+  }): Promise<void>
   /**
    * Re-render the parent with an unchanged `models` array. By default the
    * parent passes fresh inline `onChange`/`onToggleFavorite` closures, as a
@@ -34,7 +41,6 @@ export interface PerfApi {
   readonly profilingActive: boolean
   readonly variant: Variant
   readonly react: string
-  readonly datasetBaseCount: number
 }
 
 declare const __PERF_VARIANT__: Variant
@@ -49,47 +55,25 @@ declare global {
 
 // ---- Dataset ----------------------------------------------------------------
 
-interface DatasetFile {
-  provider: string
-  data: Record<string, unknown>[]
-}
+/**
+ * Raw provider rows written by perf/data/make-dataset.mjs and served by the
+ * runner at /data/. Normalized here, with the library's own normalizer.
+ */
+const modelCache = new Map<string, AnyModel[]>()
 
-const files = import.meta.glob<DatasetFile>('../../test-fixtures/dataset/*.json', {
-  eager: true,
-  import: 'default',
-})
-
-/** Every committed dataset row, normalized, deduped by id, in file then row order. */
-const baseModels: AnyModel[] = (() => {
-  const seen = new Set<string>()
-  const out: AnyModel[] = []
-  for (const key of Object.keys(files).sort()) {
-    for (const raw of files[key].data) {
-      const model = defaultModelNormalizer(raw)
-      if (!model.id || seen.has(model.id)) continue
-      seen.add(model.id)
-      out.push(model)
-    }
-  }
-  return out
-})()
-
-const modelCache = new Map<number, AnyModel[]>()
-
-/** First n models, cycling the base set with `~k` id and ` #k` name suffixes past its end. */
-function modelsFor(n: number): AnyModel[] {
-  const cached = modelCache.get(n)
+async function modelsFor(n: number, data: DataVariant): Promise<AnyModel[]> {
+  const file = data === 'full' ? `data-${n}.json` : `data-${n}-${data}.json`
+  const cached = modelCache.get(file)
   if (cached) return cached
-  const out: AnyModel[] = []
-  for (let i = 0; i < n; i++) {
-    const base = baseModels[i % baseModels.length]
-    const cycle = Math.floor(i / baseModels.length)
-    out.push(
-      cycle === 0 ? base : { ...base, id: `${base.id}~${cycle}`, name: `${base.name} #${cycle}` },
-    )
-  }
-  modelCache.set(n, out)
-  return out
+  const res = await fetch(`../data/${file}`)
+  if (!res.ok)
+    throw new Error(`__perf: ${file} not served (${res.status}); run \`npm run perf:data\``)
+  const rows = (await res.json()) as Record<string, unknown>[]
+  const models = rows.map((raw) => defaultModelNormalizer(raw))
+  if (models.length !== n)
+    throw new Error(`__perf: ${file} has ${models.length} rows, expected ${n}`)
+  modelCache.set(file, models)
+  return models
 }
 
 // ---- Counters ---------------------------------------------------------------
@@ -157,16 +141,17 @@ function countMountedRows(): number {
 }
 
 const api: PerfApi = {
-  async mount({ n, variant, props = {} }) {
+  async mount({ n, variant, data = 'full', props = {} }) {
     if (variant !== __PERF_VARIANT__) {
       throw new Error(
         `__perf.mount: page was built for variant "${__PERF_VARIANT__}", asked for "${variant}"`,
       )
     }
+    const models = await modelsFor(n, data)
     api.unmount()
     localStorage.clear()
     mountSeq++
-    current = { models: modelsFor(n), props, storageKey: `oms-perf-${mountSeq}` }
+    current = { models, props, storageKey: `oms-perf-${mountSeq}` }
     root = createRoot(container)
     renderTree(freshCallbacks())
     await nextFrame()
@@ -199,7 +184,6 @@ const api: PerfApi = {
   },
   variant: __PERF_VARIANT__,
   react: React.version,
-  datasetBaseCount: baseModels.length,
 }
 
 window.__perf = api

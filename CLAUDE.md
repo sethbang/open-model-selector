@@ -19,6 +19,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 | Single Vitest project                                                     | `npx vitest run --project unit` (or `component` / `storybook`) |
 | Storybook dev                                                             | `npm run storybook` (port 6006)                                |
 | Capture real provider `/models` responses into `test-fixtures/providers/` | `node scripts/capture-provider-snapshots.cjs` (reads `.env`)   |
+| Bundle-size budget for `dist/` (gzip + brotli; `-- --update` rewrites it) | `npm run build && npm run perf:size`                           |
+| Generate perf datasets into `perf/results/`                               | `npm run perf:data`                                            |
+| Build the perf harness page (production React)                            | `npm run perf:build`                                           |
+| Perf guard: scenarios + count gates against `perf/budgets.json`           | `npm run perf:guard`                                           |
+| Re-record perf count budgets (React 19 only)                              | `npm run perf:baseline -- --iterations 5`                      |
+| Perf gate unit tests                                                      | `node --test perf/runner/gate.test.mjs`                        |
 
 Node 24 is the dev/publish baseline (`.nvmrc`); the dev toolchain needs Node >=22.22.2 (`devEngines`). CI runs Node 22 and 24 × React 18 and 19.
 
@@ -27,6 +33,8 @@ Running `npm test` uses three Vitest projects configured in `vitest.config.ts`:
 - `unit` — Node env, matches `src/**/*.test.ts` and `scripts/**/*.test.ts`
 - `component` — jsdom env, matches `src/**/*.test.tsx`, setup at `vitest.component-setup.ts`
 - `storybook` — Playwright/chromium browser, runs `*.stories.tsx` as tests via `@storybook/addon-vitest`. Requires `npx playwright install chromium` locally; CI installs it explicitly.
+
+Perf lives in `perf/` (see `perf/README.md`) and never runs under `npm test` or coverage. PRs that touch `src/components` or `src/hooks` show the perf guard summary: `.github/workflows/perf.yml` runs the scenarios on React 19 and writes the count table (and report-only timings) to the job summary. A count over its budget in `perf/budgets.json` is a regression; a deliberate change is re-baselined with `npm run perf:baseline` in the same PR.
 
 `npm run prepublishOnly` and `preversion` chain typecheck → test → build. `npm version` is gated by `scripts/check-changelog.cjs`, which requires a `## [<new-version>]` section in `CHANGELOG.md` between the last tag and HEAD.
 

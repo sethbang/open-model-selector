@@ -61,7 +61,10 @@
     "format:check": "prettier --check .",
     "prepare": "husky",
     "perf:build": "PERF_VARIANT=full vite build --config perf/harness/vite.config.ts && PERF_VARIANT=noTooltip vite build --config perf/harness/vite.config.ts",
-    "perf:guard": "node perf/runner/run.mjs --mode guard"
+    "perf:guard": "node perf/runner/run.mjs --mode guard",
+    "perf:data": "node perf/data/make-dataset.mjs",
+    "perf:baseline": "node perf/runner/run.mjs --mode baseline",
+    "perf:size": "node scripts/check-size.cjs"
   },
   "lint-staged": {
     "src/**/*.{ts,tsx}": [

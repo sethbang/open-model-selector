@@ -1,0 +1,71 @@
+name: Perf
+
+# Measures <ModelSelector> on large lists with production React in Chromium.
+# See perf/README.md. Counts are compared with perf/budgets.json; timings are
+# reported in the job summary and never fail the job.
+
+on:
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'perf/**'
+      - 'package.json'
+      - 'package-lock.json'
+  push:
+    branches: [main]
+  workflow_dispatch: {}
+
+concurrency:
+  group: perf-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  perf:
+    runs-on: ubuntu-24.04 # pinned so budgets don't drift with runner image changes
+    name: Perf guard (Node 24, React 19)
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium
+
+      - name: Build
+        run: npm run build
+
+      - name: Bundle size
+        run: npm run perf:size
+
+      - name: Generate datasets
+        run: npm run perf:data
+
+      - name: Build harness
+        run: npm run perf:build
+
+      - name: Perf guard
+        # Count gates stay report-only until a CI run has been compared with the
+        # locally recorded budgets (perf/README.md, "Gating"). Set to `enforce` then.
+        env:
+          PERF_COUNT_GATES: report
+        run: npm run perf:guard
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: perf-results
+          path: |
+            perf/results/*.json
+            perf/results/*.md
+          retention-days: 30

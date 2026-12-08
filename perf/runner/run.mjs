@@ -1,30 +1,35 @@
 #!/usr/bin/env node
 // Drives the production-built perf harness (perf/harness) with Playwright.
 //
-//   node perf/runner/run.mjs --mode guard|profile [--n 300,1000,3000]
+//   node perf/runner/run.mjs --mode guard|profile|baseline [--n 300,1000,3000]
 //     [--iterations k] [--throttle rate] [--variants full,noTooltip]
-//     [--out file] [--report-only]
+//     [--out file] [--budgets file] [--from result.json] [--report-only]
 //
-// Build the harness first: `npm run perf:build`. See perf/README.md.
-import { createHash } from 'node:crypto'
-import { existsSync, readFileSync, readdirSync, statSync, writeFileSync, mkdirSync } from 'node:fs'
+// Build first: `npm run perf:data && npm run perf:build`. See perf/README.md.
+import {
+  existsSync,
+  readFileSync,
+  statSync,
+  writeFileSync,
+  mkdirSync,
+  appendFileSync,
+} from 'node:fs'
 import { createServer } from 'node:http'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
+import { DATA_DIR, dataFileNames, datasetSha } from '../data/make-dataset.mjs'
+import { buildBudgets, COUNT_METRICS, gate, scenarioKey } from './gate.mjs'
+import { SCENARIOS, warmUp } from './scenarios.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const repoRoot = path.resolve(here, '../..')
 const resultsDir = path.join(repoRoot, 'perf/results')
-const datasetDir = path.join(repoRoot, 'test-fixtures/dataset')
+const defaultBudgets = path.join(repoRoot, 'perf/budgets.json')
 
-const READY_TIMEOUT_MS = 10_000
-// The search-result announcer commits once, 300 ms after the list settles.
-// Let it land before measuring the next scenario so it is not attributed there.
-const SETTLE_MS = 350
 const VARIANTS = ['full', 'noTooltip']
-const COUNT_METRICS = ['commits', 'rowRenders', 'mountedRows', 'domNodes']
+const MODES = ['guard', 'profile', 'baseline']
 
 // ---- CLI --------------------------------------------------------------------
 
@@ -43,6 +48,8 @@ function parseArgs(argv) {
     else if (a === '--throttle') args.throttle = value()
     else if (a === '--variants') args.variants = value()
     else if (a === '--out') args.out = value()
+    else if (a === '--budgets') args.budgets = value()
+    else if (a === '--from') args.from = value()
     else if (a === '--report-only') args.reportOnly = true
     else if (a === '--help' || a === '-h') args.help = true
     else throw new Error(`unknown argument: ${a}`)
@@ -52,7 +59,7 @@ function parseArgs(argv) {
 
 function resolveOptions(args) {
   const mode = args.mode ?? 'guard'
-  if (mode !== 'guard' && mode !== 'profile') throw new Error(`--mode must be guard or profile`)
+  if (!MODES.includes(mode)) throw new Error(`--mode must be one of ${MODES.join(', ')}`)
   const profile = mode === 'profile'
   const ns = (args.n ?? '300,1000,3000').split(',').map((s) => {
     const n = Number(s)
@@ -65,11 +72,32 @@ function resolveOptions(args) {
   for (const v of variants) if (!VARIANTS.includes(v)) throw new Error(`unknown variant: ${v}`)
   if (!(iterations >= 1)) throw new Error('--iterations must be >= 1')
   if (!(throttle >= 1)) throw new Error('--throttle must be >= 1')
-  const out = path.resolve(args.out ?? path.join(resultsDir, `${mode}.json`))
-  return { mode, ns, iterations, throttle, variants, out, reportOnly: args.reportOnly }
+  if (!profile && throttle !== 1) {
+    throw new Error(`--mode ${mode} gates counts from an unthrottled run; drop --throttle`)
+  }
+  const out = path.resolve(
+    args.out ?? path.join(resultsDir, `${mode === 'baseline' ? 'guard' : mode}.json`),
+  )
+  // Count gates are enforced unless PERF_COUNT_GATES=report or --report-only.
+  const gatesEnv = process.env.PERF_COUNT_GATES || 'enforce'
+  if (!['enforce', 'report'].includes(gatesEnv)) {
+    throw new Error(`PERF_COUNT_GATES must be "enforce" or "report", got "${gatesEnv}"`)
+  }
+  return {
+    mode,
+    ns,
+    iterations,
+    throttle,
+    variants,
+    out,
+    budgets: path.resolve(args.budgets ?? defaultBudgets),
+    from: args.from && path.resolve(args.from),
+    reportOnly: args.reportOnly,
+    countGatesReportOnly: args.reportOnly || gatesEnv === 'report',
+  }
 }
 
-// ---- Static server for the built harness ------------------------------------
+// ---- Static server for the built harness and the datasets --------------------
 
 const MIME = {
   '.html': 'text/html',
@@ -85,12 +113,24 @@ function serve(variants) {
       throw new Error(`perf/results/harness-${v} is missing; run \`npm run perf:build\` first`)
     }
   }
+  const dataFiles = new Set(dataFileNames())
+  for (const f of dataFiles) {
+    if (!existsSync(path.join(DATA_DIR, f))) {
+      throw new Error(`perf/results/${f} is missing; run \`npm run perf:data\` first`)
+    }
+  }
   const server = createServer((req, res) => {
     const url = new URL(req.url ?? '/', 'http://localhost')
-    const [, variant, ...rest] = url.pathname.split('/')
-    const base = path.join(resultsDir, `harness-${variant}`)
-    const file = path.normalize(path.join(base, rest.join('/') || 'index.html'))
-    if (!VARIANTS.includes(variant) || !file.startsWith(base + path.sep) || !existsSync(file)) {
+    const [, top, ...rest] = url.pathname.split('/')
+    let file = null
+    if (top === 'data' && rest.length === 1 && dataFiles.has(rest[0])) {
+      file = path.join(DATA_DIR, rest[0])
+    } else if (VARIANTS.includes(top)) {
+      const base = path.join(resultsDir, `harness-${top}`)
+      const candidate = path.normalize(path.join(base, rest.join('/') || 'index.html'))
+      if (candidate.startsWith(base + path.sep)) file = candidate
+    }
+    if (!file || !existsSync(file)) {
       res.writeHead(404).end()
       return
     }
@@ -102,211 +142,35 @@ function serve(variants) {
   })
 }
 
-// ---- In-page measurement helpers (serialized into the page) ------------------
+// ---- Measurement ------------------------------------------------------------
 
-/**
- * Clicks the trigger and waits for readiness: `[role=listbox]` present and the
- * `[role=option]` count unchanged between two frames, then two consecutive
- * frames with no DOM mutation. Rejects after `timeoutMs`.
- */
-function pageOpenAndWait(timeoutMs) {
-  return new Promise((resolve, reject) => {
-    const trigger = document.querySelector('button[role="combobox"]')
-    if (!trigger) return reject(new Error('trigger not found'))
-    let mutated = false
-    const observer = new MutationObserver(() => {
-      mutated = true
-    })
-    observer.observe(document.body, {
-      subtree: true,
-      childList: true,
-      attributes: true,
-      characterData: true,
-    })
-    const t0 = performance.now()
-    trigger.click()
-    const clickMs = performance.now() - t0
-    let firstSeenMs = null
-    let prevCount = -1
-    let quietFrames = 0
-    const tick = () => {
-      const now = performance.now()
-      if (now - t0 > timeoutMs) {
-        observer.disconnect()
-        return reject(new Error(`not ready after ${timeoutMs} ms`))
-      }
-      const listbox = document.querySelector('[role="listbox"]')
-      const count = document.querySelectorAll('[role="option"]').length
-      if (listbox && count > 0 && firstSeenMs === null) firstSeenMs = now - t0
-      const stable = listbox !== null && count > 0 && count === prevCount
-      prevCount = count
-      if (stable && !mutated) quietFrames++
-      else quietFrames = 0
-      mutated = false
-      if (quietFrames >= 2) {
-        observer.disconnect()
-        return resolve({ clickMs, openMs: firstSeenMs, readyMs: now - t0 })
-      }
-      requestAnimationFrame(tick)
-    }
-    requestAnimationFrame(tick)
-  })
-}
-
-// ---- Scenarios ----------------------------------------------------------------
-
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
-
-async function snapshot(page) {
-  return page.evaluate(() => window.__perf.snapshot())
-}
-
-/** One page lifetime: warm-up cycle, then every scenario once. Returns runs. */
+/** Every scenario that applies to (variant, n), each on its own mount. */
 async function runPage(page, { n, variant }) {
-  // Warm-up (discarded): mount, open, settle, unmount.
-  await page.evaluate(({ n, variant }) => window.__perf.mount({ n, variant }), { n, variant })
-  await page.evaluate(pageOpenAndWait, READY_TIMEOUT_MS)
-  await sleep(SETTLE_MS)
-  await page.evaluate(() => window.__perf.unmount())
-
-  const out = []
-  const record = (scenario, metrics) => out.push({ scenario, n, variant, metrics })
-
-  // mount: popover closed.
-  await page.evaluate(() => window.__perf.resetCounters())
-  const mountMs = await page.evaluate(
-    async ({ n, variant }) => {
-      const t0 = performance.now()
-      await window.__perf.mount({ n, variant })
-      return performance.now() - t0
-    },
-    { n, variant },
-  )
-  record('mount', { mountMs, ...(await snapshot(page)) })
+  await warmUp(page, { n, variant })
+  const runs = []
+  const checks = []
+  for (const scenario of SCENARIOS) {
+    if (!scenario.variants.includes(variant) || !scenario.ns.includes(n)) continue
+    for (const data of scenario.data) {
+      const ctx = { n, variant, data, timeoutMs: scenario.timeoutMs }
+      const out = await scenario.run(page, ctx)
+      const run = { scenario: scenario.id, n, variant, data, metrics: out.metrics }
+      if (out.keystrokes) run.keystrokes = out.keystrokes
+      runs.push(run)
+      for (const c of out.checks) checks.push(`${scenarioKey(run)}: ${c}`)
+    }
+  }
   const profilingActive = await page.evaluate(() => window.__perf.profilingActive)
-
-  // firstOpen: click the trigger until readiness.
-  await sleep(SETTLE_MS)
-  await page.evaluate(() => window.__perf.resetCounters())
-  const open = await page.evaluate(pageOpenAndWait, READY_TIMEOUT_MS)
-  record('firstOpen', { ...open, ...(await snapshot(page)) })
-
-  // rerender: parent re-renders with fresh inline callbacks, popover open.
-  await sleep(SETTLE_MS)
-  for (const [scenario, stable] of [
-    ['rerender', false],
-    ['rerenderStable', true],
-  ]) {
-    await page.evaluate(() => window.__perf.resetCounters())
-    const rerenderMs = await page.evaluate((stable) => {
-      const t0 = performance.now()
-      window.__perf.rerender({ stable })
-      return performance.now() - t0
-    }, stable)
-    record(scenario, { rerenderMs, ...(await snapshot(page)) })
-    await sleep(SETTLE_MS)
-  }
-
-  await page.evaluate(() => window.__perf.unmount())
-  return { runs: out, profilingActive }
+  return { runs, checks, profilingActive }
 }
 
-// ---- Environment ------------------------------------------------------------
-
-function datasetSha() {
-  const hash = createHash('sha256')
-  for (const f of readdirSync(datasetDir)
-    .filter((f) => f.endsWith('.json'))
-    .sort()) {
-    hash.update(f)
-    hash.update(readFileSync(path.join(datasetDir, f)))
-  }
-  return hash.digest('hex')
-}
-
-function harnessStamp(variant) {
-  return statSync(path.join(resultsDir, `harness-${variant}`, 'index.html')).mtime.toISOString()
-}
-
-// ---- Reporting --------------------------------------------------------------
-
-const median = (xs) => {
-  const s = [...xs].sort((a, b) => a - b)
-  const m = Math.floor(s.length / 2)
-  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2
-}
-
-function summarize(runs) {
-  const groups = new Map()
-  for (const r of runs) {
-    const key = `${r.scenario}|${r.variant}|${r.n}`
-    if (!groups.has(key)) groups.set(key, [])
-    groups.get(key).push(r.metrics)
-  }
-  const rows = []
-  for (const [key, list] of groups) {
-    const [scenario, variant, n] = key.split('|')
-    const metrics = {}
-    for (const name of Object.keys(list[0])) {
-      const values = list.map((m) => m[name])
-      const isCount = COUNT_METRICS.includes(name)
-      metrics[name] = isCount
-        ? new Set(values).size === 1
-          ? `${values[0]}`
-          : `VARIES ${Math.min(...values)}..${Math.max(...values)}`
-        : `${median(values).toFixed(1)} (${Math.min(...values).toFixed(1)}..${Math.max(...values).toFixed(1)})`
-    }
-    rows.push({ scenario, variant, n: Number(n), metrics })
-  }
-  return rows
-}
-
-function checks(runs, profilingActive) {
-  const failures = []
-  if (!profilingActive) failures.push('profilingActive is false: <Profiler> never fired')
-  for (const r of runs) {
-    const m = r.metrics
-    const at = `${r.scenario} ${r.variant} n=${r.n} #${r.iteration}`
-    if (r.scenario === 'mount' && m.rowRenders !== 0)
-      failures.push(`${at}: rowRenders ${m.rowRenders} != 0 with the popover closed`)
-    if (r.scenario === 'firstOpen' && !(m.rowRenders > 0))
-      failures.push(`${at}: rowRenders is 0; the row counter is not wired in`)
-    if (r.scenario === 'firstOpen' && m.mountedRows !== r.n)
-      failures.push(`${at}: mountedRows ${m.mountedRows} != n`)
-    if (r.scenario === 'rerenderStable' && m.rowRenders !== 0)
-      failures.push(`${at}: rowRenders ${m.rowRenders} != 0 with identical props`)
-  }
-  for (const row of summarize(runs)) {
-    for (const name of COUNT_METRICS) {
-      const v = row.metrics[name]
-      if (typeof v === 'string' && v.startsWith('VARIES')) {
-        failures.push(`${row.scenario} ${row.variant} n=${row.n}: ${name} not deterministic (${v})`)
-      }
-    }
-  }
-  return failures
-}
-
-// ---- Main -------------------------------------------------------------------
-
-async function main() {
-  const args = parseArgs(process.argv.slice(2))
-  if (args.help) {
-    console.log(
-      readFileSync(fileURLToPath(import.meta.url), 'utf8')
-        .split('\n')
-        .slice(1, 8)
-        .join('\n'),
-    )
-    return
-  }
-  const opts = resolveOptions(args)
+async function measure(opts) {
   const server = await serve(opts.variants)
   const port = server.address().port
   const browser = await chromium.launch()
   const chromiumVersion = browser.version()
-  const started = Date.now()
   const runs = []
+  const checks = []
   const iterationWallMs = []
   let react = null
   let profilingActive = true
@@ -334,6 +198,7 @@ async function main() {
           if (errors.length) throw errors[0]
           profilingActive &&= result.profilingActive
           for (const r of result.runs) runs.push({ ...r, iteration })
+          for (const c of result.checks) checks.push(`#${iteration} ${c}`)
           await context.close()
         }
       }
@@ -346,6 +211,7 @@ async function main() {
     await browser.close().catch(() => {})
     server.close()
   }
+  if (!profilingActive) checks.unshift('profilingActive is false: <Profiler> never fired')
 
   const result = {
     env: {
@@ -356,39 +222,175 @@ async function main() {
       throttle: opts.throttle,
       datasetSha: datasetSha(),
       profilingActive,
-      harnessBuiltAt: Object.fromEntries(opts.variants.map((v) => [v, harnessStamp(v)])),
+      harnessBuiltAt: Object.fromEntries(
+        opts.variants.map((v) => [
+          v,
+          statSync(path.join(resultsDir, `harness-${v}`, 'index.html')).mtime.toISOString(),
+        ]),
+      ),
       iterationWallMs,
     },
-    runs: runs.map(({ scenario, n, variant, iteration, metrics }) => ({
+    runs: runs.map(({ scenario, n, variant, data, iteration, metrics, keystrokes }) => ({
       scenario,
       n,
       variant,
+      ...(data !== 'full' && { data }),
       iteration,
       metrics,
+      ...(keystrokes && { keystrokes }),
     })),
   }
-  mkdirSync(path.dirname(opts.out), { recursive: true })
-  writeFileSync(opts.out, JSON.stringify(result, null, 2) + '\n')
+  return { result, checks }
+}
 
-  console.log(
-    `${opts.mode}: react ${react}, chromium ${chromiumVersion}, throttle ${opts.throttle}x, ` +
-      `${opts.iterations} iteration(s), profilingActive=${profilingActive}, ` +
-      `${((Date.now() - started) / 1000).toFixed(1)} s total`,
-  )
+// ---- Reporting --------------------------------------------------------------
+
+const median = (xs) => {
+  const s = [...xs].sort((a, b) => a - b)
+  const m = Math.floor(s.length / 2)
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2
+}
+
+/** Per scenario key: counts as one value (or VARIES), timings as median (min..max). */
+function summarize(runs) {
+  const groups = new Map()
+  for (const r of runs) {
+    const key = scenarioKey(r)
+    if (!groups.has(key)) groups.set(key, [])
+    groups.get(key).push(r.metrics)
+  }
+  const rows = []
+  for (const [key, list] of groups) {
+    const metrics = {}
+    for (const name of Object.keys(list[0])) {
+      const values = list.map((m) => m[name])
+      metrics[name] = name.endsWith('Ms')
+        ? `${median(values).toFixed(1)} (${Math.min(...values).toFixed(1)}..${Math.max(...values).toFixed(1)})`
+        : new Set(values).size === 1
+          ? `${values[0]}`
+          : `VARIES ${Math.min(...values)}..${Math.max(...values)}`
+    }
+    rows.push({ key, metrics })
+  }
+  return rows
+}
+
+/** Count metrics that differ between iterations. */
+function nondeterministic(runs) {
+  const out = []
   for (const row of summarize(runs)) {
+    for (const name of COUNT_METRICS) {
+      const v = row.metrics[name]
+      if (typeof v === 'string' && v.startsWith('VARIES')) {
+        out.push(`${row.key}: ${name} not deterministic (${v})`)
+      }
+    }
+  }
+  return out
+}
+
+function printSummary(result, label) {
+  const env = result.env
+  console.log(
+    `${label}: react ${env.react}, chromium ${env.chromium}, throttle ${env.throttle}x, ` +
+      `${env.iterationWallMs?.length ?? '?'} iteration(s), profilingActive=${env.profilingActive}`,
+  )
+  for (const row of summarize(result.runs)) {
     const parts = Object.entries(row.metrics).map(([k, v]) => `${k}=${v}`)
+    console.log(`  ${row.key.padEnd(22)} ${parts.join('  ')}`)
+  }
+}
+
+const inActions = process.env.GITHUB_ACTIONS === 'true'
+const annotate = (level, msg) => (inActions ? `::${level}::${msg}` : `${level}: ${msg}`)
+
+// ---- Main -------------------------------------------------------------------
+
+async function main() {
+  const args = parseArgs(process.argv.slice(2))
+  if (args.help) {
     console.log(
-      `  ${row.scenario.padEnd(15)} ${row.variant.padEnd(9)} n=${String(row.n).padEnd(5)} ${parts.join('  ')}`,
+      readFileSync(fileURLToPath(import.meta.url), 'utf8')
+        .split('\n')
+        .slice(1, 8)
+        .join('\n'),
+    )
+    return
+  }
+  const opts = resolveOptions(args)
+  const started = Date.now()
+
+  let result
+  let checks = []
+  if (opts.from) {
+    if (opts.mode !== 'baseline') throw new Error('--from only applies to --mode baseline')
+    result = JSON.parse(readFileSync(opts.from, 'utf8'))
+  } else {
+    ;({ result, checks } = await measure(opts))
+    mkdirSync(path.dirname(opts.out), { recursive: true })
+    writeFileSync(opts.out, JSON.stringify(result, null, 2) + '\n')
+    printSummary(result, opts.mode)
+    const secs = ((Date.now() - started) / 1000).toFixed(1)
+    console.log(`wrote ${path.relative(process.cwd(), opts.out)} in ${secs} s`)
+  }
+
+  let failed = false
+  // Wiring self-checks: when one fails, the numbers can't be trusted.
+  if (checks.length) {
+    console.error(`\n${checks.length} self-check(s) failed:`)
+    for (const c of checks) console.error(`  - ${c}`)
+    if (!opts.reportOnly) failed = true
+  }
+  // A count must repeat exactly between iterations before it can be gated.
+  const unstable = opts.mode === 'profile' ? [] : nondeterministic(result.runs)
+  for (const u of unstable)
+    console.error(annotate(opts.countGatesReportOnly ? 'notice' : 'error', u))
+  if (unstable.length && !opts.countGatesReportOnly) failed = true
+
+  if (opts.mode === 'baseline') {
+    if (failed) {
+      console.error('\nbudgets not written: fix the failures above first')
+      process.exitCode = 1
+      return
+    }
+    const budgets = buildBudgets(result)
+    const env = result.env
+    const out = {
+      datasetSha: budgets.datasetSha,
+      recorded: {
+        react: env.react,
+        chromium: env.chromium,
+        node: env.node,
+        os: env.os,
+        iterations: env.iterationWallMs?.length,
+      },
+      react19: budgets.react19,
+    }
+    writeFileSync(opts.budgets, JSON.stringify(out, null, 2) + '\n')
+    console.log(`wrote ${path.relative(process.cwd(), opts.budgets)}`)
+  } else if (opts.mode === 'guard') {
+    if (!existsSync(opts.budgets)) {
+      throw new Error(
+        `${path.relative(process.cwd(), opts.budgets)} is missing; run \`npm run perf:baseline\``,
+      )
+    }
+    const budgets = JSON.parse(readFileSync(opts.budgets, 'utf8'))
+    const verdict = gate(result, budgets, { reportOnly: opts.countGatesReportOnly })
+    const summaryFile = opts.out.replace(/\.json$/, '') + '-summary.md'
+    writeFileSync(summaryFile, verdict.markdown)
+    if (process.env.GITHUB_STEP_SUMMARY) {
+      appendFileSync(process.env.GITHUB_STEP_SUMMARY, verdict.markdown + '\n')
+    }
+    console.log(`\nwrote ${path.relative(process.cwd(), summaryFile)}`)
+    for (const n of verdict.notices) console.log(annotate('notice', n))
+    for (const f of verdict.failures) console.error(annotate('error', f))
+    if (verdict.failures.length) failed = true
+    console.log(
+      `count gates ${opts.countGatesReportOnly ? 'report-only' : 'enforced'}: ` +
+        `${verdict.failures.length} failure(s), ${verdict.notices.length} notice(s)`,
     )
   }
-  console.log(`wrote ${path.relative(process.cwd(), opts.out)}`)
-
-  const failures = opts.mode === 'guard' ? checks(runs, profilingActive) : []
-  if (failures.length) {
-    console.error(`\n${failures.length} check(s) failed:`)
-    for (const f of failures) console.error(`  - ${f}`)
-    if (!opts.reportOnly) process.exitCode = 1
-  }
+  if (failed) process.exitCode = 1
 }
 
 main().catch((err) => {

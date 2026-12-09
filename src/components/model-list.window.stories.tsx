@@ -151,6 +151,18 @@ export const Windowed3000: Story = {
     await expect(fullyVisible(star() as HTMLElement)).toBe(true)
     await expect(options().some((o) => o.dataset.value === MODELS[0]!.id)).toBe(false)
 
+    // Wheel-scroll far from the focused star, then Tab: its row stays mounted,
+    // the next row is rendered before focus moves, and focus lands on its star.
+    listbox.dispatchEvent(new WheelEvent('wheel', { deltaY: 5000, bubbles: true }))
+    listbox.scrollTop += 5000
+    await nextFrames()
+    await expect(rowOf().dataset.value).toBe(MODELS[60]!.id)
+    await expect(options().some((o) => o.dataset.value === MODELS[61]!.id)).toBe(false)
+    await userEvent.tab()
+    await expect(document.activeElement).not.toBe(document.body)
+    await expect(star()).not.toBeNull()
+    await expect(rowOf().dataset.value).toBe(MODELS[61]!.id)
+
     // A hovered row's tooltip closes when its row leaves the window.
     getInput().focus()
     await press('Home')

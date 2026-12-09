@@ -17,6 +17,9 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - **The image tooltip no longer shows an empty `Generation:` row.** An image model with no flat per-image price (only per-token prices, or none) shows no `Generation: —` line.
 - **Row tooltips stay inside a `portalContainer` wrapper that clips them.** A wrapper clips the tooltip when it has an `overflow` other than `visible` and also is, or contains, the tooltip's containing block (an element with a `transform`, `perspective`, `filter`, paint or layout `contain`, or a matching `will-change`). In that case the tooltip flips left and shifts up within the wrapper's visible rect. In every other case it is placed against the viewport as in 0.5.0, except that a tooltip taller than the space available now stops at the top edge instead of starting above it.
 - **A row re-renders when only its model's prices change.** A refetch that changes `pricing` alone now updates the row and its tooltip.
+- **A replaced search query is fully ranked.** Pasting a query, or selecting the search text and typing a new one, ranks every matching row. In 0.5.0 the rows the previous query had hidden appeared unsorted after the ranked ones.
+- **`aria-activedescendant` names the active row after every automatic change.** On open, after a search change or a cleared search, and when the list changes under the active row (a type filter or new `models` that remove it), the first row becomes active and the search input's `aria-activedescendant` names it. In 0.5.0 it was unset, named a row that was not active, or named a removed row.
+- **Starring the active row keeps it active and keeps focus on its star.** The row moves to Favorites and stays active, and a star that had focus (a click, or Enter on the focused star) keeps focus in the row's new place. In 0.5.0 the first row became active and focus fell to the page body.
 
 ### Changed
 

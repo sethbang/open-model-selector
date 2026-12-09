@@ -1,7 +1,6 @@
 'use client'
 
 import React from 'react'
-import { Command as CommandPrimitive } from 'cmdk'
 import type { AnyModel } from '../types'
 import {
   formatContextLength,
@@ -13,12 +12,38 @@ import { cn, formatDeprecationDate } from '../utils/helpers'
 import { ModelTooltip } from './model-tooltip'
 import { Check, Star, Eye, Brain, Code, Volume2, AlertTriangle } from './icons'
 
+/**
+ * The attributes every option carries: role, id and state for assistive tech,
+ * the `data-oms-*` styling hooks and, until 0.7.0, the hooks cmdk 1.1.1 set.
+ */
+export function optionAttributes(id: string, value: string, active: boolean) {
+  return {
+    id,
+    role: 'option',
+    'aria-selected': active,
+    'aria-disabled': false,
+    'data-oms-item': '',
+    'cmdk-item': '',
+    'data-oms-value': value,
+    'data-value': value,
+    'data-selected': active,
+    'data-disabled': false,
+  } as const
+}
+
 interface ModelItemProps {
   model: AnyModel
+  /** DOM id of the option (see `list-ids.ts`). */
+  optionId: string
+  /** Whether this is the list's active row (`aria-selected`). */
+  isActive: boolean
+  /** Whether this model is the current `value` (check mark). */
   isSelected: boolean
   /** Whether the deprecation date is past by the selector's clock. Ignored without a date. */
   deprecatedPast: boolean
   onSelect: (value: string) => void
+  /** Makes the row active on pointer move. */
+  onActivate: (value: string) => void
   onToggleFavorite: (id: string) => void
 }
 
@@ -35,6 +60,9 @@ function contextLength(model: AnyModel): number | undefined {
  */
 export function areModelItemPropsEqual(prev: ModelItemProps, next: ModelItemProps): boolean {
   if (prev.isSelected !== next.isSelected) return false
+  if (prev.isActive !== next.isActive) return false
+  if (prev.optionId !== next.optionId) return false
+  if (prev.onActivate !== next.onActivate) return false
   if (prev.deprecatedPast !== next.deprecatedPast) return false
   if (prev.onSelect !== next.onSelect) return false
   if (prev.onToggleFavorite !== next.onToggleFavorite) return false
@@ -155,9 +183,12 @@ function renderInlineMeta(model: AnyModel): React.ReactNode {
 
 export const ModelItem = React.memo(function ModelItem({
   model,
+  optionId,
+  isActive,
   isSelected,
   deprecatedPast: flaggedPast,
   onSelect,
+  onActivate,
   onToggleFavorite,
 }: ModelItemProps) {
   // The selector decides past or future with its own clock; the row only reads the flag.
@@ -167,10 +198,13 @@ export const ModelItem = React.memo(function ModelItem({
   const itemClass = cn(deprecatedPast && 'oms-deprecated', deprecatingFuture && 'oms-deprecating')
 
   return (
-    <CommandPrimitive.Item
-      value={model.id}
-      keywords={[model.name, model.provider, model.type].filter(Boolean)}
-      onSelect={() => onSelect(model.id)}
+    // The role is in optionAttributes. Keys are handled on the search input
+    // (aria-activedescendant), so the option itself takes no key events.
+    // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
+    <div
+      {...optionAttributes(optionId, model.id, isActive)}
+      onPointerMove={() => onActivate(model.id)}
+      onClick={() => onSelect(model.id)}
       className={itemClass || undefined}
     >
       <div className="oms-item-content">
@@ -215,6 +249,6 @@ export const ModelItem = React.memo(function ModelItem({
           <Star className={cn('oms-icon', model.is_favorite ? 'oms-star-filled' : 'oms-muted')} />
         </button>
       </div>
-    </CommandPrimitive.Item>
+    </div>
   )
 }, areModelItemPropsEqual)

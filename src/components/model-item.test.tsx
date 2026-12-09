@@ -1,7 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, cleanup } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { Command as CommandPrimitive } from 'cmdk'
 import { ModelItem, areModelItemPropsEqual } from './model-item'
 import { normalizeImageModel } from '../utils/normalizers'
 import type {
@@ -88,23 +87,21 @@ const upscaleModel: UpscaleModel = {
 // --- Helpers ---
 
 const defaultProps = {
+  optionId: 'list-o1',
+  isActive: false,
   isSelected: false,
   deprecatedPast: false,
   onSelect: vi.fn(),
+  onActivate: vi.fn(),
   onToggleFavorite: vi.fn(),
 }
 
-/**
- * Renders ModelItem inside a cmdk Command root (required since ModelItem
- * uses CommandPrimitive.Item internally).
- */
+/** Renders ModelItem (a `role="option"` row) inside a listbox. */
 function renderModelItem(props: Parameters<typeof ModelItem>[0]) {
   return render(
-    <CommandPrimitive>
-      <CommandPrimitive.List>
-        <ModelItem {...props} />
-      </CommandPrimitive.List>
-    </CommandPrimitive>,
+    <div role="listbox">
+      <ModelItem {...props} />
+    </div>,
   )
 }
 
@@ -359,13 +356,17 @@ describe('ModelItem', () => {
 
   describe('areModelItemPropsEqual', () => {
     const onSelect = vi.fn()
+    const onActivate = vi.fn()
     const onToggleFavorite = vi.fn()
 
     const baseProps = {
       model: textModel,
+      optionId: 'list-o1',
+      isActive: false,
       isSelected: false,
       deprecatedPast: false,
       onSelect,
+      onActivate,
       onToggleFavorite,
     }
 
@@ -394,6 +395,34 @@ describe('ModelItem', () => {
       expect(areModelItemPropsEqual(baseProps, next)).toBe(false)
     })
 
+    it('returns false when isActive, optionId or onActivate differs', () => {
+      expect(areModelItemPropsEqual(baseProps, { ...baseProps, isActive: true })).toBe(false)
+      expect(areModelItemPropsEqual(baseProps, { ...baseProps, optionId: 'list-o2' })).toBe(false)
+      expect(areModelItemPropsEqual(baseProps, { ...baseProps, onActivate: vi.fn() })).toBe(false)
+    })
+
+    it('renders an option with its id, state and styling hooks', () => {
+      renderModelItem({ ...defaultProps, model: textModel, isActive: true })
+      const option = screen.getByRole('option')
+      expect(option).toHaveAttribute('id', 'list-o1')
+      expect(option).toHaveAttribute('aria-selected', 'true')
+      for (const attr of ['data-oms-item', 'cmdk-item']) expect(option).toHaveAttribute(attr, '')
+      expect(option).toHaveAttribute('data-oms-value', 'text-model')
+      expect(option).toHaveAttribute('data-value', 'text-model')
+      expect(option).toHaveAttribute('data-selected', 'true')
+      expect(option).toHaveAttribute('data-disabled', 'false')
+    })
+
+    it('pointer move activates the row and a click selects it', async () => {
+      const onActivate = vi.fn()
+      const onSelect = vi.fn()
+      const user = userEvent.setup()
+      renderModelItem({ ...defaultProps, model: textModel, onActivate, onSelect })
+      await user.click(screen.getByRole('option'))
+      expect(onActivate).toHaveBeenCalledWith('text-model')
+      expect(onSelect).toHaveBeenCalledWith('text-model')
+    })
+
     it('returns false when onToggleFavorite differs', () => {
       const next = { ...baseProps, onToggleFavorite: vi.fn() }
       expect(areModelItemPropsEqual(baseProps, next)).toBe(false)
@@ -419,11 +448,9 @@ describe('ModelItem', () => {
       const { rerender } = renderModelItem({ ...defaultProps, model: textModel })
       expect(screen.getByText('128k')).toBeInTheDocument()
       rerender(
-        <CommandPrimitive>
-          <CommandPrimitive.List>
-            <ModelItem {...defaultProps} model={{ ...textModel, context_length: 64000 }} />
-          </CommandPrimitive.List>
-        </CommandPrimitive>,
+        <div role="listbox">
+          <ModelItem {...defaultProps} model={{ ...textModel, context_length: 64000 }} />
+        </div>,
       )
       expect(screen.getByText('64k')).toBeInTheDocument()
     })
@@ -551,8 +578,8 @@ describe('ModelItem', () => {
       // Focus the button and press Enter
       starBtn.focus()
       await user.keyboard('{Enter}')
-      // The keydown handler calls stopPropagation, which prevents the
-      // cmdk item's onSelect from firing. We verify the button received
+      // The keydown handler calls stopPropagation, which keeps the key from
+      // the list's handler. We verify the button received
       // the key event without error and didn't bubble to select the item.
       expect(defaultProps.onSelect).not.toHaveBeenCalled()
     })
@@ -570,7 +597,7 @@ describe('ModelItem', () => {
       starBtn.focus()
       await user.keyboard(' ')
       // Space on a button triggers click in browsers, so onToggleFavorite
-      // should fire, but the cmdk item onSelect should NOT fire because
+      // should fire, but the row's onSelect should NOT fire because
       // stopPropagation was called on keydown.
       expect(defaultProps.onSelect).not.toHaveBeenCalled()
     })

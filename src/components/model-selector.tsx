@@ -1,21 +1,21 @@
 'use client'
 
 import * as React from 'react'
-import { Command as CommandPrimitive, useCommandState } from 'cmdk'
 import * as PopoverPrimitive from '@radix-ui/react-popover'
 import type { AnyModel, ModelType, ModelTypeFilter } from '../types'
-import { buildSearchIndex, createModelFilter } from './model-search'
+import { buildSearchIndex, createModelFilter, rankRows } from './model-search'
 import { compareNewest } from './model-sort'
 import { useModels, type UseModelsProps } from '../hooks/use-models'
 import { useStableCallback } from '../hooks/use-stable-callback'
 import { cn, isDeprecated } from '../utils/helpers'
 import { rethrowUnlessMissingProcess } from '../utils/env'
-import { ModelItem } from './model-item'
+import { ModelList, SYSTEM_DEFAULT_VALUE, rowValue } from './model-list'
+import { assignOptionIndexes, optionId, safeDomId } from './list-ids'
+import { useListNavigation, type ListRow } from './use-list-navigation'
 import { PortalContainerContext } from './portal-context'
-import { Check, ChevronsUpDown, ChevronDown, Search, Loader2 } from './icons'
+import { ChevronsUpDown, ChevronDown, Search, Loader2 } from './icons'
 
-/** Sentinel value representing system default model selection */
-export const SYSTEM_DEFAULT_VALUE = 'system_default' as const
+export { SYSTEM_DEFAULT_VALUE }
 
 /** Shared default for `models` so an omitted prop keeps a stable identity across renders. */
 const EMPTY_MODELS: AnyModel[] = []
@@ -47,10 +47,14 @@ const defaultOnChange: (modelId: string, model: AnyModel | null) => void = (() =
 // --- Internal: aria-live announcer for search result count ---
 const ANNOUNCE_DEBOUNCE_MS = 300
 
-/** @internal Announces filtered result count to screen readers via aria-live. Must be rendered inside a CommandPrimitive. */
-function SearchResultAnnouncer() {
-  const search = useCommandState((state) => state.search)
-  const filteredCount = useCommandState((state) => state.filtered.count)
+/** @internal Announces the number of matching rows to screen readers via aria-live. */
+function SearchResultAnnouncer({
+  count: filteredCount,
+  search,
+}: {
+  count: number
+  search: string
+}) {
   const [announcement, setAnnouncement] = React.useState('')
 
   React.useEffect(() => {
@@ -78,24 +82,6 @@ function SearchResultAnnouncer() {
       {announcement}
     </div>
   )
-}
-
-/**
- * @internal cmdk's root key handler acts on Enter, Arrow, Home and End for every
- * descendant, so a keypress on the sort button or the filter controls would
- * select or move the highlighted row. Stopping propagation keeps those keys with
- * the focused control. It never calls preventDefault, so Enter still clicks it.
- */
-function stopListKeys(e: React.KeyboardEvent): void {
-  if (
-    e.key === 'Enter' ||
-    e.key === 'ArrowUp' ||
-    e.key === 'ArrowDown' ||
-    e.key === 'Home' ||
-    e.key === 'End'
-  ) {
-    e.stopPropagation()
-  }
 }
 
 /** @internal Chip + inline menu used by ModelSelector to filter by type. */
@@ -158,7 +144,6 @@ function TypeFilterChip({
         aria-haspopup="menu"
         aria-expanded={menuOpen}
         onClick={() => setMenuOpen((o) => !o)}
-        onKeyDown={stopListKeys}
         className="oms-typefilter-btn"
       >
         <span className="oms-text-xxs oms-typefilter-label">{shortLabel}</span>
@@ -179,7 +164,6 @@ function TypeFilterChip({
             role="menuitemradio"
             aria-checked={value === null}
             onClick={() => handleSelect(null)}
-            onKeyDown={stopListKeys}
             className="oms-typefilter-menuitem"
           >
             All types
@@ -191,7 +175,6 @@ function TypeFilterChip({
               role="menuitemradio"
               aria-checked={value === t}
               onClick={() => handleSelect(t)}
-              onKeyDown={stopListKeys}
               className="oms-typefilter-menuitem"
             >
               {typeFilterLabel(t)}
@@ -199,6 +182,141 @@ function TypeFilterChip({
           ))}
         </div>
       )}
+    </div>
+  )
+}
+
+const SYSTEM_ROW: ListRow = { kind: 'system' }
+
+/** The value a row is scored by, trimmed as cmdk trimmed item values. */
+const scoreValue = (row: ListRow): string => rowValue(row).trim()
+
+/** The keywords a row is scored with: name, provider and type (none for the system row). */
+const keywordsOf = (row: ListRow): string[] =>
+  row.kind === 'system'
+    ? []
+    : [row.model.name, row.model.provider, row.model.type]
+        .filter(Boolean)
+        .map((k) => String(k).trim())
+
+interface SearchPanelProps {
+  /** Each row value's catalog position, for option ids (see `list-ids.ts`). */
+  optionIndexes: ReadonlyMap<string, number>
+  showSystemDefault: boolean
+  favorites: AnyModel[]
+  otherModels: AnyModel[]
+  filter: (value: string, search: string, keywords?: string[]) => number
+  value?: string
+  pastIds: Set<string>
+  onSelect: (id: string) => void
+  onToggleFavorite: (id: string) => void
+  /** False while loading or after an error, which show their own state instead. */
+  canShowEmpty: boolean
+  portalContainer?: HTMLElement | null
+  /** Controls after the search input (sort, type filter). */
+  toolbar: React.ReactNode
+  /** Loading and error states, shown inside the listbox. */
+  children?: React.ReactNode
+}
+
+/**
+ * @internal The popover body: the search input, the announcer and the list.
+ * It mounts with the popover content, so each open starts with an empty search
+ * and the first row active.
+ */
+function SearchPanel({
+  optionIndexes,
+  showSystemDefault,
+  favorites,
+  otherModels,
+  filter,
+  value,
+  pastIds,
+  onSelect,
+  onToggleFavorite,
+  canShowEmpty,
+  portalContainer,
+  toolbar,
+  children,
+}: SearchPanelProps) {
+  const [search, setSearch] = React.useState('')
+  const listId = `oms-${safeDomId(React.useId())}-list`
+
+  // The unsearched rows, by group.
+  const groups = React.useMemo<ListRow[][]>(
+    () => [
+      showSystemDefault ? [SYSTEM_ROW] : [],
+      favorites.map((model) => ({ kind: 'model', model, group: 'favorites' }) as const),
+      otherModels.map((model) => ({ kind: 'model', model, group: 'all' }) as const),
+    ],
+    [showSystemDefault, favorites, otherModels],
+  )
+  // Each group is ranked on its own, so groups never reorder.
+  const rows = React.useMemo(
+    () => groups.flatMap((group) => rankRows(group, search, filter, scoreValue, keywordsOf)),
+    [groups, search, filter],
+  )
+
+  const nav = useListNavigation(rows, {
+    search,
+    valueOf: rowValue,
+    onSelect: (row) => onSelect(rowValue(row)),
+  })
+  const activeId =
+    nav.activeValue === null
+      ? undefined
+      : optionId(listId, optionIndexes.get(nav.activeValue) ?? -1)
+
+  return (
+    <div className="oms-command" data-oms-root="" cmdk-root="">
+      <div className="oms-search-container">
+        <Search className="oms-icon oms-muted oms-search-icon" />
+        {/* Combobox pattern focuses the search field when the popover
+            opens so typing filters immediately. */}
+        <input
+          data-oms-input=""
+          cmdk-input=""
+          type="text"
+          role="combobox"
+          aria-label="Search models"
+          aria-expanded="true"
+          aria-autocomplete="list"
+          aria-controls={listId}
+          aria-activedescendant={activeId}
+          autoComplete="off"
+          autoCorrect="off"
+          spellCheck={false}
+          autoFocus
+          placeholder="Search models..."
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          onKeyDown={nav.onKeyDown}
+        />
+        {toolbar}
+      </div>
+
+      <SearchResultAnnouncer count={rows.length} search={search} />
+
+      {/* Row tooltips portal into the same container as the popover. */}
+      <PortalContainerContext.Provider value={portalContainer ?? null}>
+        <ModelList
+          id={listId}
+          rows={rows}
+          optionIndexes={optionIndexes}
+          activeIndex={nav.activeIndex}
+          setActiveValue={nav.setActiveValue}
+          onKeyDown={nav.onKeyDown}
+          value={value}
+          pastIds={pastIds}
+          onSelect={onSelect}
+          onToggleFavorite={onToggleFavorite}
+          emptyText="No model found."
+          showEmpty={canShowEmpty && rows.length === 0}
+          showSeparator={showSystemDefault && search === ''}
+        >
+          {children}
+        </ModelList>
+      </PortalContainerContext.Provider>
     </div>
   )
 }
@@ -521,7 +639,11 @@ export const ModelSelector = React.forwardRef<HTMLDivElement, ModelSelectorProps
     // Pre-filter catalog: merged + favorites-overlaid + deprecation-filtered +
     // sorted + deprecated-last. The in-menu type filter applies AFTER this, so
     // the filter menu's options are derived from the full pre-filter catalog.
-    const { list: preFilterModels, pastIds } = React.useMemo(() => {
+    const {
+      list: preFilterModels,
+      pastIds,
+      optionIndexes,
+    } = React.useMemo(() => {
       const map = new Map<string, AnyModel>()
 
       // Merge provided models and fetched models, dedupe by ID
@@ -537,6 +659,10 @@ export const ModelSelector = React.forwardRef<HTMLDivElement, ModelSelectorProps
           }
         })
       }
+
+      // Option ids: positions in the merged catalog, before sorting, the
+      // favourites split and filtering, so those keep every row's id.
+      const optionIndexes = assignOptionIndexes([SYSTEM_DEFAULT_VALUE, ...map.keys()])
 
       let list = Array.from(map.values())
 
@@ -575,7 +701,7 @@ export const ModelSelector = React.forwardRef<HTMLDivElement, ModelSelectorProps
         }
       }
 
-      return { list: [...nonDeprecated, ...deprecated], pastIds }
+      return { list: [...nonDeprecated, ...deprecated], pastIds, optionIndexes }
     }, [
       models,
       fetchedModels,
@@ -705,111 +831,56 @@ export const ModelSelector = React.forwardRef<HTMLDivElement, ModelSelectorProps
               side={side}
               sideOffset={4}
             >
-              <CommandPrimitive className="oms-command" filter={modelFilter} label="Search models">
-                <div className="oms-search-container">
-                  <Search className="oms-icon oms-muted oms-search-icon" />
-                  {/* Combobox pattern focuses the search field when the popover
-                          opens so typing filters immediately. */}
-                  <CommandPrimitive.Input placeholder="Search models..." autoFocus />
+              <SearchPanel
+                optionIndexes={optionIndexes}
+                showSystemDefault={showSystemDefault}
+                favorites={favorites}
+                otherModels={otherModels}
+                filter={modelFilter}
+                value={value}
+                pastIds={pastIds}
+                onSelect={handleModelSelect}
+                onToggleFavorite={handleToggleFavorite}
+                canShowEmpty={!loading && !error}
+                portalContainer={portalContainer}
+                toolbar={
+                  <>
+                    <button
+                      // aria-label describes the CURRENT state so screen readers
+                      // announce what the user just toggled to, not the next action.
+                      aria-label={sortOrder === 'name' ? 'Sort: name (A–Z)' : 'Sort: newest first'}
+                      aria-pressed={sortOrder === 'created'}
+                      onClick={() => handleSortChange(sortOrder === 'name' ? 'created' : 'name')}
+                      className="oms-sort-btn"
+                    >
+                      <span className="oms-text-xxs oms-sort-label">
+                        {sortOrder === 'name' ? 'AZ' : 'New'}
+                      </span>
+                      <ChevronDown className="oms-icon oms-icon-xs" />
+                    </button>
 
-                  <button
-                    // aria-label describes the CURRENT state so screen readers
-                    // announce what the user just toggled to, not the next action.
-                    aria-label={sortOrder === 'name' ? 'Sort: name (A–Z)' : 'Sort: newest first'}
-                    aria-pressed={sortOrder === 'created'}
-                    onClick={() => handleSortChange(sortOrder === 'name' ? 'created' : 'name')}
-                    onKeyDown={stopListKeys}
-                    className="oms-sort-btn"
-                  >
-                    <span className="oms-text-xxs oms-sort-label">
-                      {sortOrder === 'name' ? 'AZ' : 'New'}
-                    </span>
-                    <ChevronDown className="oms-icon oms-icon-xs" />
-                  </button>
-
-                  {typeFilterVisible && (
-                    <TypeFilterChip
-                      value={typeFilter}
-                      availableTypes={availableTypes}
-                      onChange={setTypeFilter}
-                    />
-                  )}
-                </div>
-
-                <SearchResultAnnouncer />
-
-                {/* Row tooltips portal into the same container as the popover. */}
-                <PortalContainerContext.Provider value={portalContainer ?? null}>
-                  <CommandPrimitive.List>
-                    {loading && (
-                      <div role="status" aria-live="polite" className="oms-loading-state">
-                        <Loader2 className="oms-icon oms-spin" /> Loading...
-                      </div>
+                    {typeFilterVisible && (
+                      <TypeFilterChip
+                        value={typeFilter}
+                        availableTypes={availableTypes}
+                        onChange={setTypeFilter}
+                      />
                     )}
+                  </>
+                }
+              >
+                {loading && (
+                  <div role="status" aria-live="polite" className="oms-loading-state">
+                    <Loader2 className="oms-icon oms-spin" /> Loading...
+                  </div>
+                )}
 
-                    {error && (
-                      <div role="alert" className="oms-error-state">
-                        Error: {error.message}
-                      </div>
-                    )}
-
-                    {!loading && !error && (
-                      <CommandPrimitive.Empty className="oms-empty-state">
-                        No model found.
-                      </CommandPrimitive.Empty>
-                    )}
-
-                    {showSystemDefault && (
-                      <CommandPrimitive.Group>
-                        <CommandPrimitive.Item
-                          value={SYSTEM_DEFAULT_VALUE}
-                          onSelect={() => handleModelSelect(SYSTEM_DEFAULT_VALUE)}
-                        >
-                          <div className="oms-item-content">
-                            <div className="oms-item-left">
-                              <Check
-                                className="oms-icon"
-                                style={{ opacity: value === SYSTEM_DEFAULT_VALUE ? 1 : 0 }}
-                              />
-                              <span>Use System Default</span>
-                            </div>
-                          </div>
-                        </CommandPrimitive.Item>
-                      </CommandPrimitive.Group>
-                    )}
-
-                    {showSystemDefault && <CommandPrimitive.Separator />}
-
-                    {favorites.length > 0 && (
-                      <CommandPrimitive.Group heading="Favorites">
-                        {favorites.map((model) => (
-                          <ModelItem
-                            key={model.id}
-                            model={model}
-                            isSelected={value === model.id}
-                            deprecatedPast={pastIds.has(model.id)}
-                            onSelect={handleModelSelect}
-                            onToggleFavorite={handleToggleFavorite}
-                          />
-                        ))}
-                      </CommandPrimitive.Group>
-                    )}
-
-                    <CommandPrimitive.Group heading="All Models">
-                      {otherModels.map((model) => (
-                        <ModelItem
-                          key={model.id}
-                          model={model}
-                          isSelected={value === model.id}
-                          deprecatedPast={pastIds.has(model.id)}
-                          onSelect={handleModelSelect}
-                          onToggleFavorite={handleToggleFavorite}
-                        />
-                      ))}
-                    </CommandPrimitive.Group>
-                  </CommandPrimitive.List>
-                </PortalContainerContext.Provider>
-              </CommandPrimitive>
+                {error && (
+                  <div role="alert" className="oms-error-state">
+                    Error: {error.message}
+                  </div>
+                )}
+              </SearchPanel>
             </PopoverPrimitive.Content>
           </PopoverPrimitive.Portal>
         </PopoverPrimitive.Root>

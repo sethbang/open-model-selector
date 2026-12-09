@@ -1,6 +1,6 @@
 import * as React from 'react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, waitFor, cleanup } from '@testing-library/react'
+import { render, screen, waitFor, cleanup, within } from '@testing-library/react'
 import { renderToString } from 'react-dom/server'
 import userEvent from '@testing-library/user-event'
 import { ModelSelector, SYSTEM_DEFAULT_VALUE } from './model-selector'
@@ -876,6 +876,27 @@ describe('ModelSelector', () => {
         const html = renderToString(<ModelSelector models={[]} />)
         expect(typeof html).toBe('string')
       }).not.toThrow()
+    })
+  })
+
+  describe('Option ids', () => {
+    it('starring a row or toggling the sort keeps every option id, so rows do not re-render', async () => {
+      const user = userEvent.setup()
+      render(<ModelSelector models={mockModels} onChange={vi.fn()} storageKey="oms-ids-test" />)
+      await user.click(screen.getByRole('combobox'))
+      const idsByValue = () =>
+        new Map(
+          screen.getAllByRole('option').map((o) => [o.getAttribute('data-value'), o.id] as const),
+        )
+      const before = idsByValue()
+      const options = screen.getAllByRole('option')
+      const last = options[options.length - 1]
+      await user.click(within(last).getByRole('button', { name: 'Add to favorites' }))
+      expect(screen.getByRole('group', { name: 'Favorites' })).toBeInTheDocument()
+      expect(idsByValue()).toEqual(before)
+      await user.click(screen.getByRole('button', { name: 'Sort: name (A–Z)' }))
+      expect(idsByValue()).toEqual(before)
+      localStorage.removeItem('oms-ids-test')
     })
   })
 

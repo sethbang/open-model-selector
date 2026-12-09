@@ -7,6 +7,8 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.6.0] — 2026-12-12
+
 ### Fixed
 
 - **A non-JSON response body gives a fixed error.** A 200 response whose body is not JSON now sets `error.message` to `Invalid response: the body is not JSON` instead of the browser's parse error, which could quote the start of the body. The original error is logged with `console.warn` in development only.
@@ -52,7 +54,10 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Performance
 
-- **Windowing makes long lists open and filter faster than rendering every row.** Measured in the repo's perf harness (React 19 profiling build, medians of 5 runs, 4× CPU throttle) against the 0.6.0 listbox with every row rendered: opening 3,000 models takes 82 ms instead of 1,076 ms, with 349 DOM nodes instead of 49,440, and typing a search takes 70 ms per key instead of 277 ms. At 1,000 models, opening takes 86 ms instead of 399 ms. These figures are not a comparison with 0.5.0.
+- **Long lists open and filter much faster than in 0.5.0.** Only the rows near the view are mounted once a list passes 100 rows. Measured in the repo's perf harness (Chromium, React 19.3.1 profiling build, 4× CPU throttle, medians; 0.5.0 built from its `v0.5.0` tag in the same harness):
+  - Opening 3,000 models takes 63 ms instead of 2,175 ms, with 349 DOM nodes instead of 49,442.
+  - Typing a search over 3,000 models takes 81 ms per key instead of 731 ms.
+  - Opening 1,000 models takes 51 ms instead of 841 ms, and 300 models 43 ms instead of 293 ms.
 
 ## [0.5.0] — 2026-12-08
 
@@ -305,7 +310,8 @@ Initial release of `open-model-selector`.
   - **Normalizer**: `ModelNormalizer`, `ResponseExtractor`
 - **Dual CJS/ESM output** — built with tsup, sourcemaps and `.d.ts` included
 
-[Unreleased]: https://github.com/sethbang/open-model-selector/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/sethbang/open-model-selector/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/sethbang/open-model-selector/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/sethbang/open-model-selector/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/sethbang/open-model-selector/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/sethbang/open-model-selector/compare/v0.3.0...v0.3.1

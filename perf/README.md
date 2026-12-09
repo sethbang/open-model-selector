@@ -9,6 +9,7 @@ npm run perf:data     # generate perf/results/data-<n>[-nodesc].json from test-f
 npm run perf:build    # vite build of the harness page, once per variant
 npm run perf:guard    # 5 iterations, n = 300,1000,3000, no CPU throttle, self-checks + count gates
 npm run perf:baseline -- --iterations 5   # re-record perf/budgets.json (React 19 only)
+npm run perf:correctness -- --browser chromium   # scroll-correctness check (chromium|webkit|firefox)
 node perf/runner/run.mjs --mode profile --throttle 4 --iterations 5   # local tuning, both variants
 node --test perf/runner/gate.test.mjs     # gate unit tests
 npx tsc -p perf       # typecheck the harness page (the root tsconfig excludes perf/)
@@ -21,6 +22,24 @@ datasets, and the built pages `harness-full/` and `harness-noTooltip/`. Rebuild 
 change: the runner serves whatever was last built, and `env.harnessBuiltAt` records when that was.
 
 Playwright's Chromium must be installed (`npx playwright install chromium`).
+
+## Scroll correctness (`perf/runner/correctness.mjs`)
+
+`npm run perf:correctness -- --browser chromium|webkit|firefox` checks, in a real browser, that
+keyboard scrolling keeps the active option fully visible in the windowed list. It needs
+`npm run perf:data && npm run perf:build` first and drives the same harness page. At n = 300, 1000
+and 3000 it runs three cases: no consumer CSS, a consumer restyle of row padding to `14px 12px`
+(raised specificity, as in `src/components/list-keyboard.stories.tsx`; the check asserts the
+computed padding is 14 px first), and a popover width change from 320 to 480 px after open. Each
+case presses End, Home and End, then ArrowUp 40 times from the end. Every step must leave the
+expected option active (End is the last row, Home the system-default row, both derived from the
+mounted catalog through `window.__perf.catalog()`, never from the windowed DOM), resolve
+`aria-activedescendant`, and keep the option inside the listbox rect (0.5 px tolerance). It prints
+a table and exits non-zero on any failure.
+
+CI runs Chromium after the perf guard (`.github/workflows/perf.yml`). WebKit and Firefox are run by
+hand before each release (`npx playwright install webkit firefox`, then the command with
+`--browser webkit` and `--browser firefox`); a failure there blocks the release.
 
 ## How it works
 

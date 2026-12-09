@@ -64,6 +64,7 @@
     "check:migration": "node scripts/check-migration-snippets.mjs MIGRATION.md",
     "prepare": "node -e \"import('husky').then((m) => { const r = m.default(); if (r) console.log(r) }, () => {})\"",
     "perf:build": "node perf/harness/build.mjs",
+    "perf:correctness": "node perf/runner/correctness.mjs",
     "perf:guard": "node perf/runner/run.mjs --mode guard",
     "perf:data": "node perf/data/make-dataset.mjs",
     "perf:baseline": "node perf/runner/run.mjs --mode baseline",

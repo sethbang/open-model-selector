@@ -642,6 +642,25 @@ function ThemedPicker({ models }: { models: AnyModel[] }) {
 
 **Long lists:** model rows use `content-visibility: auto`, so rows outside the visible list skip style, layout and paint until they scroll into view, which cuts the time to open a list of 1,000–3,000 models by roughly 35–50% (Chrome/Edge 85+, Firefox 125+, Safari 18+). Browsers without support simply render every row. If your app needs every row rendered (for example, to measure rows from script), opt out with `.oms-popover-content [cmdk-item][cmdk-item] { content-visibility: visible; }`. If you restyle rows (fonts or padding), set `contain-intrinsic-size` on the same selector so the off-screen placeholder matches your row height. The popover is portaled out of `.oms-reset` (to `<body>` or your `portalContainer`), so don't prefix the selector with `.oms-reset`.
 
+#### Styling hooks
+
+Every element of the list carries a `data-oms-*` hook. Target these in your own CSS. Each element also still carries the `cmdk-*` attribute it had when the list was built on cmdk. Those are deprecated aliases and are removed in 0.7.0.
+
+| Element              | Use                        | Deprecated alias (removed in 0.7.0) |
+| -------------------- | -------------------------- | ----------------------------------- |
+| Root                 | `[data-oms-root]`          | `[cmdk-root]`                       |
+| Search input         | `[data-oms-input]`         | `[cmdk-input]`                      |
+| Scroll list          | `[data-oms-list]`          | `[cmdk-list]`                       |
+| Group                | `[data-oms-group]`         | `[cmdk-group]`                      |
+| Group heading        | `[data-oms-group-heading]` | `[cmdk-group-heading]`              |
+| Group items          | `[data-oms-group-items]`   | `[cmdk-group-items]`                |
+| Separator            | `[data-oms-separator]`     | `[cmdk-separator]`                  |
+| Empty state          | `[data-oms-empty]`         | `[cmdk-empty]`                      |
+| Row                  | `[data-oms-item]`          | `[cmdk-item]`                       |
+| Row value (model id) | `[data-oms-value]`         | `[data-value]`                      |
+
+`data-selected` (`"true"` or `"false"`) and `data-disabled` are not deprecated. Both hook sets match the same elements, so existing selectors keep working until 0.7.0. Move them to the `data-oms-*` names before then.
+
 ### Format Utilities
 
 The `open-model-selector/utils` entry point exports format utilities without the `"use client"` directive, making them safe for React Server Components:

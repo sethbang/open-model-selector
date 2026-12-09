@@ -324,7 +324,7 @@ describe('styles.css forced-colors support', () => {
       .at(-1)
 
   it('a forced-colors block outlines the selected row and borders pills and the popover', () => {
-    const selectedRow = ".oms-popover-content [cmdk-item][data-selected='true']"
+    const selectedRow = ".oms-popover-content [data-oms-item][data-selected='true']"
     expect(valueOf(selectedRow, 'outline')).toBe('2px solid Highlight')
     expect(valueOf(selectedRow, 'outline-offset')).toBe('-2px')
     expect(valueOf('.oms-star-filled', 'fill')).toBe('CanvasText')
@@ -363,5 +363,12 @@ describe('styles.css tooltip spacing', () => {
     // keep the browser's margins on top of the flex gap.
     expect(marginOf('.oms-hover-content .oms-tooltip-title')).toBe('0')
     expect(marginOf('.oms-hover-content p')).toBe('0')
+  })
+})
+
+describe('styles.css list hooks', () => {
+  it('library CSS uses no cmdk selectors', () => {
+    expect(css).not.toContain('[cmdk-')
+    expect(css).not.toContain('[data-value')
   })
 })

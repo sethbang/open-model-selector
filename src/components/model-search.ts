@@ -1,4 +1,4 @@
-import { defaultFilter } from 'cmdk'
+import { commandScore } from './command-score'
 import type { AnyModel } from '../types'
 
 /**
@@ -18,8 +18,8 @@ export function buildSearchIndex(models: readonly AnyModel[]): Map<string, strin
 }
 
 /**
- * Creates the filter passed to cmdk. Scores fall into disjoint bands:
- * - short-field fuzzy match (id plus keywords): `1 + defaultFilter(...)`, in (1, 2]
+ * Creates the row filter. Scores fall into disjoint bands:
+ * - short-field fuzzy match (id plus keywords): `1 + commandScore(...)`, in (1, 2]
  * - every search word is a substring of the model's full text (including the
  *   description): `0.5`
  * - otherwise `0`
@@ -31,7 +31,7 @@ export function buildSearchIndex(models: readonly AnyModel[]): Map<string, strin
 export function createModelFilter(
   index: ReadonlyMap<string, string>,
 ): (value: string, search: string, keywords?: string[]) => number {
-  // cmdk calls the filter once per item with the same search; split it once per keystroke.
+  // The filter is called once per row with the same search; split it once per keystroke.
   let lastSearch: string | undefined
   let words: string[] = []
   return (value, search, keywords) => {
@@ -41,7 +41,7 @@ export function createModelFilter(
     }
     if (words.length === 0) return 1
 
-    const fuzzy = defaultFilter(value, search, keywords)
+    const fuzzy = commandScore(value, search, keywords)
     if (fuzzy > 0) return 1 + fuzzy
 
     const text = index.get(value)
@@ -51,4 +51,29 @@ export function createModelFilter(
     }
     return 0.5
   }
+}
+
+/**
+ * Keeps the rows whose `filter` score is above 0 and orders them by score,
+ * highest first. Rows with equal scores keep their input order. An empty search
+ * returns `rows` unchanged; a whitespace-only search is scored like any other.
+ *
+ * Generic over the row so the system-default row (value `system_default`, no
+ * keywords) ranks with the same rule as model rows.
+ */
+export function rankRows<T>(
+  rows: readonly T[],
+  search: string,
+  filter: (value: string, search: string, keywords?: string[]) => number,
+  valueOf: (row: T) => string,
+  keywordsOf: (row: T) => string[],
+): T[] {
+  if (search === '') return rows as T[]
+  const scored: { row: T; score: number; position: number }[] = []
+  rows.forEach((row, position) => {
+    const score = filter(valueOf(row), search, keywordsOf(row))
+    if (score > 0) scored.push({ row, score, position })
+  })
+  scored.sort((a, b) => b.score - a.score || a.position - b.position)
+  return scored.map((s) => s.row)
 }

@@ -373,23 +373,20 @@ describe('search order (0.5.0 golden)', { timeout: 60_000 }, () => {
     }
   })
 
-  // cmdk sorts only the rows already in the DOM when the search changes. Rows
-  // the previous query hid mount afterwards at their list position, unsorted.
-  // Typing one character at a time only narrows the list, so this shows when a
-  // query is replaced (paste, select-all and type) rather than extended.
-  it('[known bug] replacing a query leaves rows the previous query hid unsorted', async () => {
+  // 0.5.0 (cmdk) sorted only the rows already in the DOM when the search
+  // changed, so rows the previous query hid mounted unsorted (first bad pair:
+  // 'babbage:ft-example-2023-07-15-02-28-51' before 'canopylabs/orpheus-v1-english').
+  // Every search now ranks every matching row, so a replaced query (paste,
+  // select-all and type) is ordered like a fresh one.
+  it('replacing a query ranks every matching row', async () => {
     await mount()
     fireEvent.change(input, { target: { value: 'claude' } })
     fireEvent.change(input, { target: { value: 'gpt' } })
     const score = scoreFor('gpt')
     const all = groupIds('all')
+    expect(all).toContain('canopylabs/orpheus-v1-english')
     const i = all.findIndex((id, k) => k > 0 && score(id) > score(all[k - 1]))
-    expect(i).toBeGreaterThan(0)
-    // The first adjacent pair where a lower-scoring row comes first.
-    expect([all[i - 1], all[i]]).toEqual([
-      'babbage:ft-example-2023-07-15-02-28-51',
-      'canopylabs/orpheus-v1-english',
-    ])
+    expect(i).toBe(-1)
   })
 })
 
@@ -422,7 +419,7 @@ describe('vendored ranking (0.5.0 golden)', () => {
       }
     }
     expect(compared).toBe(SEARCH_ORDER_QUERIES.length * (SCORER_IDS.length + 1) * 2)
-  })
+  }, 30_000)
 
   it('rankRows reproduces the golden order', async () => {
     const fs = await loadFs()

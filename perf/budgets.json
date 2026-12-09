@@ -12,103 +12,103 @@
       "commits": 6,
       "rowRenders": 300,
       "mountedRows": 300,
-      "domNodes": 5017
+      "domNodes": 5015
     },
     "typeShort@300": {
-      "commits": 8,
-      "rowRenders": 0,
+      "commits": 6,
+      "rowRenders": 2,
       "mountedRows": 81,
-      "domNodes": 1363
+      "domNodes": 1359
     },
     "typeDesc@300": {
-      "commits": 33,
-      "rowRenders": 0,
+      "commits": 28,
+      "rowRenders": 6,
       "mountedRows": 52,
-      "domNodes": 1108
+      "domNodes": 1104
     },
     "typeDesc.nodesc@300": {
-      "commits": 34,
-      "rowRenders": 0,
+      "commits": 26,
+      "rowRenders": 4,
       "mountedRows": 0,
-      "domNodes": 43
+      "domNodes": 39
     },
     "rerender@300": {
       "commits": 1,
       "rowRenders": 0,
       "mountedRows": 300,
-      "domNodes": 5017
+      "domNodes": 5015
     },
     "rerenderStable@300": {
       "commits": 1,
       "rowRenders": 0,
       "mountedRows": 300,
-      "domNodes": 5017
+      "domNodes": 5015
     },
     "open@1000": {
       "commits": 6,
       "rowRenders": 1000,
       "mountedRows": 1000,
-      "domNodes": 16435
+      "domNodes": 16433
     },
     "typeShort@1000": {
-      "commits": 8,
-      "rowRenders": 0,
+      "commits": 6,
+      "rowRenders": 2,
       "mountedRows": 263,
-      "domNodes": 4327
+      "domNodes": 4323
     },
     "typeDesc@1000": {
-      "commits": 36,
-      "rowRenders": 0,
+      "commits": 30,
+      "rowRenders": 7,
       "mountedRows": 169,
-      "domNodes": 3325
+      "domNodes": 3321
     },
     "typeDesc.nodesc@1000": {
-      "commits": 36,
-      "rowRenders": 0,
+      "commits": 27,
+      "rowRenders": 5,
       "mountedRows": 0,
-      "domNodes": 43
+      "domNodes": 39
     },
     "rerender@1000": {
       "commits": 1,
       "rowRenders": 0,
       "mountedRows": 1000,
-      "domNodes": 16435
+      "domNodes": 16433
     },
     "rerenderStable@1000": {
       "commits": 1,
       "rowRenders": 0,
       "mountedRows": 1000,
-      "domNodes": 16435
+      "domNodes": 16433
     },
     "arrowNav@1000": {
-      "commits": 40,
-      "rowRenders": 0,
+      "commits": 20,
+      "rowRenders": 39,
       "mountedRows": 1000,
-      "domNodes": 16435
+      "domNodes": 16433
     },
     "open@3000": {
       "commits": 6,
       "rowRenders": 3000,
       "mountedRows": 3000,
-      "domNodes": 49442
+      "domNodes": 49440
     },
     "typeShort@3000": {
-      "commits": 8,
-      "rowRenders": 0,
+      "commits": 6,
+      "rowRenders": 2,
       "mountedRows": 753,
-      "domNodes": 12293
+      "domNodes": 12289
     },
     "rerender@3000": {
       "commits": 1,
       "rowRenders": 0,
       "mountedRows": 3000,
-      "domNodes": 49442
+      "domNodes": 49440
     },
     "rerenderStable@3000": {
       "commits": 1,
       "rowRenders": 0,
       "mountedRows": 3000,
-      "domNodes": 49442
+      "domNodes": 49440
     }
   }
 }

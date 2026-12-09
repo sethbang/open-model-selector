@@ -165,10 +165,10 @@ export const KeysKeepActiveInView: Story = {
     // The popover takes the trigger's width (the 320px wrapper).
     const popover = getListbox().closest<HTMLElement>('.oms-popover-content')!
     await expect(Math.abs(popover.getBoundingClientRect().width - POPOVER_WIDTH)).toBeLessThan(1)
-    // [known bug] As in jsdom (list-keyboard.test.tsx): the first row is active on
-    // open but the input's aria-activedescendant stays unset until it moves.
+    // As in jsdom (list-keyboard.test.tsx): the first row is active on open and
+    // the input's aria-activedescendant names it.
     await expect(activeOption().dataset.value).toBe(FIRST_VALUE)
-    await expect(getInput().getAttribute('aria-activedescendant')).toBeNull()
+    await expect(getInput().getAttribute('aria-activedescendant')).toBe(activeOption().id)
     await checkKeepsActiveInView()
   },
 }

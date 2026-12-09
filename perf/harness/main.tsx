@@ -40,6 +40,12 @@ export interface PerfApi {
   snapshot(): PerfSnapshot
   /** Rendered model rows: `[role=option]` other than the system-default item. */
   countRows(): number
+  /**
+   * The mounted catalog as the component receives it (normalized, input order),
+   * for the scroll-correctness check to derive the expected first and last row
+   * without reading the windowed DOM. Empty when nothing is mounted.
+   */
+  catalog(): { id: string; name: string; deprecationDate: string | null }[]
   readonly profilingActive: boolean
   readonly variant: Variant
   readonly react: string
@@ -178,6 +184,13 @@ const api: PerfApi = {
     rowRenders = 0
   },
   countRows: countMatchingRows,
+  catalog() {
+    return (current?.models ?? []).map((m) => ({
+      id: m.id,
+      name: m.name,
+      deprecationDate: m.deprecation?.date ?? null,
+    }))
+  },
   snapshot() {
     return {
       commits,

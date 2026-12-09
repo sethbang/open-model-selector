@@ -71,6 +71,11 @@ jobs:
         # differs between iterations, so 1 would skip that determinism check.
         run: npm run perf:guard -- --iterations 2
 
+      - name: Scroll correctness (Chromium)
+        # Keyboard scrolling keeps the active option fully visible in the
+        # windowed list. WebKit and Firefox are run by hand before each release.
+        run: npm run perf:correctness -- --browser chromium
+
       - name: Upload results
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

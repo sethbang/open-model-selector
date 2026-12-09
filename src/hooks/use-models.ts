@@ -136,7 +136,20 @@ export function useModels(props: UseModelsProps): UseModelsResult {
           throw new Error(`Failed to load models (HTTP ${response.status})`)
         }
 
-        const json: unknown = await response.json()
+        let json: unknown
+        try {
+          json = await response.json()
+        } catch (parseError) {
+          // Fixed text: the engine's parse error can quote the start of the body.
+          try {
+            if (process.env.NODE_ENV !== 'production') {
+              console.warn('[open-model-selector] the response body is not JSON.', parseError)
+            }
+          } catch (guardError) {
+            rethrowUnlessMissingProcess(guardError)
+          }
+          throw new Error('Invalid response: the body is not JSON')
+        }
 
         if (!json || (typeof json !== 'object' && !Array.isArray(json))) {
           throw new Error('Invalid response: expected JSON object or array')

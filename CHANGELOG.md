@@ -7,6 +7,11 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **A non-JSON response body gives a fixed error.** A 200 response whose body is not JSON now sets `error.message` to `Invalid response: the body is not JSON` instead of the browser's parse error, which could quote the start of the body. The original error is logged with `console.warn` in development only.
+- **`check:esm` covers the `useModels` warnings.** The check now fails when any dev warning string sits outside the `NODE_ENV` guard.
+
 ## [0.5.0] — 2026-12-08
 
 Upgrading from 0.4.x? Read [MIGRATION.md](MIGRATION.md). It has one section per behaviour change below, with a check to run and the fix to apply.

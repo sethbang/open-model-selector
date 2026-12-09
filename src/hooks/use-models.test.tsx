@@ -601,6 +601,24 @@ describe('useModels', () => {
     expect(result.current.models).toEqual([])
   })
 
+  it('a 200 response with a non-JSON body errors with a fixed message', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const fetcher = vi.fn(async () => new Response('<html>secret</html>', { status: 200 }))
+
+    const { result } = renderHook(() =>
+      useModels({ baseUrl: 'https://api.example.com/v1', fetcher }),
+    )
+
+    await waitFor(() => {
+      expect(result.current.loading).toBe(false)
+    })
+
+    expect(result.current.error!.message).toBe('Invalid response: the body is not JSON')
+    expect(result.current.error!.message).not.toContain('secret')
+    expect(result.current.models).toEqual([])
+    warn.mockRestore()
+  })
+
   // 24. Normalization failure for individual models
   it('skips models that fail normalization and warns in dev mode', async () => {
     const fetcher = createFetchMock(mockApiResponse.data)

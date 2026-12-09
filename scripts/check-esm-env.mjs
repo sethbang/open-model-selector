@@ -14,6 +14,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import vm from 'node:vm'
 import { fileURLToPath } from 'node:url'
+import { findUnguardedWarnings } from './esm-guard.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const dist = path.join(root, 'dist')
@@ -36,6 +37,8 @@ const DEV_WARNINGS = [
   'no `onChange` prop was provided',
   'rendered with no `models` and no `baseUrl`',
   'models that could not be normalized',
+  ' models could be normalized.',
+  'the response body is not JSON',
 ]
 const RENDER_WARNING = DEV_WARNINGS[1]
 
@@ -173,6 +176,16 @@ for (const file of builtFiles) {
   const guarded = (src.match(GUARDED) || []).length
   const label = `dist/${file}: ${reads} process.env.NODE_ENV read(s), all inside the guard`
   if (reads !== guarded) fail(`${label} (only ${guarded} guarded)`)
+  else pass(label)
+}
+
+// Every dev warning string sits inside the guard, wherever it is thrown from (useModels too).
+for (const file of ['index.js', 'index.cjs']) {
+  const label = `dist/${file}: every dev warning sits inside the NODE_ENV guard`
+  if (!builtFiles.includes(file)) continue
+  const src = fs.readFileSync(path.join(dist, file), 'utf8')
+  const unguarded = findUnguardedWarnings(src, DEV_WARNINGS)
+  if (unguarded.length > 0) fail(`${label}: unguarded: ${unguarded.join(' | ')}`)
   else pass(label)
 }
 

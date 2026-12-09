@@ -1,34 +1,34 @@
 # Migration guide
 
-Upgrading `open-model-selector` from 0.4.x to 0.5.0.
+Upgrading `open-model-selector` from 0.4.x to 0.5.0, or from 0.5.x to 0.6.0.
 
-How to use this file: find each row of the summary table that matches your setup and follow its link to the section. In that section, run the check under "Am I affected?"; if it matches, apply "What to do", and apply "Keep the old behaviour" only if you need the 0.4.x result back.
+How to use this file: the Version column of the summary table names the release that made each change. Coming from 0.5.x, read the 0.6.0 rows only; coming from 0.4.x, read every row. Find each row that matches your setup and follow its link to the section. In that section, run the check under "Am I affected?"; if it matches, apply "What to do", and apply "Keep the old behaviour" only if you need the previous release's result back.
 
 ## Summary
 
-| Change                                        | Who is affected                          | Effort          | Section                                                  |
-| --------------------------------------------- | ---------------------------------------- | --------------- | -------------------------------------------------------- |
-| Model types                                   | Apps that filter by model type           | none / one line | [#model-types](#model-types)                             |
-| Provider names                                | Apps that read `provider`                | small           | [#provider](#provider)                                   |
-| Display names and context length              | Apps that sort or search names           | none            | [#display-names-and-context](#display-names-and-context) |
-| Created dates and "Newest" sorting            | Apps that read `created`                 | one line        | [#created-dates](#created-dates)                         |
-| Deprecation dates                             | Apps that hide deprecated rows           | none / one line | [#deprecation-dates](#deprecation-dates)                 |
-| Prices for Vercel AI Gateway and Together AI  | Apps that read `pricing`                 | none            | [#prices](#prices)                                       |
-| Responses whose items can't be normalized     | Custom extractors, missing ids           | small           | [#malformed-responses](#malformed-responses)             |
-| Keyboard keys on the sort and filter controls | Tests only                               | none            | [#toolbar-keyboard](#toolbar-keyboard)                   |
-| Text alternatives in model rows               | Tests only                               | one line        | [#row-text-alternatives](#row-text-alternatives)         |
-| Theming the popover and tooltip               | Custom themes                            | small           | [#portal-theming](#portal-theming)                       |
-| Colours and Windows high-contrast mode        | Everyone                                 | none            | [#colors](#colors)                                       |
-| `toNum` and the number fields                 | Apps that call `toNum`                   | none            | [#to-num](#to-num)                                       |
-| Epoch deprecation dates                       | Apps that read `deprecation`             | none            | [#epoch-dates](#epoch-dates)                             |
-| Unknown context length, `created` and names   | Apps that read these fields              | none / one line | [#unknown-values](#unknown-values)                       |
-| Embedding prices and free model ids           | Apps that read `pricing`                 | none            | [#embedding-prices](#embedding-prices)                   |
-| Flux image-to-video IDs                       | Apps that infer types from IDs           | none            | [#flux-image-to-video](#flux-image-to-video)             |
-| `formatPrice` no longer pads sub-cent prices  | Apps that show or parse prices           | none / one line | [#price-padding](#price-padding)                         |
-| `cmdk` is no longer a peer dependency         | Everyone                                 | one line        | [#cmdk-peer](#cmdk-peer)                                 |
-| Styling hooks moved to `data-oms-*`           | Custom CSS and tests that use `cmdk-*`   | small           | [#style-hooks](#style-hooks)                             |
-| Hooks and structure that no longer exist      | Custom CSS and tests that use cmdk's DOM | small           | [#removed-hooks](#removed-hooks)                         |
-| Large lists render a window of rows           | Browser tests with over 100 models       | small           | [#windowed-list](#windowed-list)                         |
+| Version | Change                                        | Who is affected                          | Effort          | Section                                                  |
+| ------- | --------------------------------------------- | ---------------------------------------- | --------------- | -------------------------------------------------------- |
+| 0.5.0   | Model types                                   | Apps that filter by model type           | none / one line | [#model-types](#model-types)                             |
+| 0.5.0   | Provider names                                | Apps that read `provider`                | small           | [#provider](#provider)                                   |
+| 0.5.0   | Display names and context length              | Apps that sort or search names           | none            | [#display-names-and-context](#display-names-and-context) |
+| 0.5.0   | Created dates and "Newest" sorting            | Apps that read `created`                 | one line        | [#created-dates](#created-dates)                         |
+| 0.5.0   | Deprecation dates                             | Apps that hide deprecated rows           | none / one line | [#deprecation-dates](#deprecation-dates)                 |
+| 0.5.0   | Prices for Vercel AI Gateway and Together AI  | Apps that read `pricing`                 | none            | [#prices](#prices)                                       |
+| 0.5.0   | Responses whose items can't be normalized     | Custom extractors, missing ids           | small           | [#malformed-responses](#malformed-responses)             |
+| 0.5.0   | Keyboard keys on the sort and filter controls | Tests only                               | none            | [#toolbar-keyboard](#toolbar-keyboard)                   |
+| 0.5.0   | Text alternatives in model rows               | Tests only                               | one line        | [#row-text-alternatives](#row-text-alternatives)         |
+| 0.5.0   | Theming the popover and tooltip               | Custom themes                            | small           | [#portal-theming](#portal-theming)                       |
+| 0.5.0   | Colours and Windows high-contrast mode        | Everyone                                 | none            | [#colors](#colors)                                       |
+| 0.6.0   | `toNum` and the number fields                 | Apps that call `toNum`                   | none            | [#to-num](#to-num)                                       |
+| 0.6.0   | Epoch deprecation dates                       | Apps that read `deprecation`             | none            | [#epoch-dates](#epoch-dates)                             |
+| 0.6.0   | Unknown context length, `created` and names   | Apps that read these fields              | none / one line | [#unknown-values](#unknown-values)                       |
+| 0.6.0   | Embedding prices and free model ids           | Apps that read `pricing`                 | none            | [#embedding-prices](#embedding-prices)                   |
+| 0.6.0   | Flux image-to-video IDs                       | Apps that infer types from IDs           | none            | [#flux-image-to-video](#flux-image-to-video)             |
+| 0.6.0   | `formatPrice` no longer pads sub-cent prices  | Apps that show or parse prices           | none / one line | [#price-padding](#price-padding)                         |
+| 0.6.0   | `cmdk` is no longer a peer dependency         | Everyone                                 | one line        | [#cmdk-peer](#cmdk-peer)                                 |
+| 0.6.0   | Styling hooks moved to `data-oms-*`           | Custom CSS and tests that use `cmdk-*`   | small           | [#style-hooks](#style-hooks)                             |
+| 0.6.0   | Hooks and structure that no longer exist      | Custom CSS and tests that use cmdk's DOM | small           | [#removed-hooks](#removed-hooks)                         |
+| 0.6.0   | Large lists render a window of rows           | Browser tests with over 100 models       | small           | [#windowed-list](#windowed-list)                         |
 
 <a id="model-types"></a>
 
@@ -1056,7 +1056,7 @@ export function formatPricePadded(value: string | number | undefined | null): st
 
 The list, its search ranking and its keyboard handling are now part of `open-model-selector`. `cmdk` is removed from `peerDependencies`, and the package imports nothing from it. The peer dependencies are `@radix-ui/react-popover`, `react` and `react-dom`.
 
-Search ranks rows with a copy of the scorer from `cmdk` 1.1.1, so a query matches the same rows and ranks them in the same order as in 0.5.0. Rows with equal scores keep the list's own order (favourites first, then the chosen sort).
+Search ranks rows with a copy of the scorer from `cmdk` 1.1.1, so a query matches the same rows and ranks them as in 0.5.0, except that equal scores keep the list's own order (favourites first, then the chosen sort).
 
 ### Am I affected?
 
@@ -1086,7 +1086,7 @@ If the search printed lines, your app imports `cmdk` itself. Keep it installed. 
 
 ### What changed
 
-The library CSS now selects list elements by `data-oms-*` attributes. Every element that existed in 0.5.0 also keeps the attribute `cmdk` put on it, as a deprecated alias. Both attributes sit on the same element, so your selectors keep working in 0.6.x. 0.7.0 removes the aliases.
+The library CSS now selects list elements by `data-oms-*` attributes. Every element that still exists keeps its `cmdk-*` attribute, and rows and groups keep `data-value`, as deprecated aliases. Both attributes sit on the same element, so selectors built on them keep working in 0.6.x. 0.7.0 removes the aliases. A few other attributes and elements `cmdk` rendered are gone; [Hooks and structure that no longer exist](#removed-hooks) lists them.
 
 | 0.5.0 (deprecated, removed in 0.7.0) | 0.6.0                      | Element                                      |
 | ------------------------------------ | -------------------------- | -------------------------------------------- |
@@ -1100,6 +1100,8 @@ The library CSS now selects list elements by `data-oms-*` attributes. Every elem
 | `[cmdk-empty]`                       | `[data-oms-empty]`         | `No model found.`                            |
 | `[cmdk-item]`                        | `[data-oms-item]`          | Row (`role="option"`)                        |
 | `[data-value]`                       | `[data-oms-value]`         | Row value: the model id, or `system_default` |
+
+On a group, `data-value` holds its heading text, `Favorites` or `All Models`, as in 0.5.0. The headless group around `Use System Default` carried the literal string `undefined` in 0.5.0 and now has no `data-value`. `data-value` on groups has no `data-oms-*` equivalent; select a group's rows with `[data-oms-group-items][aria-label='Favorites']`.
 
 `data-selected` (`"true"` or `"false"`) and `data-disabled` on rows are not deprecated and keep their names. Two hooks are new and have no alias: `[data-oms-spacer]` (see [Large lists render a window of rows](#windowed-list)) and the `data-oms-count` attribute on the list. The README's "Styling hooks" table lists the same hooks.
 
@@ -1140,19 +1142,22 @@ These parts of the 0.5.0 DOM came from `cmdk` and have no replacement attribute.
 | `[cmdk-label]`, the hidden `<label>` that named the search input through `aria-labelledby` | The input has `aria-label="Search models"`. Find it with `getByRole('combobox', { name: 'Search models' })` or `[data-oms-input]`.                                                                                    |
 | `[cmdk-loading]`                                                                           | 0.5.0 never rendered it. The loading state is `.oms-loading-state` (`role="status"`), inside the list.                                                                                                                |
 | `--cmdk-list-height`, the content height `cmdk` set on the list with a `ResizeObserver`    | Nothing sets it. Size the list with `max-height` on `.oms-popover-content [data-oms-list]` (300px by default). To read the content height from script, read the list's `scrollHeight`.                                |
-| `data-value` on `[cmdk-group]`, the group's heading text (`Favorites`, `All Models`)       | Select the rows wrapper by its name: `[data-oms-group-items][aria-label='Favorites']`. The heading text is in `[data-oms-group-heading]`.                                                                             |
 | `aria-activedescendant` on `[cmdk-list]`, a copy of the one on the input                   | The search input (`[data-oms-input]`) names the active row with `aria-activedescendant`. Read it there.                                                                                                               |
 | A hidden Favorites group while a search matches no favourite                               | The Favorites group is not rendered at all then. `All Models` still stays in the DOM with `hidden` when nothing in it matches, as in 0.5.0.                                                                           |
+| `tabindex="-1"` on `[cmdk-root]`                                                           | The root is not focusable. Focus stays on the search input while the popover is open.                                                                                                                                 |
+| The `id` `cmdk` gave the search input                                                      | The input has no `id`. Find it with `getByRole('combobox', { name: 'Search models' })` or `[data-oms-input]`.                                                                                                         |
+| A hidden `Use System Default` group while a search excludes that row                       | The group is not rendered at all then.                                                                                                                                                                                |
+| A row `data-value` with leading or trailing spaces trimmed                                 | `data-value` and `data-oms-value` hold the model id exactly as the model has it. This differs from 0.5.0 only for ids that start or end with whitespace.                                                              |
 | Rows as the only children of `[cmdk-group-items]`                                          | Above 100 matching rows, `[data-oms-spacer]` elements (`role="presentation"`, `aria-hidden`) sit between rows inside `[data-oms-group-items]`. Use `[data-oms-item][aria-posinset='1']` for the first row of a group. |
 
 The group wrapper keeps its 0.5.0 shape: a `role="presentation"` element (`[data-oms-group]`) that holds the heading and the `role="group"` rows wrapper. Selectors that depend on `cmdk`'s nesting, such as `[cmdk-list] > [cmdk-list-sizer] > [cmdk-group]`, no longer match. Target the `data-oms-*` hooks directly.
 
 ### Am I affected?
 
-You are affected when your CSS, scripts or tests use one of the names in the table, a child combinator through the list's wrapper, or a structural pseudo-class on rows. Run this in your project. Add your stylesheet and test folders after `src`:
+You are affected when your CSS, scripts or tests use one of the names or attributes in the table, a child combinator through the list's wrapper, or a structural pseudo-class on rows. Run this in your project. Add your stylesheet and test folders after `src`:
 
 ```sh
-grep -rnE "cmdk-list-sizer|cmdk-label|cmdk-loading|--cmdk-list-height|cmdk-group\]\[data-value|(cmdk|oms)-item\][^{,]*:(first|last|nth)-" src
+grep -rnE "cmdk-list-sizer|cmdk-label|cmdk-loading|--cmdk-list-height|(cmdk|oms)-item\][^{,]*:(first|last|nth)-" src
 ```
 
 If it prints nothing, you are not affected.

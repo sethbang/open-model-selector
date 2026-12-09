@@ -926,7 +926,10 @@ describe('ModelSelector', () => {
       const check = () => {
         for (const [hook, alias] of pairs) {
           const withHook = [...document.querySelectorAll(`[${hook}]`)]
-          expect([...document.querySelectorAll(`[${alias}]`)], alias).toEqual(withHook)
+          // Groups also carry data-value (their heading text), as in 0.5.0.
+          const aliasSelector =
+            alias === 'data-value' ? '[data-value]:not([data-oms-group])' : `[${alias}]`
+          expect([...document.querySelectorAll(aliasSelector)], alias).toEqual(withHook)
           for (const el of withHook)
             expect(el.getAttribute(alias), alias).toBe(el.getAttribute(hook))
           if (withHook.length) seen.add(hook)
@@ -936,6 +939,12 @@ describe('ModelSelector', () => {
       render(<ModelSelector models={mockModels} onChange={vi.fn()} />)
       await user.click(screen.getByRole('combobox'))
       check()
+      // Headed groups carry their heading text as data-value; the system group carries none.
+      const groups = [...document.querySelectorAll('[data-oms-group]')]
+      expect(groups.map((g) => g.getAttribute('data-value'))).toEqual([null, 'All Models'])
+      // MIGRATION.md#removed-hooks: cmdk's root tabindex and input id are gone.
+      expect(document.querySelector('[data-oms-root]')!.hasAttribute('tabindex')).toBe(false)
+      expect(document.querySelector('[data-oms-input]')!.hasAttribute('id')).toBe(false)
       await user.type(screen.getByRole('combobox', { name: 'Search models' }), 'zzzzzzzz')
       check()
       expect([...seen].sort()).toEqual(pairs.map(([hook]) => hook).sort())

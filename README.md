@@ -69,7 +69,7 @@ The following peer dependencies are required and must be installed separately:
 | ------------------------- | ---------------------- |
 | `react`                   | `^18.0.0 \|\| ^19.0.0` |
 | `react-dom`               | `^18.0.0 \|\| ^19.0.0` |
-| `@radix-ui/react-popover` | `^1.0.0`               |
+| `@radix-ui/react-popover` | `^1.1.15`              |
 
 Install the non-React peer dependency (React and React DOM are typically already in your project):
 

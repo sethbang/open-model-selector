@@ -38,16 +38,16 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Deprecated
 
-- **The `cmdk-*` attributes and `data-value` on list elements.** Every element that still exists keeps them in 0.6.x, next to its `data-oms-*` hook, and 0.7.0 removes them. See [MIGRATION.md](MIGRATION.md#style-hooks).
+- **The `cmdk-*` attributes and `data-value` on list elements.** Every element that still exists keeps its `cmdk-*` attribute, and rows and groups keep `data-value`, in 0.6.x next to the `data-oms-*` hooks; 0.7.0 removes them. See [MIGRATION.md](MIGRATION.md#style-hooks).
 
 ### Removed
 
 - **Breaking: the `cmdk` peer dependency.** The peer dependencies are `@radix-ui/react-popover`, `react` and `react-dom`. Run `npm uninstall cmdk` unless your app imports `cmdk` itself. See [MIGRATION.md](MIGRATION.md#cmdk-peer).
-- **Breaking (styling): `cmdk`'s list structure.** The `[cmdk-list-sizer]` wrapper, the hidden `[cmdk-label]`, the `--cmdk-list-height` variable, `data-value` on groups and the hidden empty Favorites group are gone, with no alias. Groups are direct children of the list. See [MIGRATION.md](MIGRATION.md#removed-hooks).
+- **Breaking (styling): `cmdk`'s list structure.** The `[cmdk-list-sizer]` wrapper, the hidden `[cmdk-label]`, the `--cmdk-list-height` variable, the list's copy of `aria-activedescendant`, `tabindex` on the root, the input's `id` and the hidden empty Favorites and system groups are gone, with no alias. Groups are direct children of the list. See [MIGRATION.md](MIGRATION.md#removed-hooks).
 
 ### Performance
 
-- **Long lists open and filter faster.** Measured in the repo's perf harness (React 19 profiling build, medians of 5 runs, 4× CPU throttle), against the same list rendering every row as 0.5.0 did: opening 3,000 models takes 82 ms instead of 1,076 ms, with 349 DOM nodes instead of 49,440, and typing a search takes 70 ms per key instead of 277 ms. At 1,000 models, opening takes 86 ms instead of 399 ms. 0.5.0 itself, with `cmdk`, was not timed in the same run.
+- **Windowing makes long lists open and filter faster than rendering every row.** Measured in the repo's perf harness (React 19 profiling build, medians of 5 runs, 4× CPU throttle) against the 0.6.0 listbox with every row rendered: opening 3,000 models takes 82 ms instead of 1,076 ms, with 349 DOM nodes instead of 49,440, and typing a search takes 70 ms per key instead of 277 ms. At 1,000 models, opening takes 86 ms instead of 399 ms. These figures are not a comparison with 0.5.0.
 
 ## [0.5.0] — 2026-12-08
 

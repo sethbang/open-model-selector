@@ -1332,10 +1332,19 @@ function listModel(i: number): AnyModel {
 }
 
 /** Renders the list with the system row, `favorites` favourite rows and `others` other rows. */
-function renderList(favorites: number, others: number, showEmpty = false): Document {
-  const models = Array.from({ length: favorites + others }, (_, i) => listModel(i))
+function renderList(
+  favorites: number,
+  others: number,
+  showEmpty = false,
+  system = true,
+  ids: string[] = [],
+): Document {
+  const models = Array.from({ length: favorites + others }, (_, i) => ({
+    ...listModel(i),
+    ...(ids[i] !== undefined && { id: ids[i] }),
+  }))
   const rows: ListRow[] = [
-    { kind: 'system' },
+    ...(system ? [{ kind: 'system' } as const] : []),
     ...models.map(
       (model, i) => ({ kind: 'model', model, group: i < favorites ? 'favorites' : 'all' }) as const,
     ),
@@ -1426,24 +1435,32 @@ describe('style-hooks', () => {
       if (newHook === 'data-oms-root' || newHook === 'data-oms-input') continue
       const found = docs.flatMap((doc) => [...doc.querySelectorAll(`[${newHook}]`)])
       expect(found.length, newHook).toBeGreaterThan(0)
+      // Groups also carry data-value (their heading text); see the test below.
+      const oldSelector =
+        oldHook === 'data-value' ? '[data-value]:not([data-oms-group])' : `[${oldHook}]`
       for (const doc of docs) {
-        expect([...doc.querySelectorAll(`[${oldHook}]`)], oldHook).toEqual([
+        expect([...doc.querySelectorAll(oldSelector)], oldHook).toEqual([
           ...doc.querySelectorAll(`[${newHook}]`),
         ])
       }
     }
   })
+
+  it('headed groups keep data-value with their heading text; the system group has none', () => {
+    const doc = renderList(2, 3)
+    const groups = [...doc.querySelectorAll('[data-oms-group]')]
+    expect(groups.map((g) => g.getAttribute('data-value'))).toEqual([
+      null,
+      'Favorites',
+      'All Models',
+    ])
+  })
 })
 
 describe('removed-hooks', () => {
-  it('the list has no sizer, label, loading element, height variable, group data-value or activedescendant', () => {
+  it('the list has no sizer, label, loading element, height variable or activedescendant', () => {
     const doc = renderList(2, 150)
-    for (const selector of [
-      '[cmdk-list-sizer]',
-      '[cmdk-label]',
-      '[cmdk-loading]',
-      '[cmdk-group][data-value]',
-    ]) {
+    for (const selector of ['[cmdk-list-sizer]', '[cmdk-label]', '[cmdk-loading]']) {
       expect(doc.querySelector(selector), selector).toBeNull()
     }
     expect(doc.body.innerHTML).not.toContain('--cmdk-list-height')
@@ -1465,6 +1482,19 @@ describe('removed-hooks', () => {
     expect(doc.querySelector("[data-oms-group-items][aria-label='Favorites']")).toBeNull()
     const all = doc.querySelector("[data-oms-group-items][aria-label='All Models']")!
     expect(all.parentElement!.hasAttribute('hidden')).toBe(true)
+  })
+
+  it('no system group renders when the search excludes Use System Default', () => {
+    const doc = renderList(0, 3, false, false)
+    expect(doc.querySelectorAll('[data-oms-group]')).toHaveLength(1)
+    expect(doc.querySelector("[data-oms-value='system_default']")).toBeNull()
+  })
+
+  it('a row value is the model id untrimmed', () => {
+    const doc = renderList(0, 1, false, true, [' padded/id '])
+    const row = doc.querySelector('[data-oms-item]:not([data-oms-value="system_default"])')!
+    expect(row.getAttribute('data-value')).toBe(' padded/id ')
+    expect(row.getAttribute('data-oms-value')).toBe(' padded/id ')
   })
 
   it('the first row of a group has aria-posinset 1', () => {

@@ -1400,6 +1400,54 @@ describe('ModelTooltip', () => {
       expect(tooltip.style.left).toBe(`${300 - WIDTH - 5}px`)
     })
 
+    describe('containing blocks from individual transform properties', () => {
+      /** Makes getComputedStyle report `props` for `el`: jsdom drops most of them from `style`. */
+      function computed(el: HTMLElement, props: Record<string, string>) {
+        const real = window.getComputedStyle.bind(window)
+        vi.spyOn(window, 'getComputedStyle').mockImplementation((node, pseudo) => {
+          const style = real(node, pseudo)
+          if (node !== el) return style
+          return new Proxy(style, {
+            get(target, key) {
+              if (typeof key === 'string' && key in props) return props[key]
+              const value: unknown = Reflect.get(target, key, target)
+              return typeof value === 'function' ? value.bind(target) : value
+            },
+          })
+        })
+        return el
+      }
+
+      const clipped = [
+        ['translate', { translate: '-50% 0px' }],
+        ['rotate', { rotate: '10deg' }],
+        ['scale', { scale: '0.95' }],
+        ['backdrop-filter', { backdropFilter: 'blur(4px)' }],
+        ['will-change: translate', { willChange: 'translate' }],
+        ['will-change: rotate', { willChange: 'rotate' }],
+        ['will-change: scale', { willChange: 'scale' }],
+        ['will-change: backdrop-filter', { willChange: 'backdrop-filter' }],
+      ] as const
+
+      it.each(clipped)('clips a tooltip inside a wrapper with %s', async (_name, props) => {
+        const wrapper = computed(clip(div({ overflow: 'hidden' })), props)
+        const tooltip = await openIn(wrapper, { left: 450, right: 550, top: 350 })
+        expect(tooltip.style.left).toBe(`${450 - WIDTH - 5}px`)
+        expect(tooltip.style.top).toBe(`${CLIP.y + CLIP.height - HEIGHT - 8}px`)
+      })
+
+      it.each([
+        ['translate: none', { translate: 'none' }],
+        ['unset values', { translate: '', rotate: '', scale: '', backdropFilter: '' }],
+        ['will-change: opacity', { willChange: 'opacity' }],
+      ] as const)('does not clip with %s', async (_name, props) => {
+        const wrapper = computed(clip(div({ overflow: 'hidden' })), props)
+        const tooltip = await openIn(wrapper, { left: 450, right: 550, top: 350 })
+        expect(tooltip.style.left).toBe('555px')
+        expect(tooltip.style.top).toBe('350px')
+      })
+    })
+
     it('keeps a flipped tooltip left of its row when it passes the viewport edge', async () => {
       // No container: right of the trigger (905 + 320) passes the viewport, flipped x is -225.
       const tooltip = await openIn(null, { left: 100, right: 900, top: 150 })

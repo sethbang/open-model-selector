@@ -9,9 +9,14 @@
 // or when dist/utils.js or dist/utils.cjs imports React or carries a "use client"
 // directive: `open-model-selector/utils` must stay safe to import from a React
 // Server Component.
+//
+// A budget entry may also carry `minGzipCap`: a hard cap, with no slack, on the
+// minified gzip size of that file (see min-gzip.cjs). It is a human decision, so
+// --update keeps the existing cap and never raises it.
 const fs = require('fs')
 const path = require('path')
 const zlib = require('zlib')
+const { minGzipSize, capFailure } = require('./min-gzip.cjs')
 
 const root = path.resolve(__dirname, '..')
 const dist = path.join(root, 'dist')
@@ -55,6 +60,7 @@ for (const f of files) {
 }
 
 const failures = []
+const capped = {}
 for (const f of RSC_SAFE) {
   const file = path.join(dist, f)
   if (fs.existsSync(file) && REACT_IMPORT.test(fs.readFileSync(file, 'utf8'))) {
@@ -71,8 +77,15 @@ const allowance = (budget) => budget + Math.max(Math.ceil(budget * SLACK_RATIO),
 
 if (update) {
   fs.mkdirSync(path.dirname(budgetFile), { recursive: true })
+  const previous = fs.existsSync(budgetFile) ? JSON.parse(fs.readFileSync(budgetFile, 'utf8')) : {}
   const out = {}
-  for (const f of files) out[f] = { gzip: sizes[f].gzip, brotli: sizes[f].brotli }
+  for (const f of files) {
+    out[f] = { gzip: sizes[f].gzip, brotli: sizes[f].brotli }
+    // Keep the human-set cap fields as they are.
+    for (const key of ['minGzipCap', 'minGzipCapNote']) {
+      if (previous[f]?.[key] !== undefined) out[f][key] = previous[f][key]
+    }
+  }
   fs.writeFileSync(budgetFile, JSON.stringify(out, null, 2) + '\n')
   console.log(`wrote ${path.relative(process.cwd(), budgetFile)}`)
 } else {
@@ -95,6 +108,13 @@ if (update) {
       }
     }
   }
+  for (const f of files) {
+    const cap = budget[f]?.minGzipCap
+    if (cap === undefined) continue
+    capped[f] = { measured: minGzipSize(fs.readFileSync(path.join(dist, f), 'utf8')), cap }
+    const failure = capFailure(f, capped[f].measured, cap)
+    if (failure) failures.push(failure)
+  }
   for (const f of Object.keys(budget)) {
     if (!sizes[f]) failures.push(`dist/${f} is in the size budget but was not built`)
   }
@@ -105,6 +125,10 @@ console.log(`${'file'.padEnd(12)} ${pad('raw', 8)} ${pad('gzip', 8)} ${pad('brot
 for (const f of files) {
   const s = sizes[f]
   console.log(`${f.padEnd(12)} ${pad(s.raw, 8)} ${pad(s.gzip, 8)} ${pad(s.brotli, 8)}`)
+}
+
+for (const [f, { measured, cap }] of Object.entries(capped)) {
+  console.log(`\n${f} minified gzip ${measured} B (cap ${cap} B)`)
 }
 
 if (failures.length) {

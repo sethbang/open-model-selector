@@ -455,8 +455,15 @@ function containsFixed(style: CSSStyleDeclaration) {
     set(style.transform) ||
     set(style.perspective) ||
     set(style.filter) ||
+    // Tailwind v4's translate-*, rotate-* and scale-* set these individual properties.
+    set(style.translate) ||
+    set(style.rotate) ||
+    set(style.scale) ||
+    set(style.backdropFilter) ||
     /\b(paint|layout|strict|content)\b/.test(style.contain || '') ||
-    /\b(transform|perspective|filter)\b/.test(style.willChange || '')
+    /\b(transform|perspective|filter|translate|rotate|scale|backdrop-filter)\b/.test(
+      style.willChange || '',
+    )
   )
 }
 

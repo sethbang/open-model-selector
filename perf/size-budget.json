@@ -5,7 +5,9 @@
   },
   "index.js": {
     "gzip": 24723,
-    "brotli": 21482
+    "brotli": 21482,
+    "minGzipCap": 17444,
+    "minGzipCapNote": "0.6.0 hard cap in bytes, no slack: dist/index.js minified by esbuild, then gzipped at level 9. A human raises it; --update keeps it."
   },
   "styles.css": {
     "gzip": 3661,

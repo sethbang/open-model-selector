@@ -58,16 +58,17 @@ export function useRowWindow({
   const [version, bump] = React.useReducer((n: number) => n + 1, 0)
   // Mutable state that never renders by itself.
   const [s] = React.useState(() => ({
-    /** Measured height by key. */
-    heights: new Map<string, number>(),
-    /** Per kind: [sum, count] of the measured heights. */
-    kinds: new Map<RowKind, number[]>(),
+    /** Measured height and kind by key. */
+    heights: new Map<string, [number, RowKind]>(),
     top: 0,
-    /** The scroller's clientHeight, -1 until measured, and clientWidth. */
-    height: -1,
+    /** The scroller's clientHeight (a 300px guess until measured) and clientWidth. */
+    height: 300,
     width: 0,
-    /** The scroll still being applied. */
-    target: null as { i: number; passes: number } | null,
+    /** The row whose scroll is still being applied, or -1. */
+    target: -1,
+    /** Re-renders for changed heights (at most 4 in a row) and re-applies of the target (at most 4). */
+    passes: 0,
+    tries: 0,
     /** The last render's window, rendered indices (in order) and offsets. */
     start: 0,
     end: 0,
@@ -80,12 +81,20 @@ export function useRowWindow({
   const offsets = React.useMemo(() => {
     const out = [0]
     if (!full) {
+      // Per kind: [sum, count] of the measured heights, each counted under its current kind.
+      const kinds: Partial<Record<RowKind, number[]>> = {}
+      s.heights.forEach(([h, kind]) => {
+        const k = (kinds[kind] ??= [0, 0])
+        k[0] += h
+        k[1]++
+      })
       rows.forEach((row, i) => {
         const kind = kindOf(row)
-        const k = s.kinds.get(kind)
+        const k = kinds[kind]
         // kind[1] is 'n' for oneLine*, 'w' for twoLine*.
         out.push(
-          out[i] + (s.heights.get(keyOf(row)) ?? (k ? k[0] / k[1] : kind[1] === 'n' ? 31 : 34)),
+          out[i] +
+            (s.heights.get(keyOf(row))?.[0] ?? (k ? k[0] / k[1] : kind[1] === 'n' ? 31 : 34)),
         )
       })
     }
@@ -99,10 +108,10 @@ export function useRowWindow({
       ? [0, n]
       : [
           lowerBound(offsets, top - OVERSCAN),
-          Math.min(n, lowerBound(offsets, top + (s.height < 0 ? 300 : s.height) + OVERSCAN) + 1),
+          Math.min(n, lowerBound(offsets, top + s.height + OVERSCAN) + 1),
         ]
   const [start, end] = windowAt(s.top)
-  const pinned = [activeIndex, focusedIndex, s.target?.i ?? -1].filter(
+  const pinned = [activeIndex, focusedIndex, s.target].filter(
     (i, k, all) => all.indexOf(i) === k && i >= 0 && i < n && (i < start || i >= end),
   )
   Object.assign(s, {
@@ -136,7 +145,9 @@ export function useRowWindow({
   }
 
   // Measure the rendered rows; then re-apply a pending scroll until the
-  // heights settle, at most 4 passes. Nothing here scrolls without a target.
+  // heights settle. At most 4 re-renders in a row for changed heights, and 4
+  // re-applies per scroll, so heights that never settle cannot loop. Nothing
+  // here scrolls without a target.
   React.useLayoutEffect(() => {
     const el = scrollerRef.current!
     if (n <= FULL_RENDER_MAX) return
@@ -146,20 +157,23 @@ export function useRowWindow({
       el.querySelectorAll<HTMLElement>(OPTION).forEach((option, k) => {
         const row = rows[s.rendered[k]]
         const key = keyOf(row)
-        const h = option.offsetHeight
+        const h = option.getBoundingClientRect().height
         const prev = s.heights.get(key)
-        if (h === prev) return
+        // The kind is stored too: a refetch can change it (a deprecation added).
         const kind = kindOf(row)
-        const sum = s.kinds.get(kind) ?? [0, 0]
-        s.kinds.set(kind, [sum[0] + h - (prev ?? 0), sum[1] + (prev === undefined ? 1 : 0)])
-        s.heights.set(key, h)
+        if (h === prev?.[0] && kind === prev[1]) return
+        s.heights.set(key, [h, kind])
         changed = true
       })
     }
-    const t = s.target
-    if (changed) bump()
-    else if (t && t.passes++ < 4 && apply(t.i)) bump()
-    else s.target = null
+    if (changed && s.passes++ < 4) bump()
+    else if (s.target >= 0 && s.tries++ < 4 && apply(s.target)) {
+      s.passes = 0
+      bump()
+    } else {
+      s.target = -1
+      s.passes = s.tries = 0
+    }
   })
 
   // A width change (a restyle, a resized container) invalidates every height.
@@ -171,7 +185,6 @@ export function useRowWindow({
       if (el.clientWidth !== s.width) {
         s.width = el.clientWidth
         s.heights.clear()
-        s.kinds.clear()
         bump()
       }
     })
@@ -192,7 +205,8 @@ export function useRowWindow({
     },
     /** Scrolls row `i` into view (`nearest`), moving the window to it first when needed. */
     scrollToIndex(i: number) {
-      s.target = full ? null : { i, passes: 0 }
+      s.target = full ? -1 : i
+      s.tries = 0
       apply(i)
       if (!full) bump()
     },

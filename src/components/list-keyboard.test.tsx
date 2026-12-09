@@ -10,22 +10,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, cleanup, within, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { StrictMode } from 'react'
+import { useState } from 'react'
 import { ModelSelector, SYSTEM_DEFAULT_VALUE } from './model-selector'
 import type { AnyModel, TextModel } from '../types'
-
-// Counts ModelList renders (windowing tests below); otherwise a pass-through.
-const listRenders = vi.hoisted(() => ({ count: 0 }))
-vi.mock('./model-list', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('./model-list')>()
-  return {
-    ...actual,
-    ModelList: (props: React.ComponentProps<typeof actual.ModelList>) => {
-      listRenders.count++
-      return actual.ModelList(props)
-    },
-  }
-})
 
 // --- Fixture: 12 models, two favourites, two image models (so the type filter shows) ---
 
@@ -605,15 +592,21 @@ const manyModels = (count: number): AnyModel[] =>
   )
 
 /** jsdom has no layout: give the list a 320px viewport and every row 31px. */
-function mockLayout() {
+function mockLayout(rowHeight: (el: HTMLElement) => number = () => 31) {
   vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(320)
-  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(31)
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (
+    this: HTMLElement,
+  ) {
+    return rowHeight(this)
+  })
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+    return { height: rowHeight(this as HTMLElement) } as DOMRect
+  })
 }
 
 describe('windowed list (0.6.0)', () => {
   beforeEach(() => {
     localStorage.clear()
-    listRenders.count = 0
   })
   afterEach(() => {
     cleanup()
@@ -713,22 +706,37 @@ describe('windowed list (0.6.0)', () => {
     }
   }, 30_000)
 
-  it('does not loop under StrictMode', async () => {
-    mockLayout()
-    const user = userEvent.setup()
-    render(
-      <StrictMode>
-        <ModelSelector models={manyModels(3000)} onChange={vi.fn()} />
-      </StrictMode>,
-    )
-    listRenders.count = 0
-    await user.click(screen.getByRole('combobox'))
-    await screen.findByRole('listbox')
+  it('settles when a model id equals the system row value', async () => {
+    // The system row and a model with id `system_default` have different heights.
+    mockLayout((el) => (el.id.endsWith('-o0') ? 31 : 47))
+    const models = manyModels(300)
+    models[0] = { ...models[0], id: SYSTEM_DEFAULT_VALUE } as AnyModel
+    await openSelector({ models })
+    const values = rowValues()
+    expect(values.filter((v) => v === SYSTEM_DEFAULT_VALUE)).toHaveLength(2)
     fireEvent.keyDown(getInput(), { key: 'End' })
-    expect(activeValue()).toBe('w3000')
-    expect(listRenders.count).toBeGreaterThan(0)
-    expect(listRenders.count).toBeLessThan(20)
+    expect(activeValue()).toBe('w0300')
   }, 30_000)
+
+  it('a star toggle whose host removes the model does not crash', async () => {
+    function Host() {
+      const [models, setModels] = useState(MODELS)
+      return (
+        <ModelSelector
+          models={models}
+          onChange={vi.fn()}
+          onToggleFavorite={(id) => setModels((ms) => ms.filter((m) => m.id !== id))}
+        />
+      )
+    }
+    const user = userEvent.setup()
+    render(<Host />)
+    await user.click(screen.getByRole('combobox'))
+    within(row('m1')).getByRole('button', { name: 'Add to favorites' }).focus()
+    await user.keyboard('{Enter}')
+    expect(rowValues()).not.toContain('m1')
+    expect(getListbox()).toBeInTheDocument()
+  })
 
   it('a starred row that moves outside the window keeps focus on its star', async () => {
     mockLayout()

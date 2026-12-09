@@ -89,7 +89,8 @@ export function ModelList({
 }: ModelListProps) {
   const listRef = React.useRef<HTMLDivElement>(null)
   const idOf = (row: ListRow) => rowOptionId(id, optionIndexes, row)
-  const indexOf = (v: string | null | undefined) => rows.findIndex((r) => rowValue(r) === v)
+  // By option id: a model's id can equal the system row's value.
+  const indexOf = (optionId?: string) => rows.findIndex((r) => idOf(r) === optionId)
   const active = activeIndex >= 0 ? rows[activeIndex] : null
   const activeValue = active && rowValue(active)
 
@@ -103,11 +104,9 @@ export function ModelList({
     scrollerRef: listRef,
     activeIndex,
     focusedIndex: indexOf(
-      listRef.current?.ownerDocument.activeElement
-        ?.closest('[role="option"]')
-        ?.getAttribute('data-value'),
+      listRef.current?.ownerDocument.activeElement?.closest('[role="option"]')?.id,
     ),
-    keyOf: rowValue,
+    keyOf: idOf,
     kindOf,
   })
   const shown = (i: number) => (i >= win.start && i < win.end) || win.pinned.includes(i)
@@ -148,7 +147,9 @@ export function ModelList({
       return
     }
     refocusStar.current = null
-    list.querySelector<HTMLElement>(`#${idOf(rows[indexOf(modelId)])} .oms-star-btn`)?.focus()
+    // The host may have removed the model.
+    const row = rows.find((r) => r.kind === 'model' && r.model.id === modelId)
+    if (row) list.querySelector<HTMLElement>(`#${idOf(row)} .oms-star-btn`)?.focus()
   })
 
   const select = useStableCallback(onSelect)
@@ -157,7 +158,7 @@ export function ModelList({
       // Tab from a star onto a row outside the window: render that row before
       // the browser moves focus, so focus never runs out of mounted rows.
       const from = (e.target as HTMLElement).closest('[role="option"]')
-      const i = indexOf(from?.getAttribute('data-value')) + (e.shiftKey ? -1 : 1)
+      const i = indexOf(from?.id) + (e.shiftKey ? -1 : 1)
       if (from && rows[i]?.kind === 'model' && !shown(i)) {
         flushSync(() => win.scrollToIndex(i))
       }
@@ -257,7 +258,7 @@ export function ModelList({
       tabIndex={-1}
       data-oms-list=""
       cmdk-list=""
-      data-oms-count={rows.length - (hasSystem ? 1 : 0)}
+      data-oms-count={rows.length - +hasSystem}
       onKeyDown={listKeys}
       onScroll={win.onScroll}
     >

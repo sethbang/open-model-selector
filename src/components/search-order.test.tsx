@@ -23,7 +23,6 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest'
 import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { defaultFilter } from 'cmdk'
 import { ModelSelector, SYSTEM_DEFAULT_VALUE } from './model-selector'
 import { buildSearchIndex, createModelFilter } from './model-search'
 import { SEARCH_ORDER_QUERIES } from './search-order.queries'
@@ -205,10 +204,12 @@ describe('search order (0.5.0 golden)', () => {
     for (const word of ['diarization', 'roleplaying', 'cybersecurity', 'storytelling']) {
       expect(SEARCH_ORDER_QUERIES).toContain(word)
       const score = scoreFor(word)
+      // The fuzzy band (id plus name, provider and type) scores above 1; only
+      // the description band scores 0.5.
       for (const m of dataset) {
-        expect(defaultFilter(m.id.trim(), word, keywordsOf(m)), `${word} on ${m.id}`).toBe(0)
+        expect([0, 0.5], `${word} on ${m.id}`).toContain(score(m.id))
       }
-      expect(defaultFilter(SYSTEM_DEFAULT_VALUE, word, [])).toBe(0)
+      expect(filter(SYSTEM_DEFAULT_VALUE, word, [])).toBe(0)
       expect(dataset.some((m) => score(m.id) === 0.5)).toBe(true)
     }
   })

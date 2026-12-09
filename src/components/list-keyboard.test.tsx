@@ -319,8 +319,8 @@ describe('list keyboard, pointer and ARIA (0.5.0)', () => {
         await user.keyboard('{ArrowDown}{ArrowUp}{Home}{End}')
         expect(activeValue()).toBe(before)
         // Enter clicks the focused control (sort toggles, the filter menu opens),
-        // but never selects the row.
-        fireEvent.keyDown(button, { key: 'Enter' })
+        // but never selects or moves the row.
+        await user.keyboard('{Enter}')
         expect(activeValue()).toBe(before)
         expect(onChange).not.toHaveBeenCalled()
       }
@@ -485,6 +485,17 @@ describe('list keyboard, pointer and ARIA (0.5.0)', () => {
   })
 
   describe('ARIA', () => {
+    it('[known bug] clearing a search activates the first row; aria-activedescendant names the previous row', async () => {
+      await openSelector()
+      setSearch('m1')
+      fireEvent.keyDown(getInput(), { key: 'ArrowDown' })
+      expectActive('m1')
+      setSearch('')
+      expect(rowValues()).toEqual(ROWS_EMPTY)
+      expectSelected(SYSTEM_DEFAULT_VALUE)
+      expect(describedValue()).toBe('m1')
+    })
+
     it('the search input is a focused, expanded combobox that names the active option once it moves', async () => {
       await openSelector()
       const input = getInput()

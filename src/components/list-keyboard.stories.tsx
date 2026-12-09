@@ -139,7 +139,6 @@ const meta: Meta<typeof ModelSelector> = {
           {
             width: POPOVER_WIDTH,
             padding: 24,
-            '--oms-popover-width': `${POPOVER_WIDTH}px`,
           } as CSSProperties
         }
       >
@@ -158,7 +157,9 @@ export const KeysKeepActiveInView: Story = {
   render: () => <Selector />,
   play: async ({ canvas }) => {
     await openList(canvas)
-    await expect(getListbox().getBoundingClientRect().width).toBeLessThanOrEqual(POPOVER_WIDTH)
+    // The popover takes the trigger's width (the 320px wrapper).
+    const popover = getListbox().closest<HTMLElement>('.oms-popover-content')!
+    await expect(Math.abs(popover.getBoundingClientRect().width - POPOVER_WIDTH)).toBeLessThan(1)
     // [known bug] As in jsdom (list-keyboard.test.tsx): the first row is active on
     // open but the input's aria-activedescendant stays unset until it moves.
     await expect(activeOption().dataset.value).toBe(FIRST_VALUE)

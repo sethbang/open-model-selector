@@ -1273,8 +1273,9 @@ describe('ModelTooltip', () => {
   })
 
   describe('Positioning inside a clipping portal container', () => {
-    // The portal container sits inside an `overflow: hidden` wrapper, so the
-    // tooltip has to fit the wrapper's rect, not only the viewport.
+    // A fixed tooltip is clipped only by an overflow-clipping element that is
+    // its containing block (here a `transform`) or an ancestor of it. Rects are
+    // stubbed; the tooltip's CSS left/top equal its viewport rect.
     const WIDTH = 320
     const HEIGHT = 100
     const CLIP = { x: 100, y: 100, width: 500, height: 300 }
@@ -1283,7 +1284,14 @@ describe('ModelTooltip', () => {
       vi.restoreAllMocks()
     })
 
-    it('flips and shifts within the clipping ancestor of the portal container', async () => {
+    /** Renders a tooltip portalled into a new container appended to `host` (or into
+     *  body when `host` is null), opens it over a trigger at `trigger`, and returns it.
+     *  The caller attaches `host` to the document and marks the clipping candidate
+     *  `data-testid="clip"`, which gets the CLIP rect. */
+    async function openIn(
+      host: HTMLElement | null,
+      trigger: { left: number; right: number; top: number },
+    ) {
       vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
         this: HTMLElement,
       ) {
@@ -1293,36 +1301,110 @@ describe('ModelTooltip', () => {
           return DOMRect.fromRect({ x: left, y: top, width: WIDTH, height: HEIGHT })
         }
         if (this.classList.contains('oms-tooltip-trigger')) {
-          return DOMRect.fromRect({ x: 450, y: 350, width: 100, height: 30 })
+          return DOMRect.fromRect({
+            x: trigger.left,
+            y: trigger.top,
+            width: trigger.right - trigger.left,
+            height: 30,
+          })
         }
         if (this.dataset.testid === 'clip') return DOMRect.fromRect(CLIP)
         return DOMRect.fromRect({ x: 0, y: 0, width: 0, height: 0 })
       })
-      const wrapper = document.createElement('div')
-      wrapper.dataset.testid = 'clip'
-      wrapper.style.overflow = 'hidden'
-      const container = document.createElement('div')
-      wrapper.appendChild(container)
-      document.body.appendChild(wrapper)
-      try {
-        const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
-        render(
-          <PortalContainerContext.Provider value={container}>
-            <ModelTooltip model={textModel} deprecatedPast={false}>
-              <span data-testid="tooltip-trigger">trigger</span>
-            </ModelTooltip>
-          </PortalContainerContext.Provider>,
-        )
-        await showTooltip(user)
-        const tooltip = screen.getByRole('tooltip')
-        // Right of the trigger (555 + 320) passes the wrapper's right edge (600): flip left.
-        expect(tooltip.style.left).toBe(`${450 - WIDTH - 5}px`)
-        // Below the wrapper's bottom edge (400): shift up, 8px clear of it.
-        expect(tooltip.style.top).toBe(`${CLIP.y + CLIP.height - HEIGHT - 8}px`)
-      } finally {
-        cleanup()
-        wrapper.remove()
+      let container: HTMLElement | null = null
+      if (host) {
+        container = document.createElement('div')
+        host.appendChild(container)
       }
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+      render(
+        <PortalContainerContext.Provider value={container}>
+          <ModelTooltip model={textModel} deprecatedPast={false}>
+            <span data-testid="tooltip-trigger">trigger</span>
+          </ModelTooltip>
+        </PortalContainerContext.Provider>,
+      )
+      await showTooltip(user)
+      return screen.getByRole('tooltip')
+    }
+
+    const attached: HTMLElement[] = []
+
+    /** A div with `style`; `parent` or, without one, the document body holds it. */
+    function div(style: Partial<CSSStyleDeclaration>, parent?: HTMLElement) {
+      const el = document.createElement('div')
+      Object.assign(el.style, style)
+      if (parent) parent.appendChild(el)
+      else attached.push(document.body.appendChild(el))
+      return el
+    }
+
+    /** `el`, marked as the element that gets the CLIP rect. */
+    function clip(el: HTMLElement) {
+      el.dataset.testid = 'clip'
+      return el
+    }
+
+    afterEach(() => {
+      cleanup()
+      attached.splice(0).forEach((el) => el.remove())
+    })
+
+    it('flips and shifts within a clipping wrapper that is the containing block', async () => {
+      const tooltip = await openIn(clip(div({ overflow: 'hidden', transform: 'translateZ(0)' })), {
+        left: 450,
+        right: 550,
+        top: 350,
+      })
+      // Right of the trigger (555 + 320) passes the wrapper's right edge (600): flip left.
+      expect(tooltip.style.left).toBe(`${450 - WIDTH - 5}px`)
+      // Below the wrapper's bottom edge (400): shift up, 8px clear of it.
+      expect(tooltip.style.top).toBe(`${CLIP.y + CLIP.height - HEIGHT - 8}px`)
+    })
+
+    it('uses a clipping ancestor of the containing block', async () => {
+      const outer = clip(div({ overflow: 'hidden' }))
+      const inner = div({ transform: 'translateZ(0)' }, outer)
+      const tooltip = await openIn(inner, { left: 450, right: 550, top: 350 })
+      expect(tooltip.style.left).toBe(`${450 - WIDTH - 5}px`)
+      expect(tooltip.style.top).toBe(`${CLIP.y + CLIP.height - HEIGHT - 8}px`)
+    })
+
+    it('ignores a plain overflow:auto wrapper: with no containing block, the viewport', async () => {
+      const tooltip = await openIn(clip(div({ overflow: 'auto' })), {
+        left: 450,
+        right: 550,
+        top: 350,
+      })
+      // 555 + 320 fits the viewport, and 350 + 100 fits its height: placed as with no container.
+      expect(tooltip.style.left).toBe('555px')
+      expect(tooltip.style.top).toBe('350px')
+    })
+
+    it('ignores an overflow wrapper inside the containing block', async () => {
+      const outer = div({ transform: 'translateZ(0)' })
+      // `inner` gets the CLIP rect but does not clip a fixed descendant of `outer`.
+      const inner = clip(div({ overflow: 'hidden' }, outer))
+      const tooltip = await openIn(inner, { left: 450, right: 550, top: 350 })
+      expect(tooltip.style.left).toBe('555px')
+      expect(tooltip.style.top).toBe('350px')
+    })
+
+    it('keeps a flipped tooltip left of its row when it passes the clipping edge', async () => {
+      // Flipped x (300 - 325 = -25) is left of the wrapper (100): not pinned over the row.
+      const tooltip = await openIn(clip(div({ overflow: 'hidden', transform: 'translateZ(0)' })), {
+        left: 300,
+        right: 550,
+        top: 150,
+      })
+      expect(tooltip.style.left).toBe(`${300 - WIDTH - 5}px`)
+    })
+
+    it('keeps a flipped tooltip left of its row when it passes the viewport edge', async () => {
+      // No container: right of the trigger (905 + 320) passes the viewport, flipped x is -225.
+      const tooltip = await openIn(null, { left: 100, right: 900, top: 150 })
+      expect(tooltip.style.left).toBe(`${100 - WIDTH - 5}px`)
+      expect(tooltip.style.top).toBe('150px')
     })
   })
 })

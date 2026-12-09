@@ -447,20 +447,50 @@ function renderTooltipContent(model: AnyModel) {
   }
 }
 
+const set = (value: string | undefined) => !!value && value !== 'none'
+
+/** Whether `style` makes its element the containing block of `position: fixed` descendants. */
+function containsFixed(style: CSSStyleDeclaration) {
+  return (
+    set(style.transform) ||
+    set(style.perspective) ||
+    set(style.filter) ||
+    /\b(paint|layout|strict|content)\b/.test(style.contain || '') ||
+    /\b(transform|perspective|filter)\b/.test(style.willChange || '')
+  )
+}
+
+/** Whether `style` clips its element's overflow. */
+function clipsOverflow(style: CSSStyleDeclaration) {
+  return (
+    (!!style.overflowX && style.overflowX !== 'visible') ||
+    (!!style.overflowY && style.overflowY !== 'visible')
+  )
+}
+
 /**
- * The viewport rect a tooltip portalled into `container` stays inside: the
- * viewport, narrowed to the nearest element, from `container` up, whose
- * overflow is not `visible`. With no container (`document.body`), the viewport.
+ * The viewport rect a tooltip portalled into `container` stays inside.
+ *
+ * A `position: fixed` tooltip is clipped only by an element that clips its
+ * overflow and is the tooltip's containing block or an ancestor of it; an
+ * element with `overflow` inside the containing block, or any element when the
+ * containing block is the viewport, does not clip it. So the bounds are the
+ * viewport, narrowed to the nearest clipping element at or above the nearest
+ * element (from `container` up) that is a containing block for fixed
+ * descendants. With no such element, or no container (`document.body`), the
+ * viewport.
  */
 function clippingBounds(container: HTMLElement | null) {
   const bounds = { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight }
+  let containingBlockFound = false
   for (
     let el = container;
     el && el !== document.body && el !== document.documentElement;
     el = el.parentElement
   ) {
     const style = getComputedStyle(el)
-    if (style.overflowX !== 'visible' || style.overflowY !== 'visible') {
+    containingBlockFound ||= containsFixed(style)
+    if (containingBlockFound && clipsOverflow(style)) {
       const clip = el.getBoundingClientRect()
       bounds.left = Math.max(bounds.left, clip.left)
       bounds.top = Math.max(bounds.top, clip.top)
@@ -528,8 +558,9 @@ export function ModelTooltip({ model, deprecatedPast, children }: ModelTooltipPr
       if (y + origin.height > bounds.bottom) {
         y = bounds.bottom - origin.height - 8
       }
-      // Never past the left or top edge, even when the tooltip is larger than the bounds
-      x = Math.max(x, bounds.left)
+      // Never above the top edge, even when the tooltip is taller than the bounds.
+      // x is not clamped: pinning a flipped tooltip to the left edge would put it
+      // over its own row, where it takes the pointer and blocks clicks.
       y = Math.max(y, bounds.top)
       content.style.left = `${x - offsetX}px`
       content.style.top = `${y - offsetY}px`

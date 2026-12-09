@@ -440,6 +440,20 @@ describe('ModelItem', () => {
       expect(areModelItemPropsEqual(prev, same)).toBe(true)
     })
 
+    it('returns true for a new model object without pricing (video)', () => {
+      const prev = { ...baseProps, model: { ...videoModel } }
+      const next = { ...baseProps, model: { ...videoModel } }
+      expect(areModelItemPropsEqual(prev, next)).toBe(true)
+    })
+
+    it('returns false when pricing goes from undefined to defined', () => {
+      const { pricing: _pricing, ...unpriced } = textModel
+      const prev = { ...baseProps, model: unpriced as TextModel }
+      const next = { ...baseProps, model: { ...textModel } }
+      expect(areModelItemPropsEqual(prev, next)).toBe(false)
+      expect(areModelItemPropsEqual(next, prev)).toBe(false)
+    })
+
     it('returns false when model reference changes and id differs', () => {
       const next = {
         ...baseProps,

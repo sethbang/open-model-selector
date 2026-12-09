@@ -1380,10 +1380,11 @@ export const PortalContainerUnthemed: Story = {
 }
 
 /**
- * `portalContainer` inside a 720×300 `overflow: hidden` wrapper, with the
- * selector against the wrapper's right edge. A row tooltip placed against the
- * viewport alone would run past the wrapper's right and bottom edges; it flips
- * left and shifts up to stay inside the wrapper.
+ * `portalContainer` inside a 720×300 wrapper that really clips the fixed
+ * tooltip (`overflow: hidden` plus a `transform`, which makes it the tooltip's
+ * containing block), with the selector against the wrapper's right edge. A row
+ * tooltip placed against the viewport alone would run past the wrapper's right
+ * and bottom edges; it flips left and shifts up to stay inside the wrapper.
  */
 export const TooltipInClippedContainer: Story = {
   parameters: { layout: 'fullscreen' },
@@ -1395,6 +1396,7 @@ export const TooltipInClippedContainer: Story = {
         data-testid="clip-wrapper"
         style={{
           overflow: 'hidden',
+          transform: 'translateZ(0)',
           width: 720,
           height: 300,
           margin: 40,

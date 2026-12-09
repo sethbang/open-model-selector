@@ -16,6 +16,7 @@ import {
   MODEL_ID_TYPE_PATTERNS,
 } from './index'
 import { toNum, extractBaseFields, toBool, toStr, clearSharedCreated } from './index'
+import { isDeprecated } from '../helpers'
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
@@ -317,7 +318,8 @@ describe('extractBaseFields', () => {
     for (const raw of [
       { shutdown_date: null, expiration_date: null, deprecation: null },
       { shutdown_date: '' },
-      { expiration_date: 1798675200 },
+      { expiration_date: 12345 },
+      { expiration_date: 1.5e9 + 0.5 },
       { deprecated_at: 0 },
       { deprecated_at: -1 },
       { deprecated_at: Number.NaN },
@@ -713,9 +715,9 @@ describe('normalizeTextModel', () => {
 
   it('context_length is undefined when no source resolves (distinct from an actual zero)', () => {
     // Previously defaulted to 0, which was indistinguishable from a model with
-    // genuinely zero context. undefined now signals "unknown".
+    // genuinely zero context. undefined now signals "unknown", and so does 0.
     expect(normalizeTextModel({ id: 'x' }).context_length).toBeUndefined()
-    expect(normalizeTextModel({ id: 'x', context_length: 0 }).context_length).toBe(0)
+    expect(normalizeTextModel({ id: 'x', context_length: 0 }).context_length).toBeUndefined()
   })
 
   it('cache pricing from Venice spec', () => {
@@ -1654,5 +1656,62 @@ describe('normalizeTtsModel: cache price and context length', () => {
     })
     expect(perChar.pricing.input).toBeUndefined()
     expect(perChar.pricing.cache_input).toBeUndefined()
+  })
+})
+
+// ═══════════════════════════════════════════════════════════════════════════
+// Value edge cases
+// ═══════════════════════════════════════════════════════════════════════════
+
+describe('normalizer value edge cases', () => {
+  type Text = { name: string; context_length?: number; created: number }
+  const text = (r: Record<string, unknown>) => defaultModelNormalizer(r) as unknown as Text
+
+  it('toNum rejects booleans and non-finite values', () => {
+    expect(toNum(true)).toBeUndefined()
+    expect(toNum(false)).toBeUndefined()
+    expect(toNum(Infinity)).toBeUndefined()
+    expect(toNum(-Infinity)).toBeUndefined()
+    expect(toNum('Infinity')).toBeUndefined()
+    expect(toNum('42')).toBe(42)
+  })
+
+  it('a whitespace-only name falls back to the next name source', () => {
+    // The chain is model_spec.name, name, display_name, id.
+    expect(text({ id: 'acme/m1', name: '   ', display_name: 'M One' }).name).toBe('M One')
+    expect(text({ id: 'acme/m1', display_name: '   ' }).name).toBe('acme/m1')
+    expect(text({ id: 'acme/m1', model_spec: { name: ' ' }, name: 'M One' }).name).toBe('M One')
+  })
+
+  it('0 or negative max_context_length is unknown', () => {
+    for (const v of [0, -1, '0']) {
+      expect(text({ id: 'm', max_context_length: v }).context_length).toBeUndefined()
+    }
+    expect(text({ id: 'm', context_length: 0, context_window: 8192 }).context_length).toBe(8192)
+  })
+
+  it('Infinity context_length is unknown and Infinity created is 0', () => {
+    const m = text({ id: 'm', context_length: Infinity, created: Infinity })
+    expect(m.context_length).toBeUndefined()
+    expect(m.created).toBe(0)
+  })
+
+  it('the normalizer reads a raw numeric epoch-seconds deprecation date', () => {
+    const secs = Date.UTC(2025, 0, 1) / 1000
+    for (const r of [
+      { id: 'm', deprecation: { date: secs } },
+      { id: 'm', model_spec: { deprecation: { date: secs } } },
+      { id: 'm', shutdown_date: secs },
+    ]) {
+      const date = defaultModelNormalizer(r).deprecation?.date
+      expect(date).toBe(String(secs))
+      expect(isDeprecated(date!, Date.UTC(2026, 0, 1))).toBe(true)
+    }
+    expect(
+      defaultModelNormalizer({ id: 'm', deprecation: { date: Infinity } }).deprecation,
+    ).toBeUndefined()
+    expect(
+      defaultModelNormalizer({ id: 'm', deprecation: { date: true } }).deprecation,
+    ).toBeUndefined()
   })
 })

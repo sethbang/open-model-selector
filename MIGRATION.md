@@ -19,6 +19,9 @@ How to use this file: find each row of the summary table that matches your setup
 | Text alternatives in model rows               | Tests only                     | one line        | [#row-text-alternatives](#row-text-alternatives)         |
 | Theming the popover and tooltip               | Custom themes                  | small           | [#portal-theming](#portal-theming)                       |
 | Colours and Windows high-contrast mode        | Everyone                       | none            | [#colors](#colors)                                       |
+| `toNum` and the number fields                 | Apps that call `toNum`         | none            | [#to-num](#to-num)                                       |
+| Epoch deprecation dates                       | Apps that read `deprecation`   | none            | [#epoch-dates](#epoch-dates)                             |
+| Unknown context length, `created` and names   | Apps that read these fields    | none / one line | [#unknown-values](#unknown-values)                       |
 
 <a id="model-types"></a>
 
@@ -794,3 +797,143 @@ Paste this CSS into a stylesheet that loads after `open-model-selector/styles.cs
 ```
 
 The high-contrast outlines and borders apply only when `forced-colors: active` matches. Leave them in place.
+
+<a id="to-num"></a>
+
+## `toNum` and the number fields
+
+### What changed
+
+`toNum` returns `undefined` for a boolean, for `Infinity` and `-Infinity`, and for the string `'Infinity'`. 0.5.0 turned `true` into `1`, `false` into `0` and `'Infinity'` into `Infinity`. A finite number or numeric string still converts: `toNum('42')` is `42`.
+
+Every field the normalizers read through `toNum` follows: `created`, `released`, context length and prices. A response that sends `"created": true` or `"context_length": Infinity` now gives the unknown value instead of `1` or `Infinity`.
+
+### Am I affected?
+
+You are affected when your code calls `toNum` on values that can be booleans, or relies on `Infinity` coming back. Search for it:
+
+```sh
+grep -rn "toNum" src
+```
+
+If it prints nothing, no change is needed. In the library's test catalog no model sends a boolean or an infinite number, so no normalized value changes.
+
+### What to do
+
+1. Treat `undefined` as unknown. Do not read `toNum(true)` as `1`.
+2. Update tests that pass a boolean or `Infinity` to `toNum`.
+
+### Keep the old behaviour
+
+Use this function in place of `toNum`:
+
+<!-- snippet: to-num-keep -->
+
+```ts
+export function oldToNum(v: unknown): number | undefined {
+  if (v === null || v === undefined || v === '') return undefined
+  const n = Number(v)
+  return Number.isNaN(n) ? undefined : n
+}
+```
+
+<a id="epoch-dates"></a>
+
+## Epoch deprecation dates
+
+### What changed
+
+`isDeprecated`, and the row and tooltip that display a deprecation date, read a date that is a string of digits only. A string of 9 to 11 digits is epoch seconds. A string of 12 to 14 digits is epoch milliseconds. Any other string takes the path it took in 0.5.0.
+
+`String(Date.UTC(2025, 0, 1) / 1000)` is `"1735689600"`. `isDeprecated("1735689600")` is `true` after 2025-01-01 00:00 UTC, and the row shows `2025-01-01`. 0.5.0 could not parse it, so it never counted as past and the row showed the digits.
+
+The normalizers also keep a whole number of 9 to 14 digits in `shutdown_date`, `expiration_date`, `deprecation` and the `date` of `deprecation` and `model_spec.deprecation`. The number becomes its digit string, so `{ "deprecation": { "date": 1735689600 } }` gives `deprecation: { date: "1735689600" }`. Other numbers are skipped. The `deprecated_at` field still becomes an ISO string.
+
+In the library's test catalog no model sends an epoch date in these fields, so nothing changes there.
+
+### Am I affected?
+
+You are affected when a provider sends a numeric deprecation date, or your code passes a digit-only string to `isDeprecated`. Search for it:
+
+```sh
+grep -rnE "isDeprecated|\.deprecation" src
+```
+
+If it prints nothing, only the badges and the `showDeprecated={false}` filter change, and only for models that send an epoch date.
+
+### What to do
+
+Nothing. A model with a past epoch date now gets the badge and leaves the list under `showDeprecated={false}`. To keep it listed, remove that prop.
+
+### Keep the old behaviour
+
+Pass this normalizer as the `normalizer` prop of `<ModelSelector>` or `useModels`. It drops a deprecation date that is a digit-only string:
+
+<!-- snippet: epoch-dates-keep -->
+
+```ts
+import { defaultModelNormalizer } from 'open-model-selector/utils'
+import type { AnyModel } from 'open-model-selector/utils'
+
+export function normalizer(raw: Record<string, unknown>): AnyModel {
+  const model = { ...defaultModelNormalizer(raw) }
+  if (model.deprecation && /^\d+$/.test(model.deprecation.date)) delete model.deprecation
+  return model
+}
+```
+
+<a id="unknown-values"></a>
+
+## Unknown context length, `created` and names
+
+### What changed
+
+Four inputs now give the unknown value:
+
+- A `context_length` of `0`, a negative number or `Infinity` is unknown. `context_length` is `undefined`. Each of `context_length`, `context_window`, `max_context_length` and `model_spec.availableContextTokens` is skipped when it is not a positive finite number, so `{ "context_length": 0, "context_window": 8192 }` gives `8192`.
+- A `created` of `Infinity` is unknown. `created` is `0`.
+- A `name`, `display_name` or `model_spec.name` that holds only whitespace is skipped, as an empty one was. The order is `model_spec.name`, then `name`, then `display_name`, then the model ID.
+
+In the library's test catalog as shipped with 0.5.0, 59 models sent a context length of `0` and had `context_length: 0`. They now have no `context_length`:
+
+| Provider          | Models | Before              | After       |
+| ----------------- | ------ | ------------------- | ----------- |
+| Vercel AI Gateway | 51     | `context_length: 0` | `undefined` |
+| Together AI       | 8      | `context_length: 0` | `undefined` |
+
+### Am I affected?
+
+You are affected when your code reads `context_length`, or compares it with `0`. Search for it:
+
+```sh
+grep -rnE "context_length" src
+```
+
+If it prints nothing, rows of these models lose the empty context line and nothing else changes.
+
+### What to do
+
+1. Treat a missing `context_length` as unknown. Do not test it with `=== 0`.
+2. Update snapshot tests that contain `context_length: 0`.
+
+### Keep the old behaviour
+
+Pass this normalizer as the `normalizer` prop of `<ModelSelector>` or `useModels`. It puts `context_length: 0` back on a text model that reports a context of `0`:
+
+<!-- snippet: unknown-values-keep -->
+
+```ts
+import { defaultModelNormalizer } from 'open-model-selector/utils'
+import type { AnyModel } from 'open-model-selector/utils'
+
+export function normalizer(raw: Record<string, unknown>): AnyModel {
+  const model = defaultModelNormalizer(raw)
+  const reportsZero = [raw.context_length, raw.context_window, raw.max_context_length].some(
+    (v) => v === 0 || v === '0',
+  )
+  if (reportsZero && 'context_length' in model && model.context_length === undefined) {
+    return { ...model, context_length: 0 }
+  }
+  return model
+}
+```

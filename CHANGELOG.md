@@ -11,6 +11,12 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 - **A non-JSON response body gives a fixed error.** A 200 response whose body is not JSON now sets `error.message` to `Invalid response: the body is not JSON` instead of the browser's parse error, which could quote the start of the body. The original error is logged with `console.warn` in development only.
 - **`check:esm` covers the `useModels` warnings.** The check now fails when any dev warning string sits outside the `NODE_ENV` guard.
+- **`toNum` rejects booleans and non-finite values.** `toNum(true)` and `toNum('Infinity')` return `undefined` instead of `1` and `Infinity`. See [MIGRATION.md](MIGRATION.md#to-num).
+- **Epoch deprecation dates are read.** `isDeprecated` and `formatDeprecationDate` accept a digit-only string of epoch seconds (9 to 11 digits) or milliseconds (12 to 14 digits), and the normalizers keep a numeric epoch `deprecation` date as its digit string. See [MIGRATION.md](MIGRATION.md#epoch-dates).
+
+### Changed
+
+- **Unknown context length, `created` and names.** A `context_length` of `0`, a negative one or `Infinity` is unknown (`undefined`), an `Infinity` `created` is `0`, and a whitespace-only name falls through to the next name source. In the test catalog 59 models lose a `context_length` of `0`. See [MIGRATION.md](MIGRATION.md#unknown-values).
 
 ## [0.5.0] — 2026-12-08
 

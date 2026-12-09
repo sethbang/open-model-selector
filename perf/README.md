@@ -244,7 +244,12 @@ and compares the sizes with `perf/size-budget.json`. It exits 1 when:
 - `dist/utils.js` or `dist/utils.cjs` contains a `"use client"` directive, which would turn the
   RSC-safe entry into a client module.
 
-`npm run perf:size -- --update` rewrites the budget from the current `dist/`. CI runs the check
+- `dist/index.js` is over its `minGzipCap` (17,444 B for 0.6.0), measured as the size after
+  minifying with the pinned `esbuild` devDependency and gzipping at level 9. The cap has no slack
+  and the check prints the measured value next to it.
+
+`npm run perf:size -- --update` rewrites the budget from the current `dist/` and keeps `minGzipCap`
+as it is: raising the cap is a human decision made by editing `perf/size-budget.json`. CI runs the check
 after Build on the Node 24 / React 19 leg of `ci.yml` and in `perf.yml`.
 
 ## Baseline summary (0.3.1, 2026-12-08, Apple M1 Max)

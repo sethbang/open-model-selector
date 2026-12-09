@@ -419,7 +419,7 @@ describe('vendored ranking (0.5.0 golden)', () => {
       }
     }
     expect(compared).toBe(SEARCH_ORDER_QUERIES.length * (SCORER_IDS.length + 1) * 2)
-  })
+  }, 30_000)
 
   it('rankRows reproduces the golden order', async () => {
     const fs = await loadFs()

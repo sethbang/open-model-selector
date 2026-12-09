@@ -323,8 +323,8 @@
   box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.35);
 }
 
-/* Command (cmdk) */
-.oms-popover-content [cmdk-root] {
+/* Model list (combobox popover) */
+.oms-popover-content [data-oms-root] {
   display: flex;
   flex-direction: column;
   width: 100%;
@@ -337,7 +337,7 @@
   padding: 0 12px;
 }
 
-.oms-popover-content [cmdk-input][cmdk-input] {
+.oms-popover-content [data-oms-input][data-oms-input] {
   display: flex;
   height: 36px;
   width: 100%;
@@ -352,14 +352,14 @@
   appearance: none;
   color: hsl(var(--oms-foreground, var(--oms-d-foreground)));
 }
-.oms-popover-content [cmdk-input][cmdk-input]:focus-visible {
+.oms-popover-content [data-oms-input][data-oms-input]:focus-visible {
   box-shadow: none;
 }
-.oms-popover-content [cmdk-input]::placeholder {
+.oms-popover-content [data-oms-input]::placeholder {
   color: hsl(var(--oms-muted-foreground, var(--oms-d-muted-foreground)));
 }
 
-.oms-popover-content [cmdk-list] {
+.oms-popover-content [data-oms-list] {
   max-height: 300px;
   overflow-y: auto;
   overflow-x: hidden;
@@ -374,7 +374,7 @@
   border: 0;
 }
 
-.oms-popover-content [cmdk-group-heading] {
+.oms-popover-content [data-oms-group-heading] {
   padding: 8px 12px 4px 12px;
   font-size: 10px;
   font-weight: 600;
@@ -383,7 +383,7 @@
   letter-spacing: 0.05em;
 }
 
-.oms-popover-content [cmdk-item] {
+.oms-popover-content [data-oms-item] {
   display: flex;
   align-items: center;
   position: relative;
@@ -394,11 +394,11 @@
   font-size: 11px;
   outline: none;
 }
-.oms-popover-content [cmdk-item][data-selected='true'] {
+.oms-popover-content [data-oms-item][data-selected='true'] {
   background-color: hsl(var(--oms-accent, var(--oms-d-accent)));
   color: hsl(var(--oms-accent-foreground, var(--oms-d-accent-foreground)));
 }
-.oms-popover-content [cmdk-item][data-disabled='true'] {
+.oms-popover-content [data-oms-item][data-disabled='true'] {
   opacity: 0.5;
   pointer-events: none;
 }
@@ -439,7 +439,7 @@
 }
 
 /* Separator */
-.oms-popover-content [cmdk-separator] {
+.oms-popover-content [data-oms-separator] {
   height: 1px;
   background-color: hsl(var(--oms-border, var(--oms-d-border)));
   margin: 8px 0;
@@ -994,11 +994,11 @@
  * Outlines and borders in system colours put those cues back.
  */
 @media (forced-colors: active) {
-  .oms-popover-content [cmdk-item][data-selected='true'] {
+  .oms-popover-content [data-oms-item][data-selected='true'] {
     outline: 2px solid Highlight;
     outline-offset: -2px;
   }
-  .oms-popover-content [cmdk-item][data-disabled='true'] {
+  .oms-popover-content [data-oms-item][data-disabled='true'] {
     color: GrayText;
   }
   .oms-search-container:focus-within {

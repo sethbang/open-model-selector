@@ -58,8 +58,16 @@ describe('formatPrice', () => {
   })
 
   it('formats price just below the 0.01 boundary', () => {
-    // 9.99e-9 per token → 0.00999 per 1M → < 0.01 → 6 decimal places
-    expect(formatPrice(9.99e-9)).toBe('$0.009990')
+    // 9.99e-9 per token → 0.00999 per 1M → < 0.01 → up to 6 decimals, trailing zeros trimmed
+    expect(formatPrice(9.99e-9)).toBe('$0.00999')
+  })
+
+  it('trims trailing zeros but keeps two decimals', () => {
+    // Inputs are per-token; the comments give the per-million value.
+    expect(formatPrice(7.5e-9)).toBe('$0.0075') // 0.0075 per 1M
+    expect(formatPrice(5e-7)).toBe('$0.50') // 0.5 per 1M
+    expect(formatPrice(3e-6)).toBe('$3.00') // 3 per 1M
+    expect(formatPrice(1.25e-10)).toBe('$0.000125') // 0.000125 per 1M
   })
 
   it('formats OpenRouter-style string prices', () => {

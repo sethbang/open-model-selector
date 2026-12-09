@@ -10,6 +10,7 @@ import { describe, expect, it } from 'vitest'
 
 import * as utils from '../src/utils/index'
 import type { AnyModel } from '../src/types'
+import { formatDeprecationDate } from '../src/utils/helpers'
 
 const require = createRequire(import.meta.url)
 const { readFileSync, readdirSync } = require('node:fs') as {
@@ -1090,5 +1091,135 @@ describe('malformed-responses', () => {
     expect(section).toContain('Skipped 1 of 3 models that could not be normalized.')
     expect(hook).toContain("'Invalid response: responseExtractor must return an array'")
     expect(section).toContain('Invalid response: responseExtractor must return an array')
+  })
+})
+
+describe('to-num', () => {
+  const { toNum, defaultModelNormalizer } = utils
+  const { oldToNum } = loadSnippet('to-num-keep') as {
+    oldToNum: (v: unknown) => number | undefined
+  }
+
+  it('returns undefined for a boolean and for infinite values', () => {
+    expect(toNum(true)).toBeUndefined()
+    expect(toNum(false)).toBeUndefined()
+    expect(toNum(Infinity)).toBeUndefined()
+    expect(toNum(-Infinity)).toBeUndefined()
+    expect(toNum('Infinity')).toBeUndefined()
+    expect(toNum('42')).toBe(42)
+  })
+
+  it('a boolean created is unknown', () => {
+    expect(defaultModelNormalizer({ id: 'acme-1', created: true }).created).toBe(0)
+  })
+
+  it('the old function turns true into 1 and Infinity into Infinity', () => {
+    expect(oldToNum(true)).toBe(1)
+    expect(oldToNum('Infinity')).toBe(Infinity)
+    expect(oldToNum('42')).toBe(42)
+  })
+})
+
+describe('epoch-dates', () => {
+  const { defaultModelNormalizer, isDeprecated } = utils
+  const { normalizer } = loadSnippet('epoch-dates-keep') as {
+    normalizer: (raw: Record<string, unknown>) => AnyModel
+  }
+  const secs = Date.UTC(2025, 0, 1) / 1000
+  const NOW = Date.UTC(2026, 0, 1)
+
+  it('reads 9 to 11 digits as seconds and 12 to 14 digits as milliseconds', () => {
+    expect(String(secs)).toBe('1735689600')
+    expect(isDeprecated('1735689600', NOW)).toBe(true)
+    expect(isDeprecated(String(Date.UTC(2027, 0, 1) / 1000), NOW)).toBe(false)
+    expect(isDeprecated(String(secs * 1000), NOW)).toBe(true)
+    expect(isDeprecated(String(Date.UTC(2027, 0, 1)), NOW)).toBe(false)
+    expect(formatDeprecationDate('1735689600')).toBe('2025-01-01')
+  })
+
+  it('other strings take the 0.5.0 path', () => {
+    expect(isDeprecated('2025', NOW)).toBe(true)
+    expect(isDeprecated('12345678', NOW)).toBe(false)
+    expect(formatDeprecationDate('12345678')).toBe('12345678')
+  })
+
+  it('keeps a number of 9 to 14 digits as its digit string', () => {
+    expect(
+      defaultModelNormalizer({ id: 'acme-1', deprecation: { date: secs } }).deprecation,
+    ).toEqual({
+      date: '1735689600',
+    })
+    expect(defaultModelNormalizer({ id: 'acme-1', shutdown_date: secs }).deprecation).toEqual({
+      date: '1735689600',
+    })
+    expect(
+      defaultModelNormalizer({ id: 'acme-1', model_spec: { deprecation: { date: secs } } })
+        .deprecation,
+    ).toEqual({ date: '1735689600' })
+    expect(defaultModelNormalizer({ id: 'acme-1', deprecation: { date: 12345 } }).deprecation).toBe(
+      undefined,
+    )
+  })
+
+  it('deprecated_at still becomes an ISO string', () => {
+    expect(
+      defaultModelNormalizer({ id: 'acme-1', deprecated_at: 1798675200000 }).deprecation,
+    ).toEqual({ date: '2026-12-31T00:00:00.000Z' })
+  })
+
+  it('the keep-the-old-behaviour normalizer drops a digit-only date', () => {
+    expect(normalizer({ id: 'acme-1', deprecation: { date: secs } }).deprecation).toBeUndefined()
+    expect(normalizer({ id: 'acme-1', shutdown_date: '2027-01-14' }).deprecation).toEqual({
+      date: '2027-01-14',
+    })
+  })
+})
+
+describe('unknown-values', () => {
+  const { defaultModelNormalizer } = utils
+  const { normalizer } = loadSnippet('unknown-values-keep') as {
+    normalizer: (raw: Record<string, unknown>) => AnyModel
+  }
+  const contextOf = (m: AnyModel) => ('context_length' in m ? m.context_length : undefined)
+
+  it('a context length of 0, a negative one or Infinity is unknown', () => {
+    for (const v of [0, '0', -1, Infinity]) {
+      expect(contextOf(defaultModelNormalizer({ id: 'acme-1', context_length: v }))).toBeUndefined()
+    }
+  })
+
+  it('a field that is not positive and finite is skipped', () => {
+    expect(
+      contextOf(defaultModelNormalizer({ id: 'acme-1', context_length: 0, context_window: 8192 })),
+    ).toBe(8192)
+  })
+
+  it('an Infinity created is 0', () => {
+    expect(defaultModelNormalizer({ id: 'acme-1', created: Infinity }).created).toBe(0)
+  })
+
+  it('a whitespace-only name is skipped', () => {
+    const raw = { id: 'acme-1', model_spec: { name: ' ' }, name: '\t', display_name: 'Acme One' }
+    expect(defaultModelNormalizer(raw).name).toBe('Acme One')
+    expect(defaultModelNormalizer({ id: 'acme-1', name: '  ' }).name).toBe('acme-1')
+  })
+
+  it('59 models of the catalog lose a context length of 0', () => {
+    let count = 0
+    for (const file of loadDataset()) {
+      for (const raw of file.data) {
+        const m = defaultModelNormalizer(raw)
+        const before = [raw.context_length, raw.context_window, raw.max_context_length].find(
+          (v) => v !== undefined && v !== null && v !== '',
+        )
+        if ('context_length' in m && m.context_length === undefined && Number(before) === 0) count++
+      }
+    }
+    expect(count).toBe(59)
+  })
+
+  it('the keep-the-old-behaviour normalizer puts context_length 0 back', () => {
+    expect(contextOf(normalizer({ id: 'acme-1', context_length: 0 }))).toBe(0)
+    expect(contextOf(normalizer({ id: 'acme-1', context_length: 4096 }))).toBe(4096)
   })
 })

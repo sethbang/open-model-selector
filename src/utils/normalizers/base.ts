@@ -1,11 +1,12 @@
 import type { BaseModel } from '../../types'
 import { inferProviderFamily } from './provider-families'
 
-/** Safely coerce an unknown value to a number. Returns undefined for non-numeric/NaN. */
+/** Safely coerce an unknown value to a number. Returns undefined for booleans,
+ *  non-numeric strings, NaN and non-finite values (`Infinity`, `'Infinity'`). */
 export function toNum(v: unknown): number | undefined {
-  if (v === null || v === undefined || v === '') return undefined
+  if (v === null || v === undefined || v === '' || typeof v === 'boolean') return undefined
   const n = Number(v)
-  return Number.isNaN(n) ? undefined : n
+  return Number.isFinite(n) ? n : undefined
 }
 
 /** Strict boolean guard. Returns the value when it is a real boolean, undefined otherwise.
@@ -45,7 +46,7 @@ export function extractBaseFields(raw: Record<string, unknown>): Omit<BaseModel,
 
   return {
     id,
-    name: toStr(spec?.name) || toStr(raw.name) || toStr(raw.display_name) || id,
+    name: nonBlank(spec?.name) ?? nonBlank(raw.name) ?? nonBlank(raw.display_name) ?? id,
     provider,
     // `released` is the model's release date where a provider sends both; 0 means unknown.
     created: toNum(raw.released) ?? toNum(raw.created) ?? 0,
@@ -102,8 +103,19 @@ function toPrivacy(v: unknown): 'private' | 'anonymized' | undefined {
   return v === 'private' || v === 'anonymized' ? v : undefined
 }
 
-/** `{ date }` for a non-empty string, undefined otherwise. */
+/** A string with something other than whitespace in it, as sent. Undefined otherwise. */
+function nonBlank(v: unknown): string | undefined {
+  const s = toStr(v)
+  return s && s.trim() ? s : undefined
+}
+
+/** `{ date }` for a non-empty string, or for an integer of 9-14 digits (epoch seconds
+ *  or milliseconds, the range `isDeprecated` reads) kept as its digit string.
+ *  Undefined otherwise. */
 function toDateObj(v: unknown): { date: string } | undefined {
+  if (typeof v === 'number') {
+    return Number.isSafeInteger(v) && /^\d{9,14}$/.test(String(v)) ? { date: String(v) } : undefined
+  }
   return typeof v === 'string' && v.trim() !== '' ? { date: v } : undefined
 }
 

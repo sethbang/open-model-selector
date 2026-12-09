@@ -93,3 +93,24 @@ describe('formatDeprecationDate', () => {
     expect(formatDeprecationDate('')).toBe('')
   })
 })
+
+describe('epoch-string dates', () => {
+  const now = Date.UTC(2026, 0, 1)
+
+  it('isDeprecated parses epoch-seconds and epoch-ms strings', () => {
+    expect(isDeprecated(String(Date.UTC(2025, 0, 1) / 1000), now)).toBe(true)
+    expect(isDeprecated(String(Date.UTC(2027, 0, 1) / 1000), now)).toBe(false)
+    expect(isDeprecated(String(Date.UTC(2025, 0, 1)), now)).toBe(true)
+    expect(isDeprecated(String(Date.UTC(2027, 0, 1)), now)).toBe(false)
+  })
+
+  it('leaves other digit strings on the Date.parse path', () => {
+    expect(isDeprecated('2025', now)).toBe(true)
+    expect(isDeprecated('12345678', now)).toBe(false)
+  })
+
+  it('formatDeprecationDate shows YYYY-MM-DD for an epoch-seconds or epoch-ms string', () => {
+    expect(formatDeprecationDate(String(Date.UTC(2026, 4, 1) / 1000))).toBe('2026-05-01')
+    expect(formatDeprecationDate(String(Date.UTC(2026, 4, 1)))).toBe('2026-05-01')
+  })
+})

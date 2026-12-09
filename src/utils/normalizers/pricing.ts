@@ -132,15 +132,19 @@ export function readNonTextTokenPricing(
   return readPromptCompletionPricing(raw)
 }
 
-/** The context window in tokens: the first numeric value of `context_length`,
+/** The context window in tokens: the first positive finite value of `context_length`,
  *  `context_window`, `max_context_length` and Venice `model_spec.availableContextTokens`.
- *  Undefined when none is set. */
+ *  Undefined when none is set; `0` and negative values mean unknown. */
 export function readContextLength(raw: Record<string, unknown>): number | undefined {
   const spec = raw.model_spec as Record<string, unknown> | undefined
-  return (
-    toNum(raw.context_length) ??
-    toNum(raw.context_window) ??
-    toNum(raw.max_context_length) ??
-    toNum(spec?.availableContextTokens)
-  )
+  for (const v of [
+    raw.context_length,
+    raw.context_window,
+    raw.max_context_length,
+    spec?.availableContextTokens,
+  ]) {
+    const n = toNum(v)
+    if (n !== undefined && n > 0) return n
+  }
+  return undefined
 }

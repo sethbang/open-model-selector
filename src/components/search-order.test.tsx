@@ -21,14 +21,36 @@
  *   UPDATE_GOLDEN=1 npx vitest run --project component src/components/search-order.test.tsx
  * The file is written only when every query ran, so a `-t` run cannot clobber it.
  */
-import { describe, it, expect, beforeAll, afterAll } from 'vitest'
+import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from 'vitest'
 import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ModelSelector, SYSTEM_DEFAULT_VALUE } from './model-selector'
-import { buildSearchIndex, createModelFilter } from './model-search'
+import { defaultFilter } from 'cmdk'
+import { commandScore } from './command-score'
+import { buildSearchIndex, createModelFilter, rankRows } from './model-search'
 import { SEARCH_ORDER_QUERIES } from './search-order.queries'
 import { defaultModelNormalizer } from '../utils/normalizers'
+import { isDeprecated } from '../utils/helpers'
 import type { AnyModel } from '../types'
+
+/**
+ * The clock every test here runs on. The dataset holds models with future
+ * deprecation dates (the `gpt-5` family from 2026-12-11), and "past
+ * deprecation" sorts last, so the order depends on the date. Only `Date` is
+ * faked: React and user-event timers stay real.
+ */
+const PINNED_NOW = '2026-12-08T12:00:00Z'
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date(PINNED_NOW))
+})
+afterEach(() => {
+  vi.useRealTimers()
+})
+
+it('runs on the pinned clock', () => {
+  expect(new Date(Date.now()).toISOString()).toBe('2026-12-08T12:00:00.000Z')
+})
 
 type GroupName = 'system' | 'favorites' | 'all'
 
@@ -368,5 +390,89 @@ describe('search order (0.5.0 golden)', { timeout: 60_000 }, () => {
       'babbage:ft-example-2023-07-15-02-28-51',
       'canopylabs/orpheus-v1-english',
     ])
+  })
+})
+
+// The vendored scorer and `rankRows` against the same golden file, with no React.
+describe('vendored ranking (0.5.0 golden)', () => {
+  const dataset = loadDataset()
+  const filter = createModelFilter(buildSearchIndex(dataset))
+  const valueOf = (m: AnyModel) => m.id.trim()
+
+  /** The ids the scorer is compared on: every dataset id, the two `zzzzqq` rows included. */
+  const SCORER_IDS = dataset.map((m) => m.id)
+
+  it('commandScore matches cmdk defaultFilter', () => {
+    const byId = new Map(dataset.map((m) => [m.id, m]))
+    for (const id of ['arize-ai/qwen-2-1.5b-instruct', 'Qwen/Qwen3-TTS-12Hz-1.7B']) {
+      expect(byId.has(id), id).toBe(true)
+    }
+    let compared = 0
+    for (const query of SEARCH_ORDER_QUERIES) {
+      for (const id of [...SCORER_IDS, SYSTEM_DEFAULT_VALUE]) {
+        const m = byId.get(id)
+        const keywords = m ? keywordsOf(m) : []
+        // Bare id, as cmdk scores a row without keywords.
+        expect(commandScore(id, query), `${query} on ${id}`).toBe(defaultFilter(id, query))
+        // With the row's keywords, as `model-item.tsx` passes them.
+        expect(commandScore(id, query, keywords), `${query} on ${id} + keywords`).toBe(
+          defaultFilter(id, query, keywords),
+        )
+        compared += 2
+      }
+    }
+    expect(compared).toBe(SEARCH_ORDER_QUERIES.length * (SCORER_IDS.length + 1) * 2)
+  })
+
+  it('rankRows reproduces the golden order', async () => {
+    const fs = await loadFs()
+    const goldenPath = expect
+      .getState()
+      .testPath!.replace(/src\/components\/search-order\.test\.tsx$/, GOLDEN_FILE)
+    const golden = JSON.parse(fs.readFileSync(goldenPath, 'utf8')) as Golden
+
+    // The selector's list: sorted by name with past-deprecation models last, then
+    // split into favourites and the rest.
+    const byName = [...dataset].sort((a, b) => (a.name || a.id).localeCompare(b.name || b.id))
+    const past = (m: AnyModel) => !!m.deprecation && isDeprecated(m.deprecation.date, Date.now())
+    const sorted = [...byName.filter((m) => !past(m)), ...byName.filter(past)]
+    const isFavorite = (m: AnyModel) => FAVORITE_IDS.includes(m.id)
+    const favoriteRows = sorted.filter(isFavorite)
+    const otherRows = sorted.filter((m) => !isFavorite(m))
+    const systemRow = [{ id: SYSTEM_DEFAULT_VALUE }]
+    const rank = (rows: AnyModel[], query: string) =>
+      rankRows(rows, query, filter, valueOf, keywordsOf).map(valueOf)
+    const sortRuns = (r: string[][]) => r.map((t) => [...t].sort()).sort()
+
+    expect(Object.keys(golden)).toEqual([...SEARCH_ORDER_QUERIES])
+    for (const query of SEARCH_ORDER_QUERIES) {
+      const expected = golden[query]
+      const score = (id: string) => {
+        const m = dataset.find((d) => d.id === id)
+        return filter(id.trim(), query, m ? keywordsOf(m) : [])
+      }
+      const favorites = topWithTies(rank(favoriteRows, query), score)
+      const all = topWithTies(rank(otherRows, query), score)
+
+      const system =
+        rankRows(
+          systemRow,
+          query,
+          filter,
+          (r) => r.id,
+          () => [],
+        ).length > 0
+      expect(system, `system row for ${JSON.stringify(query)}`).toBe(expected.system)
+
+      expect(normalizeTies(favorites, expected.ties), `favorites ${JSON.stringify(query)}`).toEqual(
+        normalizeTies(expected.favorites, expected.ties),
+      )
+      expect(normalizeTies(all, expected.ties), `all ${JSON.stringify(query)}`).toEqual(
+        normalizeTies(expected.all, expected.ties),
+      )
+      expect(sortRuns([...tieRuns(favorites, score), ...tieRuns(all, score)])).toEqual(
+        sortRuns(expected.ties),
+      )
+    }
   })
 })

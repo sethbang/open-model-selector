@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildSearchIndex, createModelFilter } from './model-search'
+import { buildSearchIndex, createModelFilter, rankRows } from './model-search'
 import { defaultModelNormalizer } from '../utils/normalizers'
 import type { AnyModel, TextModel } from '../types'
 import openrouter from '../../test-fixtures/dataset/openrouter.json'
@@ -117,5 +117,89 @@ describe('model search filter', () => {
     const f = createModelFilter(buildSearchIndex([m]))
     // cmdk trims item values before calling the filter.
     expect(f('acme/padded', 'summarization', [])).toBe(0.5)
+  })
+})
+
+describe('rankRows', () => {
+  interface Row {
+    id: string
+    kw?: string[]
+  }
+  const rank = (
+    rows: Row[],
+    search: string,
+    filter: (v: string, s: string, k?: string[]) => number,
+  ) =>
+    rankRows(
+      rows,
+      search,
+      filter,
+      (r) => r.id,
+      (r) => r.kw ?? [],
+    ).map((r) => r.id)
+  // Scores by the length of the id; 0 for ids starting with "x".
+  const byLength = (value: string) => (value.startsWith('x') ? 0 : 10 - value.length)
+
+  it('returns the same rows for an empty search', () => {
+    const rows = [{ id: 'bb' }, { id: 'xa' }, { id: 'a' }]
+    expect(
+      rankRows(
+        rows,
+        '',
+        byLength,
+        (r) => r.id,
+        () => [],
+      ),
+    ).toBe(rows)
+  })
+
+  it('drops rows that score 0 and sorts by score, highest first', () => {
+    expect(rank([{ id: 'ccc' }, { id: 'xa' }, { id: 'a' }, { id: 'bb' }], 'q', byLength)).toEqual([
+      'a',
+      'bb',
+      'ccc',
+    ])
+  })
+
+  it('keeps input order for equal scores', () => {
+    const rows = ['e', 'd', 'c', 'b', 'a', 'f'].map((id) => ({ id }))
+    expect(rank(rows, 'q', () => 1)).toEqual(['e', 'd', 'c', 'b', 'a', 'f'])
+  })
+
+  it('passes each row its value, the search and its keywords', () => {
+    const seen: [string, string, string[] | undefined][] = []
+    rankRows(
+      [{ id: 'a', kw: ['k1', 'k2'] }, { id: 'b' }],
+      ' x ',
+      (v, s, k) => (seen.push([v, s, k]), 1),
+      (r) => r.id,
+      (r) => r.kw ?? [],
+    )
+    expect(seen).toEqual([
+      ['a', ' x ', ['k1', 'k2']],
+      ['b', ' x ', []],
+    ])
+  })
+
+  it('scores a whitespace-only search like any other, keeping every row in order', () => {
+    const filter = createModelFilter(buildSearchIndex(DATASET))
+    const rows = DATASET.slice(0, 50)
+    const ranked = rankRows(
+      rows,
+      '   ',
+      filter,
+      (m) => m.id,
+      (m) => [m.name, m.provider, m.type],
+    )
+    expect(ranked).toEqual(rows)
+    expect(ranked).not.toBe(rows)
+  })
+
+  it('ranks the system-default row (no keywords) with the same rule', () => {
+    const filter = createModelFilter(buildSearchIndex(DATASET))
+    const system = [{ id: 'system_default' }]
+    const run = (q: string) => rank(system, q, filter)
+    expect(run('system')).toEqual(['system_default'])
+    expect(run('gpt')).toEqual([])
   })
 })

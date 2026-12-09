@@ -56,16 +56,25 @@ function SearchResultAnnouncer({
   search: string
 }) {
   const [announcement, setAnnouncement] = React.useState('')
+  // Skips a set to the text already shown: the no-op clear on mount otherwise
+  // costs an extra commit on the next parent render.
+  const shown = React.useRef('')
+  const announce = (text: string) => {
+    if (shown.current !== text) {
+      shown.current = text
+      setAnnouncement(text)
+    }
+  }
 
   React.useEffect(() => {
     // Only announce when there's an active search query
     if (!search) {
-      setAnnouncement('')
+      announce('')
       return
     }
 
     const timer = setTimeout(() => {
-      setAnnouncement(
+      announce(
         filteredCount === 0
           ? 'No models found'
           : filteredCount === 1

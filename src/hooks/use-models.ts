@@ -140,6 +140,8 @@ export function useModels(props: UseModelsProps): UseModelsResult {
         try {
           json = await response.json()
         } catch (parseError) {
+          // Only a parse failure gets the fixed text; a network or timeout error keeps its own.
+          if (!(parseError instanceof SyntaxError)) throw parseError
           // Fixed text: the engine's parse error can quote the start of the body.
           try {
             if (process.env.NODE_ENV !== 'production') {

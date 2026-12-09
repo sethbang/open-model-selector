@@ -18,7 +18,10 @@ export const MODEL_ID_TYPE_PATTERNS: Array<[RegExp, ModelType]> = [
   // Before embedding so ids like "some-embed-reranker" resolve to rerank.
   [/re-?rank/i, 'rerank'],
   [/\b(embed|embedding|embedqa)\b/i, 'embedding'],
-  [/\b(dall-e|stable-diffusion|sdxl|midjourney|flux|imagen)\b/i, 'image'],
+  [/\b(dall-e|stable-diffusion|sdxl|midjourney|imagen)\b/i, 'image'],
+  // `flux` ids ending in `-to-video` (`flux-pro-image-to-video`, `flux-3-text-to-video`)
+  // are video models, so they fall through to the video pattern. `-to-image` ids stay image.
+  [/\bflux\b(?!.*-to-video)/i, 'image'],
   IMAGE_ID_ENTRY,
   [/\b(tts)\b/i, 'tts'],
   [/\b(whisper|asr|transcribe)\b/i, 'asr'],

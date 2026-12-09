@@ -1259,3 +1259,23 @@ describe('embedding-prices', () => {
     })
   })
 })
+
+describe('flux-image-to-video', () => {
+  const { defaultModelNormalizer, inferTypeFromId } = utils
+
+  it('a flux id with -to-video is video, and a flux image id stays image', () => {
+    expect(inferTypeFromId('flux-pro-image-to-video')).toBe('video')
+    expect(inferTypeFromId('flux-3-text-to-video')).toBe('video')
+    expect(inferTypeFromId('flux-1.1-pro')).toBe('image')
+    expect(inferTypeFromId('flux-dev')).toBe('image')
+    expect(inferTypeFromId('flux-pro-image-to-image')).toBe('image')
+    expect(inferTypeFromId('flux-dev-text-to-image')).toBe('image')
+  })
+
+  it('a type-less flux video model normalizes to video, and the catalog keeps its types', () => {
+    expect(defaultModelNormalizer({ id: 'acme/flux-pro-image-to-video' }).type).toBe('video')
+    const venice = loadDataset().find((d) => d.provider === 'venice')!.data
+    const raw = venice.find((r) => r.id === 'flux-3-image-to-video')!
+    expect(defaultModelNormalizer(raw).type).toBe('video')
+  })
+})

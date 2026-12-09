@@ -373,6 +373,22 @@ describe('inferTypeFromId', () => {
     expect(inferTypeFromId('flux-dev')).toBe('image')
   })
 
+  it('an image-to-video flux id resolves to video', () => {
+    expect(inferTypeFromId('flux-pro-image-to-video')).toBe('video')
+  })
+
+  it('a flux image id stays image', () => {
+    expect(inferTypeFromId('flux-1.1-pro')).toBe('image')
+  })
+
+  it('a flux image-to-image id stays image', () => {
+    expect(inferTypeFromId('flux-pro-image-to-image')).toBe('image')
+  })
+
+  it('a flux text-to-image id stays image', () => {
+    expect(inferTypeFromId('flux-dev-text-to-image')).toBe('image')
+  })
+
   it('infers "tts" from tts-1', () => {
     expect(inferTypeFromId('tts-1')).toBe('tts')
   })

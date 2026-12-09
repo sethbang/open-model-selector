@@ -23,6 +23,7 @@ How to use this file: find each row of the summary table that matches your setup
 | Epoch deprecation dates                       | Apps that read `deprecation`   | none            | [#epoch-dates](#epoch-dates)                             |
 | Unknown context length, `created` and names   | Apps that read these fields    | none / one line | [#unknown-values](#unknown-values)                       |
 | Embedding prices and free model ids           | Apps that read `pricing`       | none            | [#embedding-prices](#embedding-prices)                   |
+| Flux image-to-video IDs                       | Apps that infer types from IDs | none            | [#flux-image-to-video](#flux-image-to-video)             |
 
 <a id="model-types"></a>
 
@@ -965,3 +966,29 @@ If it prints nothing, nothing changes for your code.
 
 1. Treat `undefined` as an unknown price and `0` as free, as in [Prices for Vercel AI Gateway and Together AI](#prices).
 2. Update snapshot tests that contain `pricing` for embedding models or for models whose price is `0` next to a negative one.
+
+<a id="flux-image-to-video"></a>
+
+## Flux image-to-video models
+
+### What changed
+
+`inferTypeFromId` returns `video` for a `flux` ID that contains `-to-video`, such as `flux-pro-image-to-video`, `flux-3-text-to-video` and `flux-3-first-last-frame-to-video`. In 0.5.0 these IDs returned `image`, because the `flux` entry of `MODEL_ID_TYPE_PATTERNS` matched before the video entry. Flux image IDs, such as `flux-1.1-pro`, `flux-dev` and `flux-pro-image-to-image`, still return `image`.
+
+The default normalizer reads a model's `type` from the response first. The `type` a provider sends is unchanged, so the test catalog has no model that changes type. Only a model whose type comes from its ID changes.
+
+### Am I affected?
+
+You are affected when your code calls `inferTypeFromId` or reads `MODEL_ID_TYPE_PATTERNS` and passes it a flux ID with `-to-video` in it. Run this in your project:
+
+```sh
+grep -rnE 'inferTypeFromId|MODEL_ID_TYPE_PATTERNS' src
+```
+
+If it prints nothing, no code reads the ID patterns directly, and the change reaches your lists only for a provider that sends no `type` for a flux video model.
+
+### What to do
+
+Nothing for models that a provider types itself, such as Venice, Together AI and Vercel AI Gateway.
+
+Where your code handles a flux ID as `image`, handle flux IDs with `-to-video` as `video` instead.

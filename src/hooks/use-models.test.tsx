@@ -601,6 +601,49 @@ describe('useModels', () => {
     expect(result.current.models).toEqual([])
   })
 
+  it('a 200 response with a non-JSON body errors with a fixed message', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      const fetcher = vi.fn(async () => new Response('<html>secret</html>', { status: 200 }))
+
+      const { result } = renderHook(() =>
+        useModels({ baseUrl: 'https://api.example.com/v1', fetcher }),
+      )
+
+      await waitFor(() => {
+        expect(result.current.loading).toBe(false)
+      })
+
+      expect(result.current.error!.message).toBe('Invalid response: the body is not JSON')
+      expect(result.current.error!.message).not.toContain('secret')
+      expect(result.current.models).toEqual([])
+      expect(warn).toHaveBeenCalledWith(
+        '[open-model-selector] the response body is not JSON.',
+        expect.any(SyntaxError),
+      )
+    } finally {
+      warn.mockRestore()
+    }
+  })
+
+  it('a non-parse error while reading the body keeps its own message', async () => {
+    const fetcher = vi.fn(async () => {
+      const res = new Response('{}', { status: 200 })
+      vi.spyOn(res, 'json').mockRejectedValue(new TypeError('stream broke'))
+      return res
+    })
+
+    const { result } = renderHook(() =>
+      useModels({ baseUrl: 'https://api.example.com/v1', fetcher }),
+    )
+
+    await waitFor(() => {
+      expect(result.current.loading).toBe(false)
+    })
+
+    expect(result.current.error!.message).toBe('stream broke')
+  })
+
   // 24. Normalization failure for individual models
   it('skips models that fail normalization and warns in dev mode', async () => {
     const fetcher = createFetchMock(mockApiResponse.data)

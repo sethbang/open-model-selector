@@ -1109,7 +1109,6 @@ export const TypeFilter: Story = {
 // ─── Large List ──────────────────────────────────────────────────────────────
 
 const LARGE_LIST_SIZE = 400
-const MID_ROW = LARGE_LIST_SIZE / 2
 const LARGE_LIST_SOURCE: AnyModel[] = [
   ...MOCK_MODELS,
   ...MOCK_IMAGE_MODELS,
@@ -1128,18 +1127,14 @@ const LARGE_LIST_MODELS: AnyModel[] = Array.from({ length: LARGE_LIST_SIZE }, (_
   return { ...base, id: `${base.id}~${round}`, name: `${base.name} #${round}`, is_favorite: false }
 })
 
-/** Off-screen rows use `content-visibility: auto`; this neutralises it for comparison. */
-const CONTENT_VISIBILITY_OFF_CSS =
-  '.oms-popover-content [cmdk-item] { content-visibility: visible !important; contain-intrinsic-size: none !important; }'
-
 const nextFrames = async (count = 2) => {
   for (let i = 0; i < count; i++) await new Promise((resolve) => requestAnimationFrame(resolve))
 }
 
 /**
- * 400 rows. Also a browser test: off-screen rows skip rendering via
- * `content-visibility`, and the list must scroll, navigate and filter exactly
- * as it does with every row rendered.
+ * 400 rows of every kind (one- and two-line, deprecation badges). Also a
+ * browser test: above 100 matches only the rows near view render, and the list
+ * must scroll, navigate and filter as it does with every row rendered.
  */
 export const LargeList: Story = {
   render: () => {
@@ -1158,107 +1153,56 @@ export const LargeList: Story = {
     const listbox = await screen.findByRole('listbox')
     const input = screen.getByPlaceholderText('Search models...')
     const options = () => Array.from(listbox.querySelectorAll<HTMLElement>('[role="option"]'))
-    const modelRows = () =>
-      options().filter((el) => el.getAttribute('data-value') !== SYSTEM_DEFAULT_VALUE)
+    const matchCount = () => Number(listbox.getAttribute('data-oms-count'))
+    const active = () =>
+      listbox.querySelector<HTMLElement>('[role="option"][aria-selected="true"]')!
     const isInside = (el: HTMLElement) => {
       const row = el.getBoundingClientRect()
       const list = listbox.getBoundingClientRect()
       return row.top >= list.top - 1 && row.bottom <= list.bottom + 1
     }
-    const typeAndSettle = async (query: string) => {
-      await userEvent.type(input, query)
-      await waitFor(() => expect(modelRows().length).toBeLessThan(LARGE_LIST_SIZE))
-      await nextFrames()
-      return modelRows()
-    }
-    const clearAndSettle = async () => {
-      await userEvent.clear(input)
-      await waitFor(() => expect(modelRows()).toHaveLength(LARGE_LIST_SIZE))
-      await nextFrames()
-    }
 
-    await waitFor(() => expect(modelRows()).toHaveLength(LARGE_LIST_SIZE))
+    await waitFor(() => expect(options().length).toBeGreaterThan(0))
     await nextFrames()
+    // Every model matches, but only a window of rows is mounted.
+    await expect(matchCount()).toBe(LARGE_LIST_SIZE)
+    await expect(options().length).toBeLessThan(LARGE_LIST_SIZE / 2)
 
-    // The rule is live on model rows (otherwise the checks below prove nothing)
-    // and not on the system-default row.
-    await expect(getComputedStyle(modelRows()[MID_ROW]!).contentVisibility).toBe('auto')
-    // em resolves against the row's 11px font-size: 2.6em + 2px = 30.6px.
-    await expect(getComputedStyle(modelRows()[MID_ROW]!).fontSize).toBe('11px')
-    await expect(getComputedStyle(modelRows()[MID_ROW]!).containIntrinsicBlockSize).toContain(
-      '30.6px',
-    )
-    const systemRow = listbox.querySelector<HTMLElement>(`[data-value="${SYSTEM_DEFAULT_VALUE}"]`)!
-    await expect(getComputedStyle(systemRow).contentVisibility).toBe('visible')
-
-    // Measured on a fresh open, before any off-screen row has rendered.
-    const scrollHeightWithRule = listbox.scrollHeight
-
-    // ArrowDown x20 moves the selection and scrolls it into view at its real size.
-    const selectedIndex = () => options().findIndex((el) => el.dataset.selected === 'true')
-    const start = selectedIndex()
+    // ArrowDown x20 moves the active row 20 steps (the system row, then 19
+    // models) and scrolls it into view at its real size.
     await userEvent.keyboard('{ArrowDown>20/}')
-    await waitFor(() => expect(selectedIndex()).toBe(start + 20))
+    await waitFor(() => expect(active()).toHaveAttribute('aria-posinset', '20'))
     await nextFrames()
-    const selected = options()[start + 20]!
-    await expect(selected).toHaveAttribute('aria-selected', 'true')
     await expect(listbox.scrollTop).toBeGreaterThan(0)
-    await expect(isInside(selected)).toBe(true)
-    await expect(selected.getBoundingClientRect().height).toBeGreaterThan(40)
+    await expect(isInside(active())).toBe(true)
+    await expect(active().getBoundingClientRect().height).toBeGreaterThan(40)
 
-    // End jumps to the last row (never rendered until now) and Home back to the first.
-    // Deprecated models sort last, so End lands among badge rows. Their
-    // neighbours render a few frames after the jump; if their placeholder were
-    // shorter than their real height they would grow then and push the last
-    // row partly out of view, so wait well past that before checking.
+    // End jumps to the last row (never rendered until now) and Home back to the
+    // first. Deprecated models sort last, so End lands among badge rows, whose
+    // measured heights replace the estimates while the scroll is re-applied.
     await userEvent.keyboard('{End}')
-    await waitFor(() => expect(selectedIndex()).toBe(options().length - 1))
+    await waitFor(() => expect(active()).toHaveAttribute('aria-posinset', String(LARGE_LIST_SIZE)))
     await nextFrames(10)
-    const last = options()[options().length - 1]!
-    await expect(last).toHaveAttribute('aria-selected', 'true')
-    await expect(last).toHaveClass('oms-deprecated')
-    // A badge row's two lines: 1.3em meta + 2px gap + 17px name line (the 13px
-    // badge plus its 4px margin) = 33.3px.
-    await expect(getComputedStyle(last).containIntrinsicBlockSize).toContain('33.3px')
-    await expect(isInside(last)).toBe(true)
-    await expect(last.getBoundingClientRect().height).toBeGreaterThan(40)
-    // Rendering the rows around the end did not change the list's height.
-    await expect(Math.abs(listbox.scrollHeight - scrollHeightWithRule)).toBeLessThanOrEqual(1)
+    await expect(active()).toHaveClass('oms-deprecated')
+    await expect(isInside(active())).toBe(true)
+    await expect(active().getBoundingClientRect().height).toBeGreaterThan(40)
     await userEvent.keyboard('{Home}')
-    // Home lands on the first option overall (the system-default row sits above the models).
-    await waitFor(() => expect(selectedIndex()).toBe(0))
+    await waitFor(() => expect(active().dataset.value).toBe(SYSTEM_DEFAULT_VALUE))
     await nextFrames()
+    await expect(isInside(active())).toBe(true)
+
+    // Typing filters, activates the first match and scrolls back to the top.
+    await userEvent.keyboard('{End}')
+    await nextFrames()
+    await userEvent.type(input, 'flux')
+    await waitFor(() => expect(matchCount()).toBeLessThan(LARGE_LIST_SIZE))
+    await nextFrames()
+    await expect(matchCount()).toBeGreaterThan(0)
     await expect(options()[0]).toHaveAttribute('aria-selected', 'true')
+    await expect(listbox.scrollTop).toBe(0)
     await expect(isInside(options()[0]!)).toBe(true)
-
-    // Typing filters and selects the first match. (The list keeps its scroll
-    // offset while filtering, with or without the rule.) Scrolled back to the
-    // top, the first match is in view and rendered at its real size.
-    const query = 'flux'
-    const matches = await typeAndSettle(query)
-    await expect(matches.length).toBeGreaterThan(0)
-    await expect(matches[0]).toHaveAttribute('aria-selected', 'true')
-    listbox.scrollTop = 0
-    await nextFrames()
-    await expect(isInside(matches[0]!)).toBe(true)
-    await expect(matches[0]!.getBoundingClientRect().height).toBeGreaterThan(40)
-    await clearAndSettle()
-
-    // Same list with every row rendered: scroll height within 1%, same matches.
-    const style = document.createElement('style')
-    style.textContent = CONTENT_VISIBILITY_OFF_CSS
-    document.head.append(style)
-    try {
-      await nextFrames()
-      await expect(getComputedStyle(modelRows()[MID_ROW]!).contentVisibility).toBe('visible')
-      const scrollHeightWithout = listbox.scrollHeight
-      const drift = Math.abs(scrollHeightWithRule - scrollHeightWithout) / scrollHeightWithout
-      await expect(drift).toBeLessThan(0.01)
-      await expect(await typeAndSettle(query)).toHaveLength(matches.length)
-      await clearAndSettle()
-    } finally {
-      style.remove()
-    }
+    await userEvent.clear(input)
+    await waitFor(() => expect(matchCount()).toBe(LARGE_LIST_SIZE))
   },
 }
 

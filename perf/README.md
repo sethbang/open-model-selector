@@ -69,7 +69,7 @@ order. It is printed by `perf:data`, recorded in every result's `env`, and store
 | -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `mount({ n, variant, data?, props? })` | Fetches `data-<n>[-nodesc].json`, then `createRoot` + `<Profiler>` + `<ModelSelector models>` with inline callbacks, a unique `storageKey` and cleared `localStorage`. `data` is `full` (default) or `nodesc`. |
 | `rerender(opts?)`                      | Re-render the parent with the same `models` array and fresh inline callbacks. `{ stable: true }` reuses the previous callbacks (identical row props).                                                          |
-| `countRows()`                          | Number of rendered model rows: `[role=option]` other than "Use System Default". Backs `mountedRows` and `matchedRows`.                                                                                         |
+| `countRows()`                          | Number of matching model rows (the system-default row excluded), read from the listbox's `data-oms-count`. Backs `mountedRows` and `matchedRows`.                                                              |
 | `unmount()`, `resetCounters()`         |                                                                                                                                                                                                                |
 | `snapshot()`                           | `{ commits, actualMs, rowRenders, mountedRows, domNodes }`, accumulated since the last reset.                                                                                                                  |
 | `profilingActive`                      | `true` once `<Profiler onRender>` has fired. A plain production react-dom never calls it.                                                                                                                      |
@@ -79,12 +79,13 @@ Metric definitions:
 
 - `commits`, `actualMs`: the number of `<Profiler onRender>` calls and the sum of their `actualDuration`.
 - `rowRenders`: the number of `ModelItem` render-function calls inside the memo boundary.
-- `mountedRows`: the number of rendered model rows (`[role=option]` other than "Use System Default"). With
-  the popover open and no query, this is n today. With the popover closed it is 0, because the
-  content is unmounted.
-- `domNodes`: `document.getElementsByTagName('*').length`.
-- `matchedRows` (typing scenarios): `[role=option]` rows other than "Use System Default" once the
-  list has settled. Reported, never gated: it follows the filter's semantics, not its cost.
+- `mountedRows`: the number of matching model rows (the listbox's `data-oms-count`, which leaves out
+  "Use System Default"). With the popover open and no query, this is n. With the popover closed it
+  is 0, because the content is unmounted. Above 100 matches only a window of these rows is
+  mounted, so this is the logical count, not the DOM's.
+- `domNodes`: `document.getElementsByTagName('*').length`: what is actually mounted.
+- `matchedRows` (typing scenarios): the same count once the list has settled. Reported, never
+  gated: it follows the filter's semantics, not its cost.
 
 ## Scenarios (`perf/runner/scenarios.mjs`)
 
@@ -104,8 +105,9 @@ the `combobox` named "Search models", the list is `[role=listbox]` and rows are 
 `open` runs on both harness variants (`full`, `noTooltip`); everything else on `full` only. Guard
 and baseline mode run `full` only.
 
-- **Readiness after opening:** `[role=listbox]` is present and the `[role=option]` count is
-  unchanged from the previous animation frame, then two consecutive frames pass with no
+- **Readiness after opening:** `[role=listbox]` is present with at least one `[role=option]` (not
+  all n: above 100 matches only a window mounts), the `[role=option]` count is unchanged from the
+  previous animation frame, then two consecutive frames pass with no
   `MutationObserver` record on `document.body`. `openMs` is click until the first frame that shows
   the listbox with options; `readyMs` is click until readiness.
 - **Per keystroke:** reset counters, press the key with a real CDP key event (Playwright
@@ -137,7 +139,8 @@ unmount) before the scenarios.
 - `rerenderStable`: `rowRenders` = 0. `rerender`: the three calls agree.
 - Typing: the search field ends up holding the query, the query filtered something, and on `full`
   data it matches at least one row.
-- `arrowNav`: the selected option moved exactly 20 steps.
+- `arrowNav`: the selected option moved exactly 20 steps, counted over the matching rows (earlier
+  groups' `aria-setsize` plus the option's `aria-posinset`), since rows above the window unmount.
 
 ## Runner (`perf/runner/run.mjs`)
 
@@ -189,6 +192,9 @@ In guard mode, after the self-checks:
 - A count more than 15% under its budget prints a notice to lock the improvement in with
   `npm run perf:baseline`.
 - A `datasetSha` different from the budgets' gives the single failure `re-baseline required`.
+- **Flat DOM:** `domNodes` for `open@3000` must be at most 1.5× `open@300`, whenever both ran. The
+  list renders a window above 100 matches, so its DOM must not grow with n. This check needs no
+  budget and applies on every React major.
 - Results from a React major other than 19 are reported, not gated. Commit counts differ between
   majors (6 vs 7 for `open`), and CI measures React 19 only.
 

@@ -28,6 +28,7 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - **A `model_id` that marks the model free keeps its `0` prices**, as an `id` does. See [MIGRATION.md](MIGRATION.md#embedding-prices).
 - **A negative `input` or `output` next to a `0` is unknown**, so the all-zero rule applies: the model has no price instead of a `0` prompt price. See [MIGRATION.md](MIGRATION.md#embedding-prices).
 - **`formatPrice` no longer pads sub-cent prices.** It trims trailing zeros after the decimal point and keeps at least two decimals, so a per-token price of `7.5e-9` gives `$0.0075`, not `$0.007500`. The tooltip shows the trimmed text. See [MIGRATION.md](MIGRATION.md#price-padding).
+- **Long lists render only the rows near view.** Above 100 matching rows the list mounts the rows in and near its visible area, the active row and the row whose star has focus; spacers stand in for the rest. Row heights are measured, so restyled rows and a resized popover keep the active row in view. Every row option carries `aria-setsize` and `aria-posinset`, counted per group. jsdom (and any list that measures 0 high) still renders every row. The 0.4.0 `content-visibility: auto` row rule is removed.
 
 ## [0.5.0] — 2026-12-08
 

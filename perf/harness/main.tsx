@@ -137,13 +137,14 @@ function nextFrame(): Promise<void> {
   return new Promise((resolve) => requestAnimationFrame(() => resolve()))
 }
 
-/** The system-default item is an option but not a model row. */
-const SYSTEM_DEFAULT_LABEL = 'Use System Default'
-
-function countMountedRows(): number {
-  return [...document.querySelectorAll('[role="option"]')].filter(
-    (o) => o.textContent?.trim() !== SYSTEM_DEFAULT_LABEL,
-  ).length
+/**
+ * Matching model rows (the system-default row excluded), from the listbox's
+ * `data-oms-count`. Above 100 matches only a window of them is mounted, so
+ * counting `[role=option]` would measure the window; `domNodes` measures that.
+ * 0 with the popover closed.
+ */
+function countMatchingRows(): number {
+  return Number(document.querySelector('[role="listbox"]')?.getAttribute('data-oms-count') ?? 0)
 }
 
 const api: PerfApi = {
@@ -176,13 +177,13 @@ const api: PerfApi = {
     actualMs = 0
     rowRenders = 0
   },
-  countRows: countMountedRows,
+  countRows: countMatchingRows,
   snapshot() {
     return {
       commits,
       actualMs,
       rowRenders,
-      mountedRows: countMountedRows(),
+      mountedRows: countMatchingRows(),
       domNodes: document.getElementsByTagName('*').length,
     }
   },

@@ -28,9 +28,10 @@ const median = (xs) => {
 // ---- In-page helpers (serialized into the page by page.evaluate) -------------
 
 /**
- * Clicks the trigger and waits for readiness: `[role=listbox]` present and the
- * `[role=option]` count unchanged between two frames, then two consecutive
- * frames with no DOM mutation. Rejects after `timeoutMs`.
+ * Clicks the trigger and waits for readiness: `[role=listbox]` present with at
+ * least one `[role=option]` (not all n: above 100 matches only a window
+ * mounts), the option count unchanged between two frames, then two
+ * consecutive frames with no DOM mutation. Rejects after `timeoutMs`.
  */
 function pageOpenAndWait(timeoutMs) {
   return new Promise((resolve, reject) => {
@@ -81,7 +82,7 @@ function pageOpenAndWait(timeoutMs) {
  * the document. The promise is left on `window.__perfKey`. Readiness is the
  * same as for opening, except that zero options is a valid settled state (a
  * query can match nothing). Resolves with the time from keydown to readiness
- * and the number of matching rows (options other than the system default).
+ * and the number of matching rows (model rows, from the listbox's `data-oms-count`).
  */
 function pageArmKey(timeoutMs) {
   window.__perfKey = new Promise((resolve, reject) => {
@@ -157,10 +158,27 @@ function pageCommitsQuiet({ quietMs, timeoutMs }) {
   })
 }
 
-/** Index of the selected option among all options, or -1. */
+/**
+ * `[index, unsized]`: the selected option's index among all matching rows (-1
+ * if none), and how many groups before it had no mounted option to read a
+ * size from. Rows outside the window are not mounted, so this counts by group:
+ * each earlier group's `aria-setsize`, plus the selected option's
+ * `aria-posinset`. An unsized group counts 0, so two indexes compare only when
+ * their `unsized` counts match.
+ */
 function pageSelectedIndex() {
-  const options = [...document.querySelectorAll('[role="option"]')]
-  return options.findIndex((o) => o.getAttribute('aria-selected') === 'true')
+  let before = 0
+  let unsized = 0
+  for (const group of document.querySelectorAll('[role="listbox"] [role="group"]')) {
+    const selected = group.querySelector('[role="option"][aria-selected="true"]')
+    if (selected) return [before + Number(selected.getAttribute('aria-posinset')) - 1, unsized]
+    const option = group.querySelector('[role="option"]')
+    // The unlabelled group holds the system-default row alone.
+    if (option) before += Number(option.getAttribute('aria-setsize'))
+    else if (!group.hasAttribute('aria-label')) before += 1
+    else unsized++
+  }
+  return [-1, unsized]
 }
 
 // ---- Shared steps ------------------------------------------------------------
@@ -331,14 +349,16 @@ function typing(query) {
 async function arrowNav(page, ctx) {
   const presses = 20
   await mountOpen(page, ctx)
-  const before = await page.evaluate(pageSelectedIndex)
+  const [before, unsizedBefore] = await page.evaluate(pageSelectedIndex)
   const { keystrokes } = await pressKeys(page, Array(presses).fill('ArrowDown'), ctx)
-  const after = await page.evaluate(pageSelectedIndex)
+  const [after, unsizedAfter] = await page.evaluate(pageSelectedIndex)
   await unmount(page)
   const metrics = keystrokeMetrics(keystrokes)
   delete metrics.matchedRows
   const checks = []
-  if (after - before !== presses) {
+  if (unsizedBefore !== unsizedAfter) {
+    checks.push(`a group before the selection was not mounted at one end; step count unchecked`)
+  } else if (after - before !== presses) {
     checks.push(`selection moved from option ${before} to ${after}, expected ${presses} steps`)
   }
   return { metrics, keystrokes: compactKeystrokes(keystrokes), checks }

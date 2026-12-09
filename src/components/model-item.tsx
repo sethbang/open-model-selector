@@ -16,11 +16,19 @@ import { Check, Star, Eye, Brain, Code, Volume2, AlertTriangle } from './icons'
  * The attributes every option carries: role, id and state for assistive tech,
  * the `data-oms-*` styling hooks and, until 0.7.0, the hooks cmdk 1.1.1 set.
  */
-export function optionAttributes(id: string, value: string, active: boolean) {
+export function optionAttributes(
+  id: string,
+  value: string,
+  active: boolean,
+  posinset: number,
+  setsize: number,
+) {
   return {
     id,
     role: 'option',
     'aria-selected': active,
+    'aria-posinset': posinset,
+    'aria-setsize': setsize,
     'aria-disabled': false,
     'data-oms-item': '',
     'cmdk-item': '',
@@ -35,6 +43,9 @@ interface ModelItemProps {
   model: AnyModel
   /** DOM id of the option (see `list-ids.ts`). */
   optionId: string
+  /** Position in the group's matching rows, from 1, and their number. */
+  posinset: number
+  setsize: number
   /** Whether this is the list's active row (`aria-selected`). */
   isActive: boolean
   /** Whether this model is the current `value` (check mark). */
@@ -62,6 +73,7 @@ export function areModelItemPropsEqual(prev: ModelItemProps, next: ModelItemProp
   if (prev.isSelected !== next.isSelected) return false
   if (prev.isActive !== next.isActive) return false
   if (prev.optionId !== next.optionId) return false
+  if (prev.posinset !== next.posinset || prev.setsize !== next.setsize) return false
   if (prev.onActivate !== next.onActivate) return false
   if (prev.deprecatedPast !== next.deprecatedPast) return false
   if (prev.onSelect !== next.onSelect) return false
@@ -87,7 +99,8 @@ export function areModelItemPropsEqual(prev: ModelItemProps, next: ModelItemProp
   )
 }
 
-function renderInlineMeta(model: AnyModel): React.ReactNode {
+/** @internal The row's second line, or null when it has none. */
+export function renderInlineMeta(model: AnyModel): React.ReactNode {
   const parts: React.ReactNode[] = []
   // A separator goes only between parts, so the meta never starts with one.
   const separator = (key: string) => {
@@ -184,6 +197,8 @@ function renderInlineMeta(model: AnyModel): React.ReactNode {
 export const ModelItem = React.memo(function ModelItem({
   model,
   optionId,
+  posinset,
+  setsize,
   isActive,
   isSelected,
   deprecatedPast: flaggedPast,
@@ -202,7 +217,7 @@ export const ModelItem = React.memo(function ModelItem({
     // (aria-activedescendant), so the option itself takes no key events.
     // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
     <div
-      {...optionAttributes(optionId, model.id, isActive)}
+      {...optionAttributes(optionId, model.id, isActive, posinset, setsize)}
       onPointerMove={() => onActivate(model.id)}
       onClick={() => onSelect(model.id)}
       className={itemClass || undefined}

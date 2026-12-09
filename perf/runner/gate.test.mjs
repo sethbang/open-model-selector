@@ -214,3 +214,44 @@ test('buildBudgets records the median of each count per scenario and the dataset
 test('buildBudgets refuses results from another React major', () => {
   assert.throws(() => buildBudgets(result({ react: '18.3.1' })), /React 19/)
 })
+
+/** First open at n = 300 and 3000 with the given domNodes, five iterations each. */
+function openSizes(dom300, dom3000, react = '19.3.1') {
+  const runs = []
+  for (const [n, domNodes] of [
+    [300, dom300],
+    [3000, dom3000],
+  ]) {
+    for (let iteration = 0; iteration < 5; iteration++) {
+      runs.push({ scenario: 'open', n, variant: 'full', iteration, metrics: { domNodes } })
+    }
+  }
+  return { env: { react, datasetSha: SHA }, runs }
+}
+const flatBudgets = {
+  datasetSha: SHA,
+  react19: { 'open@300': { domNodes: 10000 }, 'open@3000': { domNodes: 10000 } },
+}
+
+test('flat DOM: open@3000 domNodes within 1.5x open@300 passes', () => {
+  const out = gate(openSizes(300, 450), flatBudgets, { reportOnly: false })
+  assert.deepEqual(out.failures, [])
+})
+
+test('flat DOM: open@3000 domNodes over 1.5x open@300 fails, on any React major', () => {
+  for (const react of ['19.3.1', '18.3.1']) {
+    const out = gate(openSizes(300, 451, react), flatBudgets, { reportOnly: false })
+    assert.equal(out.failures.length, 1)
+    assert.match(out.failures[0], /open@3000\.domNodes: 451 > 1\.5 × open@300 \(300\)/)
+  }
+})
+
+test('flat DOM: a notice in reportOnly mode, and skipped when a size did not run', () => {
+  const out = gate(openSizes(300, 451), flatBudgets, { reportOnly: true })
+  assert.deepEqual(out.failures, [])
+  assert.ok(out.notices.some((n) => n.includes('1.5 × open@300')))
+  const only300 = openSizes(300, 451)
+  only300.runs = only300.runs.filter((r) => r.n === 300)
+  const skipped = gate(only300, flatBudgets, { reportOnly: false })
+  assert.ok(!skipped.failures.some((f) => f.includes('1.5 ×')))
+})

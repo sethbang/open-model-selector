@@ -428,6 +428,32 @@ describe('ModelItem', () => {
       expect(screen.getByText('64k')).toBeInTheDocument()
     })
 
+    it('areModelItemPropsEqual is false when pricing changes', () => {
+      const prev = { ...baseProps, model: { ...textModel, pricing: { ...textModel.pricing } } }
+      const next = {
+        ...baseProps,
+        model: { ...textModel, pricing: { ...textModel.pricing, prompt: 0.00009 } },
+      }
+      expect(areModelItemPropsEqual(prev, next)).toBe(false)
+      // Equal pricing in a new object still skips the render.
+      const same = { ...baseProps, model: { ...textModel, pricing: { ...textModel.pricing } } }
+      expect(areModelItemPropsEqual(prev, same)).toBe(true)
+    })
+
+    it('returns true for a new model object without pricing (video)', () => {
+      const prev = { ...baseProps, model: { ...videoModel } }
+      const next = { ...baseProps, model: { ...videoModel } }
+      expect(areModelItemPropsEqual(prev, next)).toBe(true)
+    })
+
+    it('returns false when pricing goes from undefined to defined', () => {
+      const { pricing: _pricing, ...unpriced } = textModel
+      const prev = { ...baseProps, model: unpriced as TextModel }
+      const next = { ...baseProps, model: { ...textModel } }
+      expect(areModelItemPropsEqual(prev, next)).toBe(false)
+      expect(areModelItemPropsEqual(next, prev)).toBe(false)
+    })
+
     it('returns false when model reference changes and id differs', () => {
       const next = {
         ...baseProps,

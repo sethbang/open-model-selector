@@ -51,7 +51,11 @@ export function areModelItemPropsEqual(prev: ModelItemProps, next: ModelItemProp
     prev.model.type === next.model.type &&
     prev.model.description === next.model.description &&
     contextLength(prev.model) === contextLength(next.model) &&
-    prev.model.deprecation?.date === next.model.deprecation?.date
+    prev.model.deprecation?.date === next.model.deprecation?.date &&
+    // The row and its tooltip show prices. Pricing objects are small (image
+    // `resolutions` nests one level), so compare them by value; video models have none.
+    JSON.stringify((prev.model as { pricing?: unknown }).pricing) ===
+      JSON.stringify((next.model as { pricing?: unknown }).pricing)
   )
 }
 

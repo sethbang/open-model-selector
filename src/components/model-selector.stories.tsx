@@ -1379,6 +1379,79 @@ export const PortalContainerUnthemed: Story = {
   },
 }
 
+/**
+ * `portalContainer` inside a 720×300 wrapper that really clips the fixed
+ * tooltip (`overflow: hidden` plus a `transform`, which makes it the tooltip's
+ * containing block), with the selector against the wrapper's right edge. A row
+ * tooltip placed against the viewport alone would run past the wrapper's right
+ * and bottom edges; it flips left and shifts up to stay inside the wrapper.
+ */
+export const TooltipInClippedContainer: Story = {
+  parameters: { layout: 'fullscreen' },
+  render: () => {
+    const [value, setValue] = useState('')
+    const [container, setContainer] = useState<HTMLElement | null>(null)
+    return (
+      <div
+        data-testid="clip-wrapper"
+        style={{
+          overflow: 'hidden',
+          transform: 'translateZ(0)',
+          width: 720,
+          height: 300,
+          margin: 40,
+          display: 'flex',
+          justifyContent: 'flex-end',
+          alignItems: 'flex-start',
+          outline: '1px dashed #888',
+        }}
+      >
+        <div style={{ width: 320 }}>
+          <ModelSelector
+            models={MOCK_MODELS}
+            value={value}
+            onChange={setValue}
+            portalContainer={container}
+          />
+          <div data-testid="portal-container" ref={setContainer} />
+        </div>
+      </div>
+    )
+  },
+  play: async ({ canvas, userEvent }) => {
+    const wrapper = canvas.getByTestId('clip-wrapper')
+    const container = canvas.getByTestId('portal-container')
+    await userEvent.click(canvas.getByRole('combobox'))
+    const listbox = await screen.findByRole('listbox')
+    await nextFrames()
+
+    // The last row fully inside both the listbox's visible area and the wrapper.
+    const w = wrapper.getBoundingClientRect()
+    const l = listbox.getBoundingClientRect()
+    const rows = Array.from(listbox.querySelectorAll<HTMLElement>('.oms-tooltip-trigger'))
+    const visible = rows.filter((row) => {
+      const r = row.getBoundingClientRect()
+      return r.top >= Math.max(w.top, l.top) && r.bottom <= Math.min(w.bottom, l.bottom)
+    })
+    await expect(visible.length).toBeGreaterThan(0)
+    const rowTrigger = visible[visible.length - 1]!
+
+    await userEvent.hover(rowTrigger)
+    const tooltip = await screen.findByRole('tooltip')
+    await expect(container.contains(tooltip)).toBe(true)
+    await nextFrames()
+    const r = rowTrigger.getBoundingClientRect()
+    const tip = tooltip.getBoundingClientRect()
+    // Placed right of the row and level with it, the tooltip would leave the wrapper.
+    await expect(r.right + 5 + tip.width > w.right).toBe(true)
+    await expect(r.top + tip.height > w.bottom).toBe(true)
+    // Flipped left and shifted up, it lies inside the wrapper.
+    await expect(near(tip.right, r.left - 5)).toBe(true)
+    await expect(tip.left >= w.left && tip.top >= w.top).toBe(true)
+    await expect(tip.right <= w.right && tip.bottom <= w.bottom).toBe(true)
+  },
+}
+
 // ─── Venice Live ─────────────────────────────────────────────────────────────
 
 /** Live Venice.ai API — fetches real models from the Venice endpoint. No API key needed for model discovery. */

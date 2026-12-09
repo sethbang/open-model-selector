@@ -10,7 +10,7 @@ import React, {
   useId,
 } from 'react'
 import { createPortal } from 'react-dom'
-import type { AnyModel } from '../types'
+import type { AnyModel, ImagePricing, TextPricing } from '../types'
 import {
   formatPrice,
   formatContextLength,
@@ -106,19 +106,10 @@ function renderContextAndProvider(contextLength: number | undefined, provider: s
   )
 }
 
-/** Per-token price lines for a model that is not `text`: one line per price that is set,
- *  with the labels the text tooltip uses. Nothing when no price is set. */
-function renderTokenPrices(pricing: {
-  prompt?: number
-  completion?: number
-  cache_input?: number
-  cache_write?: number
-}) {
-  const lines: Array<[string, number]> = []
-  if (pricing.prompt != null) lines.push(['Input:', pricing.prompt])
-  if (pricing.completion != null) lines.push(['Output:', pricing.completion])
-  if (pricing.cache_input != null) lines.push(['Cache input:', pricing.cache_input])
-  if (pricing.cache_write != null) lines.push(['Cache write:', pricing.cache_write])
+type PriceLine = [label: string, value: string]
+
+/** A price grid: one label and formatted value per line. Nothing when there are no lines. */
+function PriceLines({ lines }: { lines: PriceLine[] }) {
   if (lines.length === 0) return null
   return (
     <div className="oms-tooltip-section">
@@ -126,12 +117,48 @@ function renderTokenPrices(pricing: {
         {lines.map(([label, value]) => (
           <React.Fragment key={label}>
             <span className="oms-tooltip-grid-label">{label}</span>
-            <span className="oms-tooltip-grid-value">{formatPrice(value)} / 1M</span>
+            <span className="oms-tooltip-grid-value">{value}</span>
           </React.Fragment>
         ))}
       </div>
     </div>
   )
+}
+
+const perMillion = (value: number | undefined) => `${formatPrice(value)} / 1M`
+
+/** One line per price that is set, formatted with `format`. */
+function setPriceLines(
+  entries: Array<[label: string, value: number | undefined]>,
+  format: (value: number) => string,
+): PriceLine[] {
+  return entries.flatMap(([label, value]) => (value != null ? [[label, format(value)]] : []))
+}
+
+/** Per-token price lines, one per price that is set. */
+function tokenPriceLines(pricing: TextPricing): PriceLine[] {
+  return setPriceLines(
+    [
+      ['Input:', pricing.prompt],
+      ['Output:', pricing.completion],
+      ['Cache input:', pricing.cache_input],
+      ['Cache write:', pricing.cache_write],
+    ],
+    perMillion,
+  )
+}
+
+/** Flat per-image price lines: one per resolution, else the generation price when set,
+ *  then the upscale prices. */
+function imagePriceLines(pricing: ImagePricing): PriceLine[] {
+  const lines: PriceLine[] = pricing.resolutions
+    ? Object.entries(pricing.resolutions).map(([res, price]) => [`${res}:`, formatFlatPrice(price)])
+    : pricing.generation != null
+      ? [['Generation:', formatFlatPrice(pricing.generation)]]
+      : []
+  if (pricing.upscale_2x != null) lines.push(['Upscale 2x:', formatFlatPrice(pricing.upscale_2x)])
+  if (pricing.upscale_4x != null) lines.push(['Upscale 4x:', formatFlatPrice(pricing.upscale_4x)])
+  return lines
 }
 
 function renderTextContent(model: AnyModel) {
@@ -179,32 +206,20 @@ function renderTextContent(model: AnyModel) {
         </div>
       )}
       {model.pricing && (
-        <div className="oms-tooltip-section">
-          <div className="oms-tooltip-grid">
-            <span className="oms-tooltip-grid-label">Input:</span>
-            <span className="oms-tooltip-grid-value">{formatPrice(model.pricing.prompt)} / 1M</span>
-            <span className="oms-tooltip-grid-label">Output:</span>
-            <span className="oms-tooltip-grid-value">
-              {formatPrice(model.pricing.completion)} / 1M
-            </span>
-            {model.pricing.cache_input != null && (
-              <>
-                <span className="oms-tooltip-grid-label">Cache input:</span>
-                <span className="oms-tooltip-grid-value">
-                  {formatPrice(model.pricing.cache_input)} / 1M
-                </span>
-              </>
-            )}
-            {model.pricing.cache_write != null && (
-              <>
-                <span className="oms-tooltip-grid-label">Cache write:</span>
-                <span className="oms-tooltip-grid-value">
-                  {formatPrice(model.pricing.cache_write)} / 1M
-                </span>
-              </>
-            )}
-          </div>
-        </div>
+        // Input and Output are always listed; a missing one shows an em dash.
+        <PriceLines
+          lines={[
+            ['Input:', perMillion(model.pricing.prompt)],
+            ['Output:', perMillion(model.pricing.completion)],
+            ...setPriceLines(
+              [
+                ['Cache input:', model.pricing.cache_input],
+                ['Cache write:', model.pricing.cache_write],
+              ],
+              perMillion,
+            ),
+          ]}
+        />
       )}
     </>
   )
@@ -215,42 +230,8 @@ function renderImageContent(model: AnyModel) {
   return (
     <>
       {renderContextAndProvider(model.context_length, model.provider)}
-      <div className="oms-tooltip-section">
-        <div className="oms-tooltip-grid">
-          {model.pricing.resolutions ? (
-            Object.entries(model.pricing.resolutions).map(([res, price]) => (
-              <React.Fragment key={res}>
-                <span className="oms-tooltip-grid-label">{res}:</span>
-                <span className="oms-tooltip-grid-value">{formatFlatPrice(price)}</span>
-              </React.Fragment>
-            ))
-          ) : (
-            <>
-              <span className="oms-tooltip-grid-label">Generation:</span>
-              <span className="oms-tooltip-grid-value">
-                {formatFlatPrice(model.pricing.generation)}
-              </span>
-            </>
-          )}
-          {model.pricing.upscale_2x != null && (
-            <>
-              <span className="oms-tooltip-grid-label">Upscale 2x:</span>
-              <span className="oms-tooltip-grid-value">
-                {formatFlatPrice(model.pricing.upscale_2x)}
-              </span>
-            </>
-          )}
-          {model.pricing.upscale_4x != null && (
-            <>
-              <span className="oms-tooltip-grid-label">Upscale 4x:</span>
-              <span className="oms-tooltip-grid-value">
-                {formatFlatPrice(model.pricing.upscale_4x)}
-              </span>
-            </>
-          )}
-        </div>
-      </div>
-      {renderTokenPrices(model.pricing)}
+      <PriceLines lines={imagePriceLines(model.pricing)} />
+      <PriceLines lines={tokenPriceLines(model.pricing)} />
       {model.constraints && (
         <div className="oms-tooltip-section">
           <div className="oms-tooltip-grid">
@@ -352,14 +333,7 @@ function renderInpaintContent(model: AnyModel) {
   return (
     <>
       <ProviderBadge provider={model.provider} />
-      <div className="oms-tooltip-section">
-        <div className="oms-tooltip-grid">
-          <span className="oms-tooltip-grid-label">Price:</span>
-          <span className="oms-tooltip-grid-value">
-            {formatFlatPrice(model.pricing.generation)}
-          </span>
-        </div>
-      </div>
+      <PriceLines lines={[['Price:', formatFlatPrice(model.pricing.generation)]]} />
       {model.constraints && (
         <div className="oms-tooltip-section">
           <div className="oms-tooltip-grid">
@@ -389,28 +363,15 @@ function renderEmbeddingContent(model: AnyModel) {
   return (
     <>
       <ProviderBadge provider={model.provider} />
-      {(model.pricing.input != null || model.pricing.output != null) && (
-        <div className="oms-tooltip-section">
-          <div className="oms-tooltip-grid">
-            {model.pricing.input != null && (
-              <>
-                <span className="oms-tooltip-grid-label">Input:</span>
-                <span className="oms-tooltip-grid-value">
-                  {formatPrice(model.pricing.input)} / 1M
-                </span>
-              </>
-            )}
-            {model.pricing.output != null && (
-              <>
-                <span className="oms-tooltip-grid-label">Output:</span>
-                <span className="oms-tooltip-grid-value">
-                  {formatPrice(model.pricing.output)} / 1M
-                </span>
-              </>
-            )}
-          </div>
-        </div>
-      )}
+      <PriceLines
+        lines={setPriceLines(
+          [
+            ['Input:', model.pricing.input],
+            ['Output:', model.pricing.output],
+          ],
+          perMillion,
+        )}
+      />
     </>
   )
 }
@@ -420,28 +381,15 @@ function renderTtsContent(model: AnyModel) {
   return (
     <>
       {renderContextAndProvider(model.context_length, model.provider)}
-      {(model.pricing.input != null || model.pricing.cache_input != null) && (
-        <div className="oms-tooltip-section">
-          <div className="oms-tooltip-grid">
-            {model.pricing.input != null && (
-              <>
-                <span className="oms-tooltip-grid-label">Price:</span>
-                <span className="oms-tooltip-grid-value">
-                  {formatPrice(model.pricing.input)} / 1M
-                </span>
-              </>
-            )}
-            {model.pricing.cache_input != null && (
-              <>
-                <span className="oms-tooltip-grid-label">Cache input:</span>
-                <span className="oms-tooltip-grid-value">
-                  {formatPrice(model.pricing.cache_input)} / 1M
-                </span>
-              </>
-            )}
-          </div>
-        </div>
-      )}
+      <PriceLines
+        lines={setPriceLines(
+          [
+            ['Price:', model.pricing.input],
+            ['Cache input:', model.pricing.cache_input],
+          ],
+          perMillion,
+        )}
+      />
       {model.voices && model.voices.length > 0 && (
         <div className="oms-tooltip-section">
           <span className="oms-text-xxs oms-muted">
@@ -458,16 +406,9 @@ function renderAsrContent(model: AnyModel) {
   return (
     <>
       <ProviderBadge provider={model.provider} />
-      {model.pricing.per_audio_second != null && (
-        <div className="oms-tooltip-section">
-          <div className="oms-tooltip-grid">
-            <span className="oms-tooltip-grid-label">Price:</span>
-            <span className="oms-tooltip-grid-value">
-              {formatAudioPrice(model.pricing.per_audio_second)}
-            </span>
-          </div>
-        </div>
-      )}
+      <PriceLines
+        lines={setPriceLines([['Price:', model.pricing.per_audio_second]], formatAudioPrice)}
+      />
     </>
   )
 }
@@ -477,14 +418,7 @@ function renderUpscaleContent(model: AnyModel) {
   return (
     <>
       <ProviderBadge provider={model.provider} />
-      <div className="oms-tooltip-section">
-        <div className="oms-tooltip-grid">
-          <span className="oms-tooltip-grid-label">Price:</span>
-          <span className="oms-tooltip-grid-value">
-            {formatFlatPrice(model.pricing.generation)}
-          </span>
-        </div>
-      </div>
+      <PriceLines lines={[['Price:', formatFlatPrice(model.pricing.generation)]]} />
     </>
   )
 }
@@ -511,6 +445,61 @@ function renderTooltipContent(model: AnyModel) {
     default:
       return null
   }
+}
+
+const set = (value: string | undefined) => !!value && value !== 'none'
+
+/** Whether `style` makes its element the containing block of `position: fixed` descendants. */
+function containsFixed(style: CSSStyleDeclaration) {
+  return (
+    set(style.transform) ||
+    set(style.perspective) ||
+    set(style.filter) ||
+    /\b(paint|layout|strict|content)\b/.test(style.contain || '') ||
+    /\b(transform|perspective|filter)\b/.test(style.willChange || '')
+  )
+}
+
+/** Whether `style` clips its element's overflow. */
+function clipsOverflow(style: CSSStyleDeclaration) {
+  return (
+    (!!style.overflowX && style.overflowX !== 'visible') ||
+    (!!style.overflowY && style.overflowY !== 'visible')
+  )
+}
+
+/**
+ * The viewport rect a tooltip portalled into `container` stays inside.
+ *
+ * A `position: fixed` tooltip is clipped only by an element that clips its
+ * overflow and is the tooltip's containing block or an ancestor of it; an
+ * element with `overflow` inside the containing block, or any element when the
+ * containing block is the viewport, does not clip it. So the bounds are the
+ * viewport, narrowed to the nearest clipping element at or above the nearest
+ * element (from `container` up) that is a containing block for fixed
+ * descendants. With no such element, or no container (`document.body`), the
+ * viewport.
+ */
+function clippingBounds(container: HTMLElement | null) {
+  const bounds = { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight }
+  let containingBlockFound = false
+  for (
+    let el = container;
+    el && el !== document.body && el !== document.documentElement;
+    el = el.parentElement
+  ) {
+    const style = getComputedStyle(el)
+    containingBlockFound ||= containsFixed(style)
+    if (containingBlockFound && clipsOverflow(style)) {
+      const clip = el.getBoundingClientRect()
+      bounds.left = Math.max(bounds.left, clip.left)
+      bounds.top = Math.max(bounds.top, clip.top)
+      bounds.right = Math.min(bounds.right, clip.right)
+      bounds.bottom = Math.min(bounds.bottom, clip.bottom)
+      break
+    }
+  }
+  return bounds
 }
 
 export function ModelTooltip({ model, deprecatedPast, children }: ModelTooltipProps) {
@@ -542,10 +531,11 @@ export function ModelTooltip({ model, deprecatedPast, children }: ModelTooltipPr
     [visible],
   )
 
-  // Position the tooltip to the right of the trigger. Everything is computed
-  // in viewport coordinates. Inside an ancestor with a transform (or filter,
-  // contain, ...) `position: fixed` is relative to that ancestor instead of the
-  // viewport, so measure where left/top 0 actually lands and subtract it.
+  // Position the tooltip to the right of the trigger, inside `clippingBounds`.
+  // Everything is computed in viewport coordinates. Inside an ancestor with a
+  // transform (or filter, contain, ...) `position: fixed` is relative to that
+  // ancestor instead of the viewport, so measure where left/top 0 actually
+  // lands and subtract it.
   useIsomorphicLayoutEffect(() => {
     if (visible && triggerRef.current && contentRef.current) {
       const rect = triggerRef.current.getBoundingClientRect()
@@ -556,21 +546,26 @@ export function ModelTooltip({ model, deprecatedPast, children }: ModelTooltipPr
       const origin = content.getBoundingClientRect()
       const offsetX = origin.left
       const offsetY = origin.top
+      const bounds = clippingBounds(portalContainer)
 
       let x = rect.right + 5
       let y = rect.top
-      // If it overflows the viewport right edge, flip to left side
-      if (x + origin.width > window.innerWidth) {
+      // If it overflows the right edge, flip to the left side
+      if (x + origin.width > bounds.right) {
         x = rect.left - origin.width - 5
       }
-      // If it overflows the viewport bottom, shift up
-      if (y + origin.height > window.innerHeight) {
-        y = window.innerHeight - origin.height - 8
+      // If it overflows the bottom, shift up
+      if (y + origin.height > bounds.bottom) {
+        y = bounds.bottom - origin.height - 8
       }
+      // Never above the top edge, even when the tooltip is taller than the bounds.
+      // x is not clamped: pinning a flipped tooltip to the left edge would put it
+      // over its own row, where it takes the pointer and blocks clicks.
+      y = Math.max(y, bounds.top)
       content.style.left = `${x - offsetX}px`
       content.style.top = `${y - offsetY}px`
     }
-  }, [visible])
+  }, [visible, portalContainer])
 
   // Hide tooltip when any ancestor scrolls (W-8 fix)
   // The tooltip uses position:fixed and is portalled out of the list, so

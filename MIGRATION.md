@@ -6,29 +6,29 @@ How to use this file: the Version column of the summary table names the release 
 
 ## Summary
 
-| Version | Change                                        | Who is affected                          | Effort          | Section                                                  |
-| ------- | --------------------------------------------- | ---------------------------------------- | --------------- | -------------------------------------------------------- |
-| 0.5.0   | Model types                                   | Apps that filter by model type           | none / one line | [#model-types](#model-types)                             |
-| 0.5.0   | Provider names                                | Apps that read `provider`                | small           | [#provider](#provider)                                   |
-| 0.5.0   | Display names and context length              | Apps that sort or search names           | none            | [#display-names-and-context](#display-names-and-context) |
-| 0.5.0   | Created dates and "Newest" sorting            | Apps that read `created`                 | one line        | [#created-dates](#created-dates)                         |
-| 0.5.0   | Deprecation dates                             | Apps that hide deprecated rows           | none / one line | [#deprecation-dates](#deprecation-dates)                 |
-| 0.5.0   | Prices for Vercel AI Gateway and Together AI  | Apps that read `pricing`                 | none            | [#prices](#prices)                                       |
-| 0.5.0   | Responses whose items can't be normalized     | Custom extractors, missing ids           | small           | [#malformed-responses](#malformed-responses)             |
-| 0.5.0   | Keyboard keys on the sort and filter controls | Tests only                               | none            | [#toolbar-keyboard](#toolbar-keyboard)                   |
-| 0.5.0   | Text alternatives in model rows               | Tests only                               | one line        | [#row-text-alternatives](#row-text-alternatives)         |
-| 0.5.0   | Theming the popover and tooltip               | Custom themes                            | small           | [#portal-theming](#portal-theming)                       |
-| 0.5.0   | Colours and Windows high-contrast mode        | Everyone                                 | none            | [#colors](#colors)                                       |
-| 0.6.0   | `toNum` and the number fields                 | Apps that call `toNum`                   | none            | [#to-num](#to-num)                                       |
-| 0.6.0   | Epoch deprecation dates                       | Apps that read `deprecation`             | none            | [#epoch-dates](#epoch-dates)                             |
-| 0.6.0   | Unknown context length, `created` and names   | Apps that read these fields              | none / one line | [#unknown-values](#unknown-values)                       |
-| 0.6.0   | Embedding prices and free model ids           | Apps that read `pricing`                 | none            | [#embedding-prices](#embedding-prices)                   |
-| 0.6.0   | Flux image-to-video IDs                       | Apps that infer types from IDs           | none            | [#flux-image-to-video](#flux-image-to-video)             |
-| 0.6.0   | `formatPrice` no longer pads sub-cent prices  | Apps that show or parse prices           | none / one line | [#price-padding](#price-padding)                         |
-| 0.6.0   | `cmdk` is no longer a peer dependency         | Everyone                                 | one line        | [#cmdk-peer](#cmdk-peer)                                 |
-| 0.6.0   | Styling hooks moved to `data-oms-*`           | Custom CSS and tests that use `cmdk-*`   | small           | [#style-hooks](#style-hooks)                             |
-| 0.6.0   | Hooks and structure that no longer exist      | Custom CSS and tests that use cmdk's DOM | small           | [#removed-hooks](#removed-hooks)                         |
-| 0.6.0   | Large lists render a window of rows           | Browser tests with over 100 models       | small           | [#windowed-list](#windowed-list)                         |
+| Version | Change                                        | Who is affected                                                         | Effort          | Section                                                  |
+| ------- | --------------------------------------------- | ----------------------------------------------------------------------- | --------------- | -------------------------------------------------------- |
+| 0.5.0   | Model types                                   | Apps that filter by model type                                          | none / one line | [#model-types](#model-types)                             |
+| 0.5.0   | Provider names                                | Apps that read `provider`                                               | small           | [#provider](#provider)                                   |
+| 0.5.0   | Display names and context length              | Apps that sort or search names                                          | none            | [#display-names-and-context](#display-names-and-context) |
+| 0.5.0   | Created dates and "Newest" sorting            | Apps that read `created`                                                | one line        | [#created-dates](#created-dates)                         |
+| 0.5.0   | Deprecation dates                             | Apps that hide deprecated rows                                          | none / one line | [#deprecation-dates](#deprecation-dates)                 |
+| 0.5.0   | Prices for Vercel AI Gateway and Together AI  | Apps that read `pricing`                                                | none            | [#prices](#prices)                                       |
+| 0.5.0   | Responses whose items can't be normalized     | Custom extractors, missing ids                                          | small           | [#malformed-responses](#malformed-responses)             |
+| 0.5.0   | Keyboard keys on the sort and filter controls | Tests only                                                              | none            | [#toolbar-keyboard](#toolbar-keyboard)                   |
+| 0.5.0   | Text alternatives in model rows               | Tests only                                                              | one line        | [#row-text-alternatives](#row-text-alternatives)         |
+| 0.5.0   | Theming the popover and tooltip               | Custom themes                                                           | small           | [#portal-theming](#portal-theming)                       |
+| 0.5.0   | Colours and Windows high-contrast mode        | Everyone                                                                | none            | [#colors](#colors)                                       |
+| 0.6.0   | `toNum` and the number fields                 | Apps that call `toNum`                                                  | none            | [#to-num](#to-num)                                       |
+| 0.6.0   | Epoch deprecation dates                       | Apps that read `deprecation`                                            | none            | [#epoch-dates](#epoch-dates)                             |
+| 0.6.0   | Unknown context length, `created` and names   | Apps that read these fields                                             | none / one line | [#unknown-values](#unknown-values)                       |
+| 0.6.0   | Embedding prices and free model ids           | Apps that read `pricing`                                                | none            | [#embedding-prices](#embedding-prices)                   |
+| 0.6.0   | Flux image-to-video IDs                       | Apps that infer types from IDs                                          | none            | [#flux-image-to-video](#flux-image-to-video)             |
+| 0.6.0   | `formatPrice` no longer pads sub-cent prices  | Apps that show or parse prices                                          | none / one line | [#price-padding](#price-padding)                         |
+| 0.6.0   | `cmdk` is no longer a peer dependency         | Everyone                                                                | one line        | [#cmdk-peer](#cmdk-peer)                                 |
+| 0.6.0   | Styling hooks moved to `data-oms-*`           | Custom CSS and tests that use `cmdk-*`                                  | small           | [#style-hooks](#style-hooks)                             |
+| 0.6.0   | Hooks and structure that no longer exist      | Custom CSS and tests that use cmdk's DOM                                | small           | [#removed-hooks](#removed-hooks)                         |
+| 0.6.0   | Large lists render a window of rows           | Browser tests with 100 or more models (over 100 without the system row) | small           | [#windowed-list](#windowed-list)                         |
 
 <a id="model-types"></a>
 
@@ -1160,11 +1160,11 @@ You are affected when your CSS, scripts or tests use one of the names or attribu
 grep -rnE "cmdk-list-sizer|cmdk-label|cmdk-loading|--cmdk-list-height|(cmdk|oms)-item\][^{,]*:(first|last|nth)-" src
 ```
 
-If it prints nothing, you are not affected.
+If it prints nothing, your CSS and selectors are not affected. Snapshots are affected whatever this prints: every snapshot of an open list changes, at any list size. Rows and groups carry new `data-oms-*` attributes and `aria-posinset` and `aria-setsize`, the sizer is gone, and option ids have the form `<listId>-o<N>` instead of `cmdk`'s per-item `useId` value.
 
 ### What to do
 
-Rewrite each match with the "Use instead" column. Select the element you style by its own `data-oms-*` hook rather than by its place under the list:
+Re-record every screenshot and DOM snapshot of an open list. Then rewrite each selector match with the "Use instead" column. Select the element you style by its own `data-oms-*` hook rather than by its place under the list:
 
 ```diff
 -.oms-popover-content [cmdk-list] > [cmdk-list-sizer] > [cmdk-group] {
@@ -1191,13 +1191,13 @@ The listbox carries `data-oms-count`: the number of matching model rows, mounted
 
 ### Am I affected?
 
-You are affected when tests in a real browser (Playwright, Cypress, a Storybook test runner, Vitest browser mode) load more than 100 models and then find a row by its text or count the rows. Run this in your project. Add your browser test folders, such as `e2e`, after `src`:
+You are affected when tests in a real browser (Playwright, Cypress, a Storybook test runner, Vitest browser mode) load 100 or more models when `Use System Default` shows, or more than 100 without it, and then find a row by its text or count the rows. Run this in your project. Add your browser test folders, such as `e2e`, after `src`:
 
 ```sh
 grep -rnE "role=['\"]?option|ByRole\(['\"]option|cmdk-item|data-oms-item" src
 ```
 
-Check each match in a browser test that loads more than 100 models. jsdom tests are not affected.
+Check each match in a browser test that loads 100 or more models when `Use System Default` shows, or more than 100 without it. jsdom tests are not affected.
 
 Users who search the page with the browser's find command find only the mounted rows of a long list. The search field finds every row.
 
@@ -1231,4 +1231,4 @@ Users who search the page with the browser's find command find only the mounted 
 
    The search announcer (`role="status"`) reads `N models found` 300 ms after the search changes, while the search is not empty. Its count includes `Use System Default` when that row matches, so it can be one more than `data-oms-count`.
 
-3. Update screenshots and DOM snapshots of an open list with more than 100 models. They now show the mounted rows and the spacers.
+3. Re-record screenshots and DOM snapshots of an open list. Lists of 100 matching rows or fewer change too (see [Hooks and structure that no longer exist](#removed-hooks)); a longer list also shows only the mounted rows and the spacers.

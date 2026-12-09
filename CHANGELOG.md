@@ -10,7 +10,6 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ### Fixed
 
 - **A non-JSON response body gives a fixed error.** A 200 response whose body is not JSON now sets `error.message` to `Invalid response: the body is not JSON` instead of the browser's parse error, which could quote the start of the body. The original error is logged with `console.warn` in development only.
-- **`check:esm` covers the `useModels` warnings.** The check now fails when any dev warning string sits outside the `NODE_ENV` guard.
 - **`toNum` rejects booleans and non-finite values.** `toNum(true)` and `toNum('Infinity')` return `undefined` instead of `1` and `Infinity`. See [MIGRATION.md](MIGRATION.md#to-num).
 - **Epoch deprecation dates are read.** `isDeprecated` and `formatDeprecationDate` accept a digit-only string of epoch seconds (9 to 11 digits) or milliseconds (12 to 14 digits), and the normalizers keep a numeric epoch `deprecation` date as its digit string. See [MIGRATION.md](MIGRATION.md#epoch-dates).
 - **Flux image-to-video IDs are `video`.** `inferTypeFromId` returns `video` for `flux-…-to-video` IDs such as `flux-pro-image-to-video`, not `image`. Models that send their own `type` are unchanged. See [MIGRATION.md](MIGRATION.md#flux-image-to-video).
@@ -43,7 +42,7 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ### Removed
 
 - **Breaking: the `cmdk` peer dependency.** The peer dependencies are `@radix-ui/react-popover`, `react` and `react-dom`. Run `npm uninstall cmdk` unless your app imports `cmdk` itself. See [MIGRATION.md](MIGRATION.md#cmdk-peer).
-- **Breaking (styling): `cmdk`'s list structure.** The `[cmdk-list-sizer]` wrapper, the hidden `[cmdk-label]`, the `--cmdk-list-height` variable, the list's copy of `aria-activedescendant`, `tabindex` on the root, the input's `id` and the hidden empty Favorites and system groups are gone, with no alias. Groups are direct children of the list. See [MIGRATION.md](MIGRATION.md#removed-hooks).
+- **Breaking (styling): `cmdk`'s list structure.** The `[cmdk-list-sizer]` wrapper, the hidden `[cmdk-label]`, the `--cmdk-list-height` variable, the list's copy of `aria-activedescendant`, `tabindex` on the root, the input's `id` and the hidden empty Favorites and system groups are gone, with no alias. Groups are direct children of the list. Option ids are now `<listId>-o<N>` (N is the model's position in the unsearched list) instead of `cmdk`'s per-item `useId` value, so every snapshot of an open list changes. A row's `data-value` is now the raw model id; `cmdk` trimmed it. See [MIGRATION.md](MIGRATION.md#removed-hooks).
 
 ### Performance
 

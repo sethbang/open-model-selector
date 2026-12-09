@@ -39,8 +39,6 @@ updates:
         update-types: ['version-update:semver-major']
       - dependency-name: '@radix-ui/react-popover'
         update-types: ['version-update:semver-major']
-      - dependency-name: cmdk
-        update-types: ['version-update:semver-major']
       # ESLint 10: eslint-plugin-react 7.37.5 and eslint-plugin-jsx-a11y
       # 6.10.2 (their latest releases) still peer on eslint ^9.
       - dependency-name: eslint

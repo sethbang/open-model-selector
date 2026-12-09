@@ -28,7 +28,7 @@
 
 - **First-class [Venice.ai](https://venice.ai) support** — full normalizer for Venice's rich `model_spec` format including capabilities, privacy levels, traits, and per-type pricing across hundreds of models
 - **Any OpenAI-compatible endpoint** — also works out of the box with OpenAI, OpenRouter, and more
-- **Accessible combobox** built on [cmdk](https://cmdk.paco.me/) + [Radix Popover](https://www.radix-ui.com/primitives/docs/components/popover)
+- **Accessible combobox** with its own listbox and keyboard handling, in a [Radix Popover](https://www.radix-ui.com/primitives/docs/components/popover)
 - **Managed or controlled mode** — auto-fetch models from an API, or pass them in directly
 - **Search**: fuzzy matching on name, ID, provider and type, ranked above description matches. Description text matches when every search word appears in it, in any order.
 - **Favorites** with `localStorage` persistence or external state control
@@ -69,19 +69,20 @@ The following peer dependencies are required and must be installed separately:
 | ------------------------- | ---------------------- |
 | `react`                   | `^18.0.0 \|\| ^19.0.0` |
 | `react-dom`               | `^18.0.0 \|\| ^19.0.0` |
-| `@radix-ui/react-popover` | `^1.0.0`               |
-| `cmdk`                    | `^1.0.0`               |
+| `@radix-ui/react-popover` | `^1.1.15`              |
 
-Install the non-React peer dependencies (React and React DOM are typically already in your project):
+Install the non-React peer dependency (React and React DOM are typically already in your project):
 
 ```bash
 # npm
-npm install @radix-ui/react-popover cmdk
+npm install @radix-ui/react-popover
 # yarn
-yarn add @radix-ui/react-popover cmdk
+yarn add @radix-ui/react-popover
 # pnpm
-pnpm add @radix-ui/react-popover cmdk
+pnpm add @radix-ui/react-popover
 ```
+
+Upgrading from 0.5.x? `cmdk` is no longer a peer dependency. See [MIGRATION.md](MIGRATION.md#cmdk-peer).
 
 > **React 18 users:** React 18 does not bundle its own TypeScript types. If you're using TypeScript with React 18, ensure `@types/react` and `@types/react-dom` are installed in your project.
 
@@ -640,7 +641,7 @@ function ThemedPicker({ models }: { models: AnyModel[] }) {
 }
 ```
 
-**Long lists:** model rows use `content-visibility: auto`, so rows outside the visible list skip style, layout and paint until they scroll into view, which cuts the time to open a list of 1,000–3,000 models by roughly 35–50% (Chrome/Edge 85+, Firefox 125+, Safari 18+). Browsers without support simply render every row. If your app needs every row rendered (for example, to measure rows from script), opt out with `.oms-popover-content [cmdk-item][cmdk-item] { content-visibility: visible; }`. If you restyle rows (fonts or padding), set `contain-intrinsic-size` on the same selector so the off-screen placeholder matches your row height. The popover is portaled out of `.oms-reset` (to `<body>` or your `portalContainer`), so don't prefix the selector with `.oms-reset`.
+**Long lists:** when more than 100 rows match (counting `Use System Default` when it shows), the list renders only the rows in and near its visible area. Spacers (`[data-oms-spacer]`) stand in for the rest, so the scrollbar keeps its full length. Row heights are measured as rows render, so restyled rows (fonts, padding) and a resized popover keep scrolling accurate, and the height cache resets when the list's width changes. The active row and the row whose star has keyboard focus always stay mounted, so `aria-activedescendant` and Tab never point at a missing row. At 100 matching rows or fewer, and wherever the list measures 0 px high (jsdom, `display: none`), every row renders. The listbox's `data-oms-count` attribute holds the number of matching model rows, mounted or not. Browser find-in-page finds only the mounted rows of a long list; search the list instead. See [MIGRATION.md](MIGRATION.md#windowed-list).
 
 #### Styling hooks
 
@@ -661,7 +662,7 @@ Every element of the list carries a `data-oms-*` hook. Target these in your own 
 | Spacer (stands in for rows outside the window)                                                            | `[data-oms-spacer]`        | none (new in 0.6.0)                 |
 | Row count (attribute on the list: the number of matching model rows, not counting the system-default row) | `[data-oms-count]`         | none (new in 0.6.0)                 |
 
-`data-selected` (`"true"` or `"false"`) and `data-disabled` are not deprecated. Both hook sets match the same elements, so existing selectors keep working until 0.7.0. Move them to the `data-oms-*` names before then.
+`data-selected` (`"true"` or `"false"`) and `data-disabled` are not deprecated. Both hook sets match the same elements, so existing selectors keep working until 0.7.0. Move them to the `data-oms-*` names before then; [MIGRATION.md](MIGRATION.md#style-hooks) has the steps, and lists the cmdk hooks that no longer exist.
 
 ### Format Utilities
 
@@ -914,7 +915,8 @@ The component implements the [ARIA combobox pattern](https://www.w3.org/WAI/ARIA
 
 - Trigger button has `role="combobox"` with `aria-expanded`, `aria-haspopup="listbox"`, and `aria-controls` linking to the listbox
 - Dynamic `aria-label` reflects the current selection state
-- Search input has the accessible name "Search models" (cmdk's `label`, referenced by the input's `aria-labelledby`)
+- Search input has `aria-label="Search models"`, and it names the active row with `aria-activedescendant`
+- The listbox has `aria-label="Suggestions"`; the Favorites and All Models rows sit in `role="group"` elements named after their headings, and every option carries `aria-setsize` and `aria-posinset`, counted per group
 - Loading state uses `role="status"` with `aria-live="polite"`; errors use `role="alert"`
 - The search result count is announced in a polite, debounced live region
 
@@ -930,12 +932,19 @@ The component implements the [ARIA combobox pattern](https://www.w3.org/WAI/ARIA
 - Chip `aria-label` reflects the current filter (e.g. `"Filter: Image"`, `"Filter: All types"`)
 - Custom types are listed under their raw string, with a ` (custom)` suffix when it collides with a built-in label
 
-**Keyboard Navigation** (provided by [cmdk](https://cmdk.paco.me/) and [Radix Popover](https://www.radix-ui.com/primitives/docs/components/popover)):
+**Keyboard Navigation** (list keys handled on the search input, which keeps focus; `Escape` from [Radix Popover](https://www.radix-ui.com/primitives/docs/components/popover)):
 
-- `↑` / `↓` — navigate the model list
+- `↑` / `↓` — move the highlight one row up or down (no wrap at either end)
+- `Ctrl+N` / `Ctrl+J` — next row; `Ctrl+P` / `Ctrl+K` — previous row
+- `Home` / `End` — first or last row
+- `Alt+↓` / `Alt+↑` — first row of the next or previous group (one row when there is no such group)
+- `Meta+↓` / `Meta+↑` (`Cmd` on macOS) — last or first row
 - `Enter` — select the highlighted model
 - `Escape` — close the popover and return focus to the trigger
 - Type-ahead filtering via the search input (auto-focused on open)
+- Keys pressed while an IME is composing text are left to the IME
+- When the first row of a group is highlighted, the group heading scrolls into view with it
+- `Tab` moves through the favourite stars; pointer hover highlights a row, click selects it, and clicking a star toggles the favourite without selecting
 
 **Tooltips:**
 

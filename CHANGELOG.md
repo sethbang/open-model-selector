@@ -28,7 +28,26 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - **A `model_id` that marks the model free keeps its `0` prices**, as an `id` does. See [MIGRATION.md](MIGRATION.md#embedding-prices).
 - **A negative `input` or `output` next to a `0` is unknown**, so the all-zero rule applies: the model has no price instead of a `0` prompt price. See [MIGRATION.md](MIGRATION.md#embedding-prices).
 - **`formatPrice` no longer pads sub-cent prices.** It trims trailing zeros after the decimal point and keeps at least two decimals, so a per-token price of `7.5e-9` gives `$0.0075`, not `$0.007500`. The tooltip shows the trimmed text. See [MIGRATION.md](MIGRATION.md#price-padding).
-- **Long lists render only the rows near view.** Above 100 matching rows the list mounts the rows in and near its visible area, the active row and the row whose star has focus; spacers stand in for the rest. Row heights are measured, so restyled rows and a resized popover keep the active row in view. Every row option carries `aria-setsize` and `aria-posinset`, counted per group. jsdom (and any list that measures 0 high) still renders every row. The 0.4.0 `content-visibility: auto` row rule is removed.
+- **Long lists render only the rows near view.** Above 100 matching rows the list mounts the rows in and near its visible area, the active row and the row whose star has focus; spacers stand in for the rest. Row heights are measured, so restyled rows and a resized popover keep the active row in view. Every row option carries `aria-setsize` and `aria-posinset`, counted per group. jsdom (and any list that measures 0 high) still renders every row. The 0.4.0 `content-visibility: auto` row rule is removed. See [MIGRATION.md](MIGRATION.md#windowed-list).
+- **The list is the package's own listbox.** The search input handles the list keys as `cmdk` 1.1.1 did: ArrowUp and ArrowDown, Ctrl+N/J/P/K, Home and End, Alt+Arrow (next or previous group), Meta+Arrow (last or first row) and Enter, with no wrap and nothing while an IME composes. The input is named by `aria-label="Search models"` instead of a hidden `<label>`, and the listbox is still named `Suggestions`. See [MIGRATION.md](MIGRATION.md#removed-hooks).
+- **Equal-scoring search results keep the list's order.** Rows with the same search score stay in list order: favourites first, then the chosen sort. In 0.5.0 their order came from `cmdk` moving rows in the DOM and could change between searches. Rows with different scores rank as in 0.5.0.
+
+### Added
+
+- **`data-oms-*` styling hooks** on the root, input, list, groups, group headings, group rows, separator, empty state and rows, and `data-oms-value` (the model id) on rows. The library CSS uses them. `[data-oms-spacer]` marks the spacers of a long list, and the listbox's `data-oms-count` attribute holds the number of matching model rows. See the README's "Styling hooks" table and [MIGRATION.md](MIGRATION.md#style-hooks).
+
+### Deprecated
+
+- **The `cmdk-*` attributes and `data-value` on list elements.** Every element that still exists keeps its `cmdk-*` attribute, and rows and groups keep `data-value`, in 0.6.x next to the `data-oms-*` hooks; 0.7.0 removes them. See [MIGRATION.md](MIGRATION.md#style-hooks).
+
+### Removed
+
+- **Breaking: the `cmdk` peer dependency.** The peer dependencies are `@radix-ui/react-popover`, `react` and `react-dom`. Run `npm uninstall cmdk` unless your app imports `cmdk` itself. See [MIGRATION.md](MIGRATION.md#cmdk-peer).
+- **Breaking (styling): `cmdk`'s list structure.** The `[cmdk-list-sizer]` wrapper, the hidden `[cmdk-label]`, the `--cmdk-list-height` variable, the list's copy of `aria-activedescendant`, `tabindex` on the root, the input's `id` and the hidden empty Favorites and system groups are gone, with no alias. Groups are direct children of the list. See [MIGRATION.md](MIGRATION.md#removed-hooks).
+
+### Performance
+
+- **Windowing makes long lists open and filter faster than rendering every row.** Measured in the repo's perf harness (React 19 profiling build, medians of 5 runs, 4× CPU throttle) against the 0.6.0 listbox with every row rendered: opening 3,000 models takes 82 ms instead of 1,076 ms, with 349 DOM nodes instead of 49,440, and typing a search takes 70 ms per key instead of 277 ms. At 1,000 models, opening takes 86 ms instead of 399 ms. These figures are not a comparison with 0.5.0.
 
 ## [0.5.0] — 2026-12-08
 

@@ -129,7 +129,7 @@ export function ModelList({
   // into view.
   const toggleFavorite = useStableCallback((modelId: string) => {
     const focused = listRef.current?.ownerDocument.activeElement
-    if (focused?.closest('[role="option"]')?.getAttribute('data-value') === modelId) {
+    if (focused?.closest('[role="option"]')?.getAttribute('data-oms-value') === modelId) {
       refocusStar.current = modelId
     }
     onToggleFavorite(modelId)
@@ -141,7 +141,9 @@ export function ModelList({
     const doc = list.ownerDocument
     // Still focused (the row has not moved yet): wait for the next commit.
     if (doc.activeElement && doc.activeElement !== doc.body) {
-      if (doc.activeElement.closest('[role="option"]')?.getAttribute('data-value') !== modelId) {
+      if (
+        doc.activeElement.closest('[role="option"]')?.getAttribute('data-oms-value') !== modelId
+      ) {
         refocusStar.current = null
       }
       return
@@ -212,7 +214,14 @@ export function ModelList({
     const label = GROUP_LABELS[group]
     const headingId = `${id}-${group}`
     return (
-      <div data-oms-group="" cmdk-group="" role="presentation" hidden={from === to || undefined}>
+      <div
+        data-oms-group=""
+        cmdk-group=""
+        // cmdk 1.1.1 set the heading text as the group's value; kept until 0.7.0.
+        data-value={label}
+        role="presentation"
+        hidden={from === to || undefined}
+      >
         <div aria-hidden id={headingId} data-oms-group-heading="" cmdk-group-heading="">
           {label}
         </div>

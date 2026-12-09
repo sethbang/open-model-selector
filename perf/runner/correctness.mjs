@@ -3,11 +3,12 @@
 //
 //   node perf/runner/correctness.mjs [--browser chromium|webkit|firefox] [--n 300,1000,3000]
 //
-// Build first: `npm run perf:data && npm run perf:build`. Drives the production
+// Build first: `npm run build && npm run perf:data && npm run perf:build`. Drives the production
 // harness page (perf/harness) through `window.__perf`, like perf/runner/run.mjs.
 //
-// For each n, with no consumer CSS, with a consumer restyle of row padding, and
-// with the popover widened from 320 to 480 px after it is open:
+// For each n, with no consumer CSS, with a consumer restyle of row padding (from
+// the start, and injected after the list is open), and with the popover widened
+// from 320 to 480 px after it is open:
 //  - End, Home, End leave the expected option active and fully inside the
 //    listbox (0.5 px tolerance), and `aria-activedescendant` resolves to it;
 //  - ArrowUp x40 from End moves the active option up one row at a time, each
@@ -26,10 +27,19 @@ import { chromium, firefox, webkit } from 'playwright'
 const here = path.dirname(fileURLToPath(import.meta.url))
 const resultsDir = path.resolve(here, '../results')
 
+// The library's own deprecation test (built `dist`), so the expected order and
+// the component cannot drift apart. `npm run build` first.
+const { isDeprecated } = await import('open-model-selector/utils').catch((e) => {
+  throw new Error(
+    `open-model-selector/utils is not built; run \`npm run build\` first (${e.message})`,
+  )
+})
+
 const BROWSERS = { chromium, webkit, firefox }
 const VARIANT = 'full'
 const TOLERANCE = 0.5
 const ARROW_UPS = 40
+const SETTLE_TIMEOUT_MS = 500
 const SYSTEM_VALUE = 'system_default'
 // Raised specificity, as in src/components/list-keyboard.stories.tsx: a bare
 // `[data-oms-item]` rule loses to the library's own padding.
@@ -95,51 +105,63 @@ function serve() {
 // ---- In-page helpers (serialized into the page by page.evaluate) --------------
 
 /**
- * Row order the component shows with no favourites: by name (then id), models
- * whose deprecation date is past last, the system-default row first. Computed
- * in the page so `localeCompare` is the browser's own, as the component's is.
+ * Row order the component shows with no favourites: by name (the catalog's
+ * `name`, falling back to the id; no further tiebreak), models whose
+ * deprecation date is past last, the system-default row first. Computed in the
+ * page so `localeCompare` is the browser's own, as the component's is.
+ * `pastIds` comes from the library's own `isDeprecated`, evaluated in Node.
  */
-function pageExpectedOrder(systemValue) {
-  const now = Date.now()
-  const past = (date) => {
-    if (!date) return false
-    const ts = /^\d{9,14}$/.test(date)
-      ? date.length <= 11
-        ? Number(date) * 1000
-        : Number(date)
-      : new Date(/^\d{4}-\d{2}-\d{2}$/.test(date) ? date + 'T00:00:00Z' : date).getTime()
-    return !Number.isNaN(ts) && ts < now
-  }
+function pageExpectedOrder([systemValue, pastIds]) {
+  const past = new Set(pastIds)
   const models = window.__perf.catalog()
   models.sort((a, b) => (a.name || a.id).localeCompare(b.name || b.id))
-  const live = models.filter((m) => !past(m.deprecationDate))
-  const old = models.filter((m) => past(m.deprecationDate))
+  const live = models.filter((m) => !past.has(m.id))
+  const old = models.filter((m) => past.has(m.id))
   return [systemValue, ...[...live, ...old].map((m) => m.id)]
 }
 
-/** The active option as the input names it, and where it sits in the listbox. */
-function pageActive(tolerance) {
-  const input = document.querySelector('input[role="combobox"]')
-  const list = document.querySelector('[role="listbox"][data-oms-list]')
-  const id = input?.getAttribute('aria-activedescendant') ?? ''
-  const option = id ? document.getElementById(id) : null
-  const result = {
-    activeId: id,
-    resolves: !!option && option.getAttribute('role') === 'option',
-    value: option?.getAttribute('data-oms-value') ?? null,
-    selected: option?.getAttribute('aria-selected') === 'true',
-    inView: false,
-    overBy: null,
+/**
+ * Waits until the active option's id and in-view result are the same on two
+ * consecutive frames (the window may re-apply its scroll for several passes),
+ * or `timeoutMs` passes; returns the last state either way.
+ */
+function pageSettledActive([tolerance, timeoutMs]) {
+  const sample = () => {
+    const input = document.querySelector('input[role="combobox"]')
+    const list = document.querySelector('[role="listbox"][data-oms-list]')
+    const id = input?.getAttribute('aria-activedescendant') ?? ''
+    const option = id ? document.getElementById(id) : null
+    const result = {
+      activeId: id,
+      resolves: !!option && option.getAttribute('role') === 'option',
+      value: option?.getAttribute('data-oms-value') ?? null,
+      selected: option?.getAttribute('aria-selected') === 'true',
+      inView: false,
+      overBy: null,
+    }
+    if (!option || !list) return result
+    const lr = list.getBoundingClientRect()
+    const r = option.getBoundingClientRect()
+    const top = lr.top + list.clientTop
+    const bottom = top + list.clientHeight
+    const over = Math.max(top - r.top, r.bottom - bottom, 0)
+    result.inView = r.top >= top - tolerance && r.bottom <= bottom + tolerance
+    result.overBy = Math.round(over * 10) / 10
+    return result
   }
-  if (!option || !list) return result
-  const lr = list.getBoundingClientRect()
-  const r = option.getBoundingClientRect()
-  const top = lr.top + list.clientTop
-  const bottom = top + list.clientHeight
-  const over = Math.max(top - r.top, r.bottom - bottom, 0)
-  result.inView = r.top >= top - tolerance && r.bottom <= bottom + tolerance
-  result.overBy = Math.round(over * 10) / 10
-  return result
+  const key = (x) => `${x.activeId}|${x.resolves}|${x.inView}|${x.overBy}`
+  return new Promise((resolve) => {
+    const t0 = performance.now()
+    let prev = null
+    const tick = () => {
+      const cur = sample()
+      if (prev !== null && key(prev) === key(cur)) return resolve(cur)
+      if (performance.now() - t0 > timeoutMs) return resolve(cur)
+      prev = cur
+      requestAnimationFrame(tick)
+    }
+    requestAnimationFrame(tick)
+  })
 }
 
 function pageFramesAfter([frames, ms]) {
@@ -182,7 +204,7 @@ function verdict(state, expected) {
 async function pressAndCheck(page, key, expected, quick = false) {
   await page.keyboard.press(key)
   await (quick ? settleStep(page) : settle(page))
-  return verdict(await page.evaluate(pageActive, TOLERANCE), expected)
+  return verdict(await page.evaluate(pageSettledActive, [TOLERANCE, SETTLE_TIMEOUT_MS]), expected)
 }
 
 async function runCase(browser, baseUrl, n, scenario) {
@@ -208,7 +230,11 @@ async function runCase(browser, baseUrl, n, scenario) {
     await page.waitForSelector('[role="listbox"][data-oms-list] [role="option"]')
     await settle(page)
 
-    const expected = await page.evaluate(pageExpectedOrder, SYSTEM_VALUE)
+    const now = Date.now()
+    const pastIds = (await page.evaluate(() => window.__perf.catalog()))
+      .filter((m) => m.deprecationDate && isDeprecated(m.deprecationDate, now))
+      .map((m) => m.id)
+    const expected = await page.evaluate(pageExpectedOrder, [SYSTEM_VALUE, pastIds])
     if (expected.length !== n + 1) {
       failures.setup.push(`catalog has ${expected.length - 1} models, expected ${n}`)
     }
@@ -218,10 +244,18 @@ async function runCase(browser, baseUrl, n, scenario) {
     if (Number(count) !== n) failures.setup.push(`data-oms-count is ${count}, expected ${n}`)
     if (n > 100) {
       const mounted = await page.locator('[role="option"][data-oms-item]').count()
-      if (mounted >= n) failures.setup.push(`list is not windowed (${mounted} options mounted)`)
+      const spacers = await page.locator('[data-oms-spacer]').count()
+      if (spacers === 0) failures.setup.push('list is not windowed (no [data-oms-spacer])')
+      if (mounted > n / 2) {
+        failures.setup.push(`list is not windowed (${mounted} of ${n} options mounted)`)
+      }
     }
 
-    if (scenario === 'restyle') {
+    if (scenario === 'late-restyle') {
+      await page.addStyleTag({ content: RESTYLE_CSS })
+      await settle(page)
+    }
+    if (scenario === 'restyle' || scenario === 'late-restyle') {
       // A rule that does not apply would make this a plain run; fail instead.
       const pad = await page.evaluate(pageOptionPadding)
       if (pad?.top !== '14px' || pad?.bottom !== '14px') {
@@ -294,7 +328,7 @@ try {
   browser = await BROWSERS[args.browser].launch()
   console.log(`browser: ${args.browser} ${browser.version()}`)
   for (const n of args.ns) {
-    for (const scenario of ['plain', 'restyle', 'width']) {
+    for (const scenario of ['plain', 'restyle', 'late-restyle', 'width']) {
       results.push(await runCase(browser, baseUrl, n, scenario))
     }
   }

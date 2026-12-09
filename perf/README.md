@@ -27,10 +27,10 @@ Playwright's Chromium must be installed (`npx playwright install chromium`).
 
 `npm run perf:correctness -- --browser chromium|webkit|firefox` checks, in a real browser, that
 keyboard scrolling keeps the active option fully visible in the windowed list. It needs
-`npm run perf:data && npm run perf:build` first and drives the same harness page. At n = 300, 1000
-and 3000 it runs three cases: no consumer CSS, a consumer restyle of row padding to `14px 12px`
+`npm run build && npm run perf:data && npm run perf:build` first (`dist` supplies the library's own `isDeprecated`) and drives the same harness page. At n = 300, 1000
+and 3000 it runs four cases: no consumer CSS, a consumer restyle of row padding to `14px 12px`
 (raised specificity, as in `src/components/list-keyboard.stories.tsx`; the check asserts the
-computed padding is 14 px first), and a popover width change from 320 to 480 px after open. Each
+computed padding is 14 px first), the same restyle injected after the list is open, and a popover width change from 320 to 480 px after open. Each
 case presses End, Home and End, then ArrowUp 40 times from the end. Every step must leave the
 expected option active (End is the last row, Home the system-default row, both derived from the
 mounted catalog through `window.__perf.catalog()`, never from the windowed DOM), resolve

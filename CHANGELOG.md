@@ -18,6 +18,12 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 - **Unknown context length, `created` and names.** A `context_length` of `0`, a negative one or `Infinity` is unknown (`undefined`), an `Infinity` `created` is `0`, and a whitespace-only name falls through to the next name source. In the test catalog 59 models lose a `context_length` of `0`. See [MIGRATION.md](MIGRATION.md#unknown-values).
 
+### Changed
+
+- **Embedding models read `pricing.prompt` and `pricing.completion`.** An embedding model with the OpenRouter price shape now gets `pricing.input` and `pricing.output` from them. See [MIGRATION.md](MIGRATION.md#embedding-prices).
+- **A `model_id` that marks the model free keeps its `0` prices**, as an `id` does. See [MIGRATION.md](MIGRATION.md#embedding-prices).
+- **A negative `input` or `output` next to a `0` is unknown**, so the all-zero rule applies: the model has no price instead of a `0` prompt price. See [MIGRATION.md](MIGRATION.md#embedding-prices).
+
 ## [0.5.0] — 2026-12-08
 
 Upgrading from 0.4.x? Read [MIGRATION.md](MIGRATION.md). It has one section per behaviour change below, with a check to run and the fix to apply.

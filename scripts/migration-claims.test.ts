@@ -1223,3 +1223,39 @@ describe('unknown-values', () => {
     expect(contextOf(normalizer({ id: 'acme-1', context_length: 4096 }))).toBe(4096)
   })
 })
+
+describe('embedding-prices', () => {
+  const { defaultModelNormalizer } = utils
+  const pricing = (raw: Record<string, unknown>) =>
+    (defaultModelNormalizer(raw) as unknown as { pricing: Record<string, unknown> }).pricing
+
+  it('an embedding model reads prompt and completion as input and output', () => {
+    expect(
+      pricing({
+        id: 'acme/embed-2',
+        type: 'embedding',
+        pricing: { prompt: '0.0000001', completion: '0.0000002' },
+      }),
+    ).toEqual({ input: 1e-7, output: 2e-7 })
+  })
+
+  it('a model_id that marks the model free keeps its 0 prices', () => {
+    expect(
+      pricing({
+        id: 'x',
+        model_id: 'acme/m:free',
+        type: 'chat',
+        pricing: { input: '0', output: '0' },
+      }),
+    ).toMatchObject({ prompt: 0, completion: 0 })
+  })
+
+  it('a negative price next to a 0 leaves the model without a price', () => {
+    expect(pricing({ id: 'acme/m', type: 'chat', pricing: { input: '0', output: '-1' } })).toEqual({
+      prompt: undefined,
+      completion: undefined,
+      cache_input: undefined,
+      cache_write: undefined,
+    })
+  })
+})

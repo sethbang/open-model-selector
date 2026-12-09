@@ -54,6 +54,12 @@ export function hasNonTokenUnit(pricing: Record<string, unknown>): boolean {
 /** An id that marks the model free, e.g. `acme/model-free` or `acme/model:free`. */
 const FREE_ID = /[:-]free(?:$|[-/.:])/i
 
+/** True when the model's `id` or, failing that, its `model_id` marks it free (see `FREE_ID`).
+ *  Internal: not exported from the package entries. */
+export function isFreeModelId(raw: Record<string, unknown>): boolean {
+  return [raw.id, raw.model_id].some((v) => FREE_ID.test(toStr(v) ?? ''))
+}
+
 export interface InputOutputPricing {
   prompt?: number
   completion?: number
@@ -67,8 +73,9 @@ export interface InputOutputPricing {
  *  `prompt` nor `completion` (the OpenRouter shape, read by the caller), and has no
  *  per-character, per-second or per-minute unit key (see `hasNonTokenUnit`).
  *
- *  When every present one of `input`/`output` is 0, the price is unknown rather than free and
- *  the result is `{}`, unless the id marks the model free. Tiered, regional and `fast` prices
+ *  A negative or non-finite value is unknown (see `toPrice`). When every known one of
+ *  `input`/`output` is 0 and at least one is known, the price is unknown rather than free and
+ *  the result is `{}`, unless the `id` or `model_id` marks the model free. Tiered, regional and `fast` prices
  *  are ignored. */
 export function readInputOutputPricing(
   raw: Record<string, unknown>,
@@ -80,8 +87,8 @@ export function readInputOutputPricing(
   if ('prompt' in p || 'completion' in p) return undefined
   if (hasNonTokenUnit(p)) return undefined
 
-  const present = [toFiniteNum(p.input), toFiniteNum(p.output)].filter((v) => v !== undefined)
-  if (present.length > 0 && present.every((v) => v === 0) && !FREE_ID.test(toStr(raw.id) ?? '')) {
+  const present = [toPrice(p.input), toPrice(p.output)].filter((v) => v !== undefined)
+  if (present.length > 0 && present.every((v) => v === 0) && !isFreeModelId(raw)) {
     return {}
   }
 

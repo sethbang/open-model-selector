@@ -16,6 +16,13 @@ export const INFO_METRICS = ['matchedRows']
 /** A count this far under budget prompts a re-baseline, so improvements get locked in. */
 export const RATCHET = 0.15
 
+/**
+ * Flat DOM: `open@3000` may mount at most this many times the DOM nodes of
+ * `open@300`. Above 100 matches the list renders a window, so its DOM must not
+ * grow with n. Needs no budget and applies on every React major.
+ */
+export const FLAT_DOM_RATIO = 1.5
+
 const REBASELINE = 'npm run perf:baseline'
 
 /**
@@ -174,6 +181,14 @@ export function gate(result, budgets, { reportOnly }) {
         countRows.push(`| ${key} | ${name} | – | ${limit} | not measured |`)
       }
     }
+  }
+
+  const small = groups.get('open@300')?.domNodes
+  const large = groups.get('open@3000')?.domNodes
+  if (small && large && Math.max(...large) > FLAT_DOM_RATIO * Math.max(...small)) {
+    failures.push(
+      `open@3000.domNodes: ${Math.max(...large)} > ${FLAT_DOM_RATIO} × open@300 (${Math.max(...small)})`,
+    )
   }
 
   const finalFailures = reportOnly ? [] : failures

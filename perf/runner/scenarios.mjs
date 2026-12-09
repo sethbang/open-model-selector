@@ -28,9 +28,10 @@ const median = (xs) => {
 // ---- In-page helpers (serialized into the page by page.evaluate) -------------
 
 /**
- * Clicks the trigger and waits for readiness: `[role=listbox]` present and the
- * `[role=option]` count unchanged between two frames, then two consecutive
- * frames with no DOM mutation. Rejects after `timeoutMs`.
+ * Clicks the trigger and waits for readiness: `[role=listbox]` present with at
+ * least one `[role=option]` (not all n: above 100 matches only a window
+ * mounts), the option count unchanged between two frames, then two
+ * consecutive frames with no DOM mutation. Rejects after `timeoutMs`.
  */
 function pageOpenAndWait(timeoutMs) {
   return new Promise((resolve, reject) => {
@@ -81,7 +82,7 @@ function pageOpenAndWait(timeoutMs) {
  * the document. The promise is left on `window.__perfKey`. Readiness is the
  * same as for opening, except that zero options is a valid settled state (a
  * query can match nothing). Resolves with the time from keydown to readiness
- * and the number of matching rows (options other than the system default).
+ * and the number of matching rows (model rows, from the listbox's `data-oms-count`).
  */
 function pageArmKey(timeoutMs) {
   window.__perfKey = new Promise((resolve, reject) => {
@@ -157,10 +158,24 @@ function pageCommitsQuiet({ quietMs, timeoutMs }) {
   })
 }
 
-/** Index of the selected option among all options, or -1. */
+/**
+ * Index of the selected option among all matching rows, or -1. Rows outside
+ * the window are not mounted, so this counts by group: each earlier group's
+ * `aria-setsize`, plus the selected option's `aria-posinset`. Throws if a
+ * labelled group before it has no mounted option to read its size from.
+ */
 function pageSelectedIndex() {
-  const options = [...document.querySelectorAll('[role="option"]')]
-  return options.findIndex((o) => o.getAttribute('aria-selected') === 'true')
+  let before = 0
+  for (const group of document.querySelectorAll('[role="listbox"] [role="group"]')) {
+    const selected = group.querySelector('[role="option"][aria-selected="true"]')
+    if (selected) return before + Number(selected.getAttribute('aria-posinset')) - 1
+    const option = group.querySelector('[role="option"]')
+    // The unlabelled group holds the system-default row alone.
+    if (option) before += Number(option.getAttribute('aria-setsize'))
+    else if (!group.hasAttribute('aria-label')) before += 1
+    else throw new Error('a group before the selected row has no mounted option')
+  }
+  return -1
 }
 
 // ---- Shared steps ------------------------------------------------------------

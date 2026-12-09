@@ -6,11 +6,16 @@
  */
 import { createRequire } from 'node:module'
 
-import { describe, expect, it } from 'vitest'
+import { createElement } from 'react'
+import { renderToString } from 'react-dom/server'
+import { describe, expect, it, vi } from 'vitest'
 
 import * as utils from '../src/utils/index'
 import type { AnyModel } from '../src/types'
 import { formatDeprecationDate } from '../src/utils/helpers'
+import { ModelList } from '../src/components/model-list'
+import type { ListRow } from '../src/components/use-list-navigation'
+import { FULL_RENDER_MAX } from '../src/components/use-row-window'
 
 const require = createRequire(import.meta.url)
 const { readFileSync, readdirSync } = require('node:fs') as {
@@ -1302,5 +1307,236 @@ describe('price-padding', () => {
     expect(formatPricePadded(3e-6)).toBe('$3.00')
     expect(formatPricePadded(0)).toBe('Free')
     expect(formatPricePadded(undefined)).toBe('—')
+  })
+})
+
+// The list sections below render `ModelList` to a string, as a server render does.
+// With no layout pass the list keeps its first-render guess of a 300 px viewport, so
+// above FULL_RENDER_MAX rows the markup holds the first window, as a browser's first
+// render does. jsdom (0 px high, every row) is covered by the component tests, and
+// scrolling the window by `src/components/model-list.window.stories.tsx`.
+const { JSDOM } = require('jsdom') as {
+  JSDOM: new (html: string) => { window: { document: Document } }
+}
+
+function listModel(i: number): AnyModel {
+  return {
+    id: `acme/model-${i}`,
+    name: `Model ${i}`,
+    provider: 'acme',
+    created: 1700000000,
+    type: 'text',
+    is_favorite: false,
+    pricing: {},
+  }
+}
+
+/** Renders the list with the system row, `favorites` favourite rows and `others` other rows. */
+function renderList(favorites: number, others: number, showEmpty = false): Document {
+  const models = Array.from({ length: favorites + others }, (_, i) => listModel(i))
+  const rows: ListRow[] = [
+    { kind: 'system' },
+    ...models.map(
+      (model, i) => ({ kind: 'model', model, group: i < favorites ? 'favorites' : 'all' }) as const,
+    ),
+  ]
+  // React 18 warns that useLayoutEffect does nothing on the server; nothing else may log.
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+  try {
+    const html = renderToString(
+      createElement(ModelList, {
+        id: 'l',
+        rows,
+        optionIndexes: new Map(models.map((m, i) => [m.id, i])),
+        activeIndex: 0,
+        setActiveValue: () => {},
+        onKeyDown: () => {},
+        scrollRequest: 0,
+        pastIds: new Set<string>(),
+        onSelect: () => {},
+        onToggleFavorite: () => {},
+        emptyText: 'No model found.',
+        showEmpty,
+        showSeparator: true,
+      }),
+    )
+    for (const call of error.mock.calls) expect(String(call[0])).toMatch(/useLayoutEffect/)
+    return new JSDOM(`<!doctype html><body>${html}</body>`).window.document
+  } finally {
+    error.mockRestore()
+  }
+}
+
+const PACKAGE_JSON = JSON.parse(
+  readFileSync(new URL('../package.json', import.meta.url), 'utf8'),
+) as Record<string, Record<string, string> | undefined>
+
+describe('cmdk-peer', () => {
+  it('the peer dependencies are @radix-ui/react-popover, react and react-dom', () => {
+    expect(Object.keys(PACKAGE_JSON.peerDependencies ?? {}).sort()).toEqual([
+      '@radix-ui/react-popover',
+      'react',
+      'react-dom',
+    ])
+  })
+
+  it('no dependency field names cmdk', () => {
+    for (const field of [
+      'dependencies',
+      'devDependencies',
+      'peerDependencies',
+      'optionalDependencies',
+    ]) {
+      expect(Object.keys(PACKAGE_JSON[field] ?? {}), field).not.toContain('cmdk')
+    }
+  })
+})
+
+/** `[old, new]` from rows of a markdown table whose cells hold `[cmdk-*]`/`[data-value]` and `[data-oms-*]`. */
+function hookPairs(markdown: string, oldFirst: boolean): Array<[string, string]> {
+  const pairs: Array<[string, string]> = []
+  for (const line of markdown.split('\n')) {
+    const cells = [...line.matchAll(/`\[((?:cmdk-|data-)[a-z-]+)\]`/g)].map((m) => m[1])
+    if (cells.length !== 2) continue
+    const [a, b] = oldFirst ? cells : [cells[1], cells[0]]
+    if (!b.startsWith('data-oms-') || a.startsWith('data-oms-')) continue
+    pairs.push([a, b])
+  }
+  return pairs.sort()
+}
+
+describe('style-hooks', () => {
+  const section = MIGRATION.slice(
+    MIGRATION.indexOf('<a id="style-hooks">'),
+    MIGRATION.indexOf('<a id="removed-hooks">'),
+  )
+  const pairs = hookPairs(section, true)
+
+  it('the table maps the ten 0.5.0 hooks, as the README does', () => {
+    expect(pairs).toHaveLength(10)
+    const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8')
+    const styling = readme.slice(readme.indexOf('#### Styling hooks'))
+    expect(hookPairs(styling.slice(0, styling.indexOf('\n#', 5)), false)).toEqual(pairs)
+  })
+
+  it('each 0.5.0 hook sits on the same list elements as its new name', () => {
+    // The root and the input are outside the list; model-selector.test.tsx checks all ten.
+    const docs = [renderList(2, 3), renderList(0, 0, true)]
+    for (const [oldHook, newHook] of pairs) {
+      if (newHook === 'data-oms-root' || newHook === 'data-oms-input') continue
+      const found = docs.flatMap((doc) => [...doc.querySelectorAll(`[${newHook}]`)])
+      expect(found.length, newHook).toBeGreaterThan(0)
+      for (const doc of docs) {
+        expect([...doc.querySelectorAll(`[${oldHook}]`)], oldHook).toEqual([
+          ...doc.querySelectorAll(`[${newHook}]`),
+        ])
+      }
+    }
+  })
+})
+
+describe('removed-hooks', () => {
+  it('the list has no sizer, label, loading element, height variable, group data-value or activedescendant', () => {
+    const doc = renderList(2, 150)
+    for (const selector of [
+      '[cmdk-list-sizer]',
+      '[cmdk-label]',
+      '[cmdk-loading]',
+      '[cmdk-group][data-value]',
+    ]) {
+      expect(doc.querySelector(selector), selector).toBeNull()
+    }
+    expect(doc.body.innerHTML).not.toContain('--cmdk-list-height')
+    expect(doc.querySelector('[data-oms-list]')!.hasAttribute('aria-activedescendant')).toBe(false)
+  })
+
+  it('groups are direct children of the list, in a role=presentation wrapper', () => {
+    const doc = renderList(2, 3)
+    const groups = [...doc.querySelectorAll('[data-oms-group]')]
+    expect(groups).toHaveLength(3)
+    for (const group of groups) {
+      expect(group.parentElement!.hasAttribute('data-oms-list')).toBe(true)
+      expect(group.getAttribute('role')).toBe('presentation')
+    }
+  })
+
+  it('no Favorites group renders when no favourite row matches; All Models stays hidden', () => {
+    const doc = renderList(0, 0)
+    expect(doc.querySelector("[data-oms-group-items][aria-label='Favorites']")).toBeNull()
+    const all = doc.querySelector("[data-oms-group-items][aria-label='All Models']")!
+    expect(all.parentElement!.hasAttribute('hidden')).toBe(true)
+  })
+
+  it('the first row of a group has aria-posinset 1', () => {
+    const doc = renderList(2, 3)
+    const firsts = [...doc.querySelectorAll("[data-oms-item][aria-posinset='1']")]
+    expect(firsts.map((el) => el.getAttribute('data-oms-value'))).toEqual([
+      'system_default',
+      'acme/model-0',
+      'acme/model-2',
+    ])
+  })
+
+  it('no product file names a removed hook', () => {
+    const files = readdirSync(new URL('../src/components/', import.meta.url)).filter(
+      (f) => /\.tsx?$/.test(f) && !/\.(test|stories)\./.test(f),
+    )
+    const text = files
+      .map((f) => readFileSync(new URL(`../src/components/${f}`, import.meta.url), 'utf8'))
+      .concat(readFileSync(new URL('../src/styles.css', import.meta.url), 'utf8'))
+      .join('\n')
+    for (const name of ['cmdk-list-sizer', 'cmdk-label', 'cmdk-loading', '--cmdk-list-height']) {
+      expect(text, name).not.toContain(name)
+    }
+  })
+})
+
+describe('windowed-list', () => {
+  const { matchCount } = loadSnippet('windowed-list-count') as {
+    matchCount: (root?: ParentNode) => number
+  }
+
+  it('windowing starts above 100 matching rows', () => {
+    expect(FULL_RENDER_MAX).toBe(100)
+  })
+
+  it('100 rows render in full; above 100 a window renders, with spacers for the rest', () => {
+    const full = renderList(0, 99)
+    expect(full.querySelectorAll('[role="option"]')).toHaveLength(100)
+    expect(full.querySelector('[data-oms-spacer]')).toBeNull()
+
+    const windowed = renderList(0, 100)
+    const options = windowed.querySelectorAll('[role="option"]')
+    expect(options.length).toBeGreaterThan(1)
+    expect(options.length).toBeLessThan(101)
+    const spacer = windowed.querySelector('[data-oms-spacer]')!
+    expect(spacer.getAttribute('role')).toBe('presentation')
+    expect(spacer.getAttribute('aria-hidden')).toBe('true')
+    expect(spacer.parentElement!.hasAttribute('data-oms-group-items')).toBe(true)
+  })
+
+  it('data-oms-count counts every matching model row, mounted or not, and the snippet reads it', () => {
+    const doc = renderList(5, 150)
+    expect(doc.querySelectorAll('[role="option"]').length).toBeLessThan(156)
+    expect(doc.querySelector('[data-oms-list]')!.getAttribute('data-oms-count')).toBe('155')
+    expect(matchCount(doc)).toBe(155)
+  })
+
+  it('aria-setsize and aria-posinset are counted per group', () => {
+    const doc = renderList(5, 150)
+    const favorites = doc.querySelectorAll("[aria-label='Favorites'] [role='option']")
+    const all = [...doc.querySelectorAll("[aria-label='All Models'] [role='option']")]
+    expect([...favorites].map((el) => el.getAttribute('aria-posinset'))).toEqual([
+      '1',
+      '2',
+      '3',
+      '4',
+      '5',
+    ])
+    expect([...favorites].map((el) => el.getAttribute('aria-setsize'))).toEqual(Array(5).fill('5'))
+    expect(all.length).toBeGreaterThan(0)
+    expect(all.length).toBeLessThan(150)
+    expect(all[0].getAttribute('aria-posinset')).toBe('1')
+    for (const el of all) expect(el.getAttribute('aria-setsize')).toBe('150')
   })
 })

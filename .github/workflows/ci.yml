@@ -114,7 +114,7 @@ jobs:
 
   # Deliberate early-warning / informational leg, NOT a release gate. It installs
   # @latest peers, which may be a major outside the declared `^1` ranges
-  # (e.g. cmdk, radix), so a failure here signals upcoming work, not a broken release.
+  # (e.g. radix), so a failure here signals upcoming work, not a broken release.
   latest-peers:
     runs-on: ubuntu-24.04 # pinned for reproducibility; revisit ubuntu-latest
     # Playwright's image ships Chromium and its system libraries, so no apt-get runs.
@@ -138,7 +138,7 @@ jobs:
         run: npm ci
 
       - name: Install latest peers
-        run: npm install --no-save @radix-ui/react-popover@latest cmdk@latest react@latest react-dom@latest
+        run: npm install --no-save @radix-ui/react-popover@latest react@latest react-dom@latest
 
       - name: Run tests
         run: npm test

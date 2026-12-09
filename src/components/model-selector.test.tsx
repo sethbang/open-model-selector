@@ -908,6 +908,39 @@ describe('ModelSelector', () => {
       expect(screen.getByRole('listbox', { name: 'Suggestions' })).toBeInTheDocument()
     })
 
+    it('keeps each deprecated cmdk hook on the same elements as its data-oms hook', async () => {
+      // MIGRATION.md#style-hooks: the alias pairs, until 0.7.0.
+      const pairs = [
+        ['data-oms-root', 'cmdk-root'],
+        ['data-oms-input', 'cmdk-input'],
+        ['data-oms-list', 'cmdk-list'],
+        ['data-oms-group', 'cmdk-group'],
+        ['data-oms-group-heading', 'cmdk-group-heading'],
+        ['data-oms-group-items', 'cmdk-group-items'],
+        ['data-oms-separator', 'cmdk-separator'],
+        ['data-oms-empty', 'cmdk-empty'],
+        ['data-oms-item', 'cmdk-item'],
+        ['data-oms-value', 'data-value'],
+      ] as const
+      const seen = new Set<string>()
+      const check = () => {
+        for (const [hook, alias] of pairs) {
+          const withHook = [...document.querySelectorAll(`[${hook}]`)]
+          expect([...document.querySelectorAll(`[${alias}]`)], alias).toEqual(withHook)
+          for (const el of withHook)
+            expect(el.getAttribute(alias), alias).toBe(el.getAttribute(hook))
+          if (withHook.length) seen.add(hook)
+        }
+      }
+      const user = userEvent.setup()
+      render(<ModelSelector models={mockModels} onChange={vi.fn()} />)
+      await user.click(screen.getByRole('combobox'))
+      check()
+      await user.type(screen.getByRole('combobox', { name: 'Search models' }), 'zzzzzzzz')
+      check()
+      expect([...seen].sort()).toEqual(pairs.map(([hook]) => hook).sort())
+    })
+
     it('gives a model with the id system_default its own option id', async () => {
       const user = userEvent.setup()
       const clash = { ...mockModels[0], id: SYSTEM_DEFAULT_VALUE, name: 'Clash' }

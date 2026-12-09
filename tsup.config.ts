@@ -21,7 +21,7 @@ export default defineConfig([
     sourcemap: false,
     banner: { js: '"use client";' },
     onSuccess: 'node scripts/validate-use-client.cjs',
-    external: ['react', 'react-dom', /^@radix-ui\//, 'cmdk'],
+    external: ['react', 'react-dom', /^@radix-ui\//],
   },
   // Main bundle (CJS) — no banner (see rationale above).
   {
@@ -30,7 +30,7 @@ export default defineConfig([
     dts: true,
     splitting: true,
     sourcemap: false,
-    external: ['react', 'react-dom', /^@radix-ui\//, 'cmdk'],
+    external: ['react', 'react-dom', /^@radix-ui\//],
   },
   // Pure utilities — NO "use client", safe for RSC.
   {
@@ -39,6 +39,6 @@ export default defineConfig([
     dts: true,
     splitting: true,
     sourcemap: false,
-    external: ['react', 'react-dom', /^@radix-ui\//, 'cmdk'],
+    external: ['react', 'react-dom', /^@radix-ui\//],
   },
 ])

@@ -11,7 +11,6 @@ describe('package.json public contract', () => {
   it('pins peerDependencies exactly', () => {
     expect(pkg.peerDependencies).toEqual({
       '@radix-ui/react-popover': '^1.1.15',
-      cmdk: '^1.1.1',
       react: '^18.0.0 || ^19.0.0',
       'react-dom': '^18.0.0 || ^19.0.0',
     })

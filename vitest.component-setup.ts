@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest'
 
-// Polyfill ResizeObserver for jsdom (required by cmdk)
+// Polyfill ResizeObserver for jsdom (used by the list window)
 if (typeof globalThis.ResizeObserver === 'undefined') {
   globalThis.ResizeObserver = class ResizeObserver {
     constructor(_callback: ResizeObserverCallback) {}
@@ -10,7 +10,7 @@ if (typeof globalThis.ResizeObserver === 'undefined') {
   }
 }
 
-// Polyfill Element.prototype.scrollIntoView for jsdom (used by cmdk); files that
+// Polyfill Element.prototype.scrollIntoView for jsdom (used by the list); files that
 // opt into the node environment have no Element.
 if (typeof Element !== 'undefined' && typeof Element.prototype.scrollIntoView === 'undefined') {
   Element.prototype.scrollIntoView = function () {}

@@ -25,8 +25,6 @@ import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } 
 import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ModelSelector, SYSTEM_DEFAULT_VALUE } from './model-selector'
-import { defaultFilter } from 'cmdk'
-import { commandScore } from './command-score'
 import { buildSearchIndex, createModelFilter, rankRows } from './model-search'
 import { SEARCH_ORDER_QUERIES } from './search-order.queries'
 import { defaultModelNormalizer } from '../utils/normalizers'
@@ -390,36 +388,11 @@ describe('search order (0.5.0 golden)', { timeout: 60_000 }, () => {
   })
 })
 
-// The vendored scorer and `rankRows` against the same golden file, with no React.
+// `rankRows` with the vendored scorer against the same golden file, with no React.
 describe('vendored ranking (0.5.0 golden)', () => {
   const dataset = loadDataset()
   const filter = createModelFilter(buildSearchIndex(dataset))
   const valueOf = (m: AnyModel) => m.id.trim()
-
-  /** The ids the scorer is compared on: every dataset id, the two `zzzzqq` rows included. */
-  const SCORER_IDS = dataset.map((m) => m.id)
-
-  it('commandScore matches cmdk defaultFilter', () => {
-    const byId = new Map(dataset.map((m) => [m.id, m]))
-    for (const id of ['arize-ai/qwen-2-1.5b-instruct', 'Qwen/Qwen3-TTS-12Hz-1.7B']) {
-      expect(byId.has(id), id).toBe(true)
-    }
-    let compared = 0
-    for (const query of SEARCH_ORDER_QUERIES) {
-      for (const id of [...SCORER_IDS, SYSTEM_DEFAULT_VALUE]) {
-        const m = byId.get(id)
-        const keywords = m ? keywordsOf(m) : []
-        // Bare id, as cmdk scores a row without keywords.
-        expect(commandScore(id, query), `${query} on ${id}`).toBe(defaultFilter(id, query))
-        // With the row's keywords, as `model-item.tsx` passes them.
-        expect(commandScore(id, query, keywords), `${query} on ${id} + keywords`).toBe(
-          defaultFilter(id, query, keywords),
-        )
-        compared += 2
-      }
-    }
-    expect(compared).toBe(SEARCH_ORDER_QUERIES.length * (SCORER_IDS.length + 1) * 2)
-  }, 30_000)
 
   it('rankRows reproduces the golden order', async () => {
     const fs = await loadFs()

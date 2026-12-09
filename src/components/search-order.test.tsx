@@ -21,7 +21,7 @@
  *   UPDATE_GOLDEN=1 npx vitest run --project component src/components/search-order.test.tsx
  * The file is written only when every query ran, so a `-t` run cannot clobber it.
  */
-import { describe, it, expect, beforeAll, afterAll } from 'vitest'
+import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from 'vitest'
 import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ModelSelector, SYSTEM_DEFAULT_VALUE } from './model-selector'
@@ -32,6 +32,25 @@ import { SEARCH_ORDER_QUERIES } from './search-order.queries'
 import { defaultModelNormalizer } from '../utils/normalizers'
 import { isDeprecated } from '../utils/helpers'
 import type { AnyModel } from '../types'
+
+/**
+ * The clock every test here runs on. The dataset holds models with future
+ * deprecation dates (the `gpt-5` family from 2026-12-11), and "past
+ * deprecation" sorts last, so the order depends on the date. Only `Date` is
+ * faked: React and user-event timers stay real.
+ */
+const PINNED_NOW = '2026-12-08T12:00:00Z'
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date(PINNED_NOW))
+})
+afterEach(() => {
+  vi.useRealTimers()
+})
+
+it('runs on the pinned clock', () => {
+  expect(new Date(Date.now()).toISOString()).toBe('2026-12-08T12:00:00.000Z')
+})
 
 type GroupName = 'system' | 'favorites' | 'all'
 
@@ -380,18 +399,14 @@ describe('vendored ranking (0.5.0 golden)', () => {
   const filter = createModelFilter(buildSearchIndex(dataset))
   const valueOf = (m: AnyModel) => m.id.trim()
 
-  /** The ids the scorer is compared on: the first 200, the two `zzzzqq` rows and the system row. */
-  const SCORER_IDS = [
-    ...new Set([
-      ...dataset.slice(0, 200).map((m) => m.id),
-      'arize-ai/qwen-2-1.5b-instruct',
-      'Qwen/Qwen3-TTS-12Hz-1.7B',
-    ]),
-  ]
+  /** The ids the scorer is compared on: every dataset id, the two `zzzzqq` rows included. */
+  const SCORER_IDS = dataset.map((m) => m.id)
 
   it('commandScore matches cmdk defaultFilter', () => {
     const byId = new Map(dataset.map((m) => [m.id, m]))
-    for (const id of SCORER_IDS) expect(byId.has(id), id).toBe(true)
+    for (const id of ['arize-ai/qwen-2-1.5b-instruct', 'Qwen/Qwen3-TTS-12Hz-1.7B']) {
+      expect(byId.has(id), id).toBe(true)
+    }
     let compared = 0
     for (const query of SEARCH_ORDER_QUERIES) {
       for (const id of [...SCORER_IDS, SYSTEM_DEFAULT_VALUE]) {

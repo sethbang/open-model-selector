@@ -14,17 +14,33 @@ export const SYSTEM_DEFAULT_VALUE = 'system_default' as const
 export const rowValue = (row: ListRow): string =>
   row.kind === 'system' ? SYSTEM_DEFAULT_VALUE : row.model.id
 
+/**
+ * A row's option id. The system row is position 0; a model is its catalog
+ * position plus one, so a model whose id is `system_default` still gets its own.
+ */
+export const rowOptionId = (
+  listId: string,
+  modelIndexes: ReadonlyMap<string, number>,
+  row: ListRow,
+): string =>
+  optionId(listId, row.kind === 'system' ? 0 : (modelIndexes.get(row.model.id) ?? -2) + 1)
+
 export interface ModelListProps {
   /** The listbox's DOM id; option ids derive from it. */
   id: string
   /** The rows to show, in order (system, Favorites, All Models). */
   rows: ListRow[]
-  /** Each row value's catalog position (see `list-ids.ts`). */
+  /** Each model id's catalog position (see `list-ids.ts` and `rowOptionId`). */
   optionIndexes: ReadonlyMap<string, number>
   activeIndex: number
   setActiveValue(v: string | null): void
   /** Navigation keys from inside the list (a focused star). Enter is not passed on. */
   onKeyDown(e: React.KeyboardEvent<HTMLElement>): void
+  /**
+   * Changes when the active row should be scrolled into view: a navigation
+   * key or a search change. Other changes (sort, refetch, pointer) never scroll.
+   */
+  scrollRequest: number
   /** The current selection (check mark). */
   value?: string
   pastIds: Set<string>
@@ -51,6 +67,7 @@ export function ModelList({
   activeIndex,
   setActiveValue,
   onKeyDown,
+  scrollRequest,
   value,
   pastIds,
   onSelect,
@@ -61,27 +78,24 @@ export function ModelList({
   children,
 }: ModelListProps) {
   const listRef = React.useRef<HTMLDivElement>(null)
-  const idOf = (rowId: string) => optionId(id, optionIndexes.get(rowId) ?? -1)
-  const activeValue = activeIndex >= 0 ? rowValue(rows[activeIndex]) : null
-  const activeId = activeValue === null ? null : idOf(activeValue)
+  const idOf = (row: ListRow) => rowOptionId(id, optionIndexes, row)
+  const active = activeIndex >= 0 ? rows[activeIndex] : null
+  const activeValue = active && rowValue(active)
+  const activeId = active && idOf(active)
   const firstInGroup =
     activeIndex === 0 ||
     (activeIndex > 0 && groupOf(rows[activeIndex - 1]) !== groupOf(rows[activeIndex]))
 
-  // The value the pointer last activated: that change does not scroll.
-  const pointerValue = React.useRef<string | null>(null)
+  // Pointer moves activate without scrolling (they never change scrollRequest).
   const activate = useStableCallback((v: string) => {
-    if (v === activeValue) return
-    pointerValue.current = v
-    setActiveValue(v)
+    if (v !== activeValue) setActiveValue(v)
   })
 
-  // Keyboard and automatic changes of the active row scroll it into view; the
-  // first row of a group brings its heading along.
+  // Scroll the active row into view when asked (a navigation key, a search
+  // change); the first row of a group brings its heading along. Only
+  // scrollRequest triggers it, so a sort or a refetch leaves the scroll alone.
   React.useEffect(() => {
-    const fromPointer = pointerValue.current === activeValue
-    pointerValue.current = null
-    if (fromPointer || activeId === null) return
+    if (scrollRequest === 0 || activeId === null) return
     const option = listRef.current?.querySelector<HTMLElement>(`#${activeId}`)
     if (!option) return
     if (firstInGroup) {
@@ -91,11 +105,12 @@ export function ModelList({
         ?.scrollIntoView({ block: 'nearest' })
     }
     option.scrollIntoView({ block: 'nearest' })
-    // activeIndex: a row that moves group (starred) keeps its id but is scrolled to.
-  }, [activeId, activeValue, activeIndex, firstInGroup])
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- see above
+  }, [scrollRequest])
 
   // A star that had focus when it was toggled gets it back after its row moves
-  // to the other group (and remounts there).
+  // to the other group (and remounts there), before paint. focus() scrolls it
+  // into view.
   const refocusStar = React.useRef<string | null>(null)
   const toggleFavorite = useStableCallback((modelId: string) => {
     const focused = listRef.current?.ownerDocument.activeElement
@@ -104,7 +119,7 @@ export function ModelList({
     }
     onToggleFavorite(modelId)
   })
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
     const modelId = refocusStar.current
     const list = listRef.current
     if (modelId === null || !list) return
@@ -117,7 +132,8 @@ export function ModelList({
       return
     }
     refocusStar.current = null
-    list.querySelector<HTMLElement>(`#${idOf(modelId)} .oms-star-btn`)?.focus()
+    const row = rows.find((r) => r.kind === 'model' && r.model.id === modelId)
+    if (row) list.querySelector<HTMLElement>(`#${idOf(row)} .oms-star-btn`)?.focus()
   })
 
   const select = useStableCallback(onSelect)
@@ -155,8 +171,8 @@ export function ModelList({
               <ModelItem
                 key={model.id}
                 model={model}
-                optionId={idOf(model.id)}
-                isActive={model.id === activeValue}
+                optionId={idOf(row)}
+                isActive={row === active}
                 isSelected={value === model.id}
                 deprecatedPast={pastIds.has(model.id)}
                 onSelect={select}
@@ -171,7 +187,7 @@ export function ModelList({
   }
 
   const hasSystem = rows.length > 0 && rows[0].kind === 'system'
-  const systemActive = activeValue === SYSTEM_DEFAULT_VALUE
+  const systemActive = active?.kind === 'system'
 
   return (
     // The keys reach the list only from a focused star; the input handles its own.
@@ -179,6 +195,7 @@ export function ModelList({
       ref={listRef}
       id={id}
       role="listbox"
+      aria-label="Suggestions"
       tabIndex={-1}
       data-oms-list=""
       cmdk-list=""
@@ -196,7 +213,7 @@ export function ModelList({
             {/* Keys are handled on the search input, as for the model rows. */}
             {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions */}
             <div
-              {...optionAttributes(idOf(SYSTEM_DEFAULT_VALUE), SYSTEM_DEFAULT_VALUE, systemActive)}
+              {...optionAttributes(idOf(rows[0]), SYSTEM_DEFAULT_VALUE, systemActive)}
               onPointerMove={() => activate(SYSTEM_DEFAULT_VALUE)}
               onClick={() => select(SYSTEM_DEFAULT_VALUE)}
             >

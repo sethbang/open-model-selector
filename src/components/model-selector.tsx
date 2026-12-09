@@ -9,8 +9,8 @@ import { useModels, type UseModelsProps } from '../hooks/use-models'
 import { useStableCallback } from '../hooks/use-stable-callback'
 import { cn, isDeprecated } from '../utils/helpers'
 import { rethrowUnlessMissingProcess } from '../utils/env'
-import { ModelList, SYSTEM_DEFAULT_VALUE, rowValue } from './model-list'
-import { assignOptionIndexes, optionId, safeDomId } from './list-ids'
+import { ModelList, SYSTEM_DEFAULT_VALUE, rowOptionId, rowValue } from './model-list'
+import { assignOptionIndexes, safeDomId } from './list-ids'
 import { useListNavigation, type ListRow } from './use-list-navigation'
 import { PortalContainerContext } from './portal-context'
 import { ChevronsUpDown, ChevronDown, Search, Loader2 } from './icons'
@@ -272,9 +272,16 @@ function SearchPanel({
     onSelect: (row) => onSelect(rowValue(row)),
   })
   const activeId =
-    nav.activeValue === null
-      ? undefined
-      : optionId(listId, optionIndexes.get(nav.activeValue) ?? -1)
+    nav.activeIndex < 0 ? undefined : rowOptionId(listId, optionIndexes, rows[nav.activeIndex])
+
+  // Bumped by a handled navigation key and by a search change; ModelList
+  // scrolls the active row into view only then.
+  const [scrollRequest, requestScroll] = React.useReducer((n: number) => n + 1, 0)
+  const navKeys = (e: React.KeyboardEvent<HTMLElement>) => {
+    const handled = e.defaultPrevented
+    nav.onKeyDown(e)
+    if (!handled && e.defaultPrevented) requestScroll()
+  }
 
   return (
     <div className="oms-command" data-oms-root="" cmdk-root="">
@@ -298,8 +305,11 @@ function SearchPanel({
           autoFocus
           placeholder="Search models..."
           value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          onKeyDown={nav.onKeyDown}
+          onChange={(e) => {
+            setSearch(e.target.value)
+            requestScroll()
+          }}
+          onKeyDown={navKeys}
         />
         {toolbar}
       </div>
@@ -314,7 +324,8 @@ function SearchPanel({
           optionIndexes={optionIndexes}
           activeIndex={nav.activeIndex}
           setActiveValue={nav.setActiveValue}
-          onKeyDown={nav.onKeyDown}
+          onKeyDown={navKeys}
+          scrollRequest={scrollRequest}
           value={value}
           pastIds={pastIds}
           onSelect={onSelect}
@@ -671,7 +682,7 @@ export const ModelSelector = React.forwardRef<HTMLDivElement, ModelSelectorProps
 
       // Option ids: positions in the merged catalog, before sorting, the
       // favourites split and filtering, so those keep every row's id.
-      const optionIndexes = assignOptionIndexes([SYSTEM_DEFAULT_VALUE, ...map.keys()])
+      const optionIndexes = assignOptionIndexes([...map.keys()])
 
       let list = Array.from(map.values())
 

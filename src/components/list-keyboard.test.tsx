@@ -397,6 +397,8 @@ describe('list keyboard, pointer and ARIA (0.5.0)', () => {
       // The first row becomes active and aria-activedescendant names it.
       expectActive(SYSTEM_DEFAULT_VALUE)
       expect(screen.getByRole('button', { name: 'Filter: Text' })).toHaveFocus()
+      // Enter where focus is (the filter chip) selects no row.
+      fireEvent.keyDown(document.activeElement!, { key: 'Enter' })
       expect(onChange).not.toHaveBeenCalled()
       // Keys move on from there.
       fireEvent.keyDown(getInput(), { key: 'ArrowDown' })
@@ -491,7 +493,7 @@ describe('list keyboard, pointer and ARIA (0.5.0)', () => {
       expect(describedValue()).toBe(SYSTEM_DEFAULT_VALUE)
     })
 
-    it('the search input is a focused, expanded combobox that names the active option once it moves', async () => {
+    it('the search input is a focused, expanded combobox that names the active option on open and as it moves', async () => {
       await openSelector()
       const input = getInput()
       expect(input).toHaveAttribute('aria-expanded', 'true')

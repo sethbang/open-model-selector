@@ -55,7 +55,7 @@ export function useListNavigation(rows: readonly ListRow[], opts: ListNavigation
 
   const onKeyDown = React.useCallback(
     (e: React.KeyboardEvent<HTMLElement>) => {
-      if (e.nativeEvent.isComposing || e.keyCode === 229) return
+      if (e.defaultPrevented || e.nativeEvent.isComposing || e.keyCode === 229) return
       const { rows: list, activeIndex: index, opts: o } = latest.current
       const last = list.length - 1
       const step = (delta: number) => Math.min(Math.max(index + delta, 0), last)

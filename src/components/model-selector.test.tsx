@@ -900,6 +900,40 @@ describe('ModelSelector', () => {
     })
   })
 
+  describe('Listbox', () => {
+    it('is named Suggestions, as cmdk named it', async () => {
+      const user = userEvent.setup()
+      render(<ModelSelector models={mockModels} onChange={vi.fn()} />)
+      await user.click(screen.getByRole('combobox'))
+      expect(screen.getByRole('listbox', { name: 'Suggestions' })).toBeInTheDocument()
+    })
+
+    it('gives a model with the id system_default its own option id', async () => {
+      const user = userEvent.setup()
+      const clash = { ...mockModels[0], id: SYSTEM_DEFAULT_VALUE, name: 'Clash' }
+      render(<ModelSelector models={[...mockModels, clash]} onChange={vi.fn()} />)
+      await user.click(screen.getByRole('combobox'))
+      const options = screen.getAllByRole('option')
+      expect(options).toHaveLength(mockModels.length + 2)
+      const ids = options.map((o) => o.id)
+      expect(new Set(ids).size).toBe(ids.length)
+      for (const o of options) expect(document.getElementById(o.id)).toBe(o)
+    })
+
+    it('a sort toggle does not scroll the list; a key does', async () => {
+      const user = userEvent.setup()
+      render(<ModelSelector models={mockModels} onChange={vi.fn()} />)
+      await user.click(screen.getByRole('combobox'))
+      await user.keyboard('{ArrowDown}{ArrowDown}')
+      const scroll = vi.spyOn(Element.prototype, 'scrollIntoView')
+      await user.click(screen.getByRole('button', { name: 'Sort: name (A–Z)' }))
+      expect(scroll).not.toHaveBeenCalled()
+      screen.getByRole('combobox', { name: 'Search models' }).focus()
+      await user.keyboard('{ArrowDown}')
+      expect(scroll).toHaveBeenCalled()
+    })
+  })
+
   describe('Keyboard navigation', () => {
     it('supports arrow-key navigation between model items', async () => {
       const user = userEvent.setup()

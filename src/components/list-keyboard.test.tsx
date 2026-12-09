@@ -1,0 +1,557 @@
+/**
+ * Characterization: keyboard, pointer and ARIA behaviour of the 0.5.0 list
+ * (cmdk), pinned before the list rework so the new listbox can prove parity.
+ * Tests tagged `[known bug]` assert the current (buggy) behaviour; a fix flips
+ * the assertion so the change is visible in review.
+ *
+ * Assertions go through roles, names, `aria-*` and `data-value` only, never
+ * through `cmdk-*` attributes, so they survive the move off cmdk.
+ */
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { render, screen, fireEvent, cleanup, within, act } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { ModelSelector, SYSTEM_DEFAULT_VALUE } from './model-selector'
+import type { AnyModel, TextModel } from '../types'
+
+// --- Fixture: 12 models, two favourites, two image models (so the type filter shows) ---
+
+const NAMES = [
+  'Alpha',
+  'Bravo',
+  'Charlie',
+  'Delta',
+  'Echo',
+  'Foxtrot',
+  'Golf',
+  'Hotel',
+  'India',
+  'Juliet',
+  'Kilo',
+  'Lima',
+]
+const IMAGE_IDS = new Set(['m2', 'm9'])
+const FAVORITE_IDS = ['m3', 'm10']
+
+function makeModel(i: number): AnyModel {
+  const id = `m${i + 1}`
+  const base = {
+    id,
+    name: NAMES[i],
+    provider: 'acme',
+    // Older first, so "newest first" reverses the name order.
+    created: 1700000000 + i * 10,
+    is_favorite: false,
+    pricing: {},
+  }
+  return IMAGE_IDS.has(id)
+    ? ({ ...base, type: 'image' } as unknown as AnyModel)
+    : ({ ...base, type: 'text' } as TextModel)
+}
+
+const MODELS: AnyModel[] = NAMES.map((_, i) => makeModel(i))
+
+// Rows with an empty search, in DOM order.
+const ROWS_EMPTY = [
+  SYSTEM_DEFAULT_VALUE,
+  // Favorites
+  'm3',
+  'm10',
+  // All Models
+  'm1',
+  'm2',
+  'm4',
+  'm5',
+  'm6',
+  'm7',
+  'm8',
+  'm9',
+  'm11',
+  'm12',
+]
+// Rows for the search `m1`: the system row and most models drop out.
+const ROWS_M1 = ['m10', 'm1', 'm11', 'm12']
+
+// --- Helpers ---
+
+const getInput = () => screen.getByRole('combobox', { name: 'Search models' })
+const getListbox = () => screen.getByRole('listbox')
+const options = () => [...getListbox().querySelectorAll<HTMLElement>('[role="option"]')]
+const rowValues = () => options().map((o) => o.getAttribute('data-value')!)
+const row = (value: string) => options().find((o) => o.getAttribute('data-value') === value)!
+
+/** The rows grouped as the DOM groups them, in order. */
+const groupsOfRows = (): string[][] =>
+  [...getListbox().querySelectorAll('[role="group"]')]
+    .filter((g) => !g.closest('[hidden]'))
+    .map((g) =>
+      [...g.querySelectorAll('[role="option"]')].map((o) => o.getAttribute('data-value')!),
+    )
+    .filter((g) => g.length > 0)
+
+/** Every option marked `aria-selected=true`, by value. */
+const selectedValues = () =>
+  options()
+    .filter((o) => o.getAttribute('aria-selected') === 'true')
+    .map((o) => o.getAttribute('data-value'))
+
+/** The option `aria-activedescendant` names, or null if it names nothing. */
+const activeDescendant = () => {
+  const id = getInput().getAttribute('aria-activedescendant')
+  return id ? document.getElementById(id) : null
+}
+
+/**
+ * What the input's `aria-activedescendant` names: the option's value, `null`
+ * when the attribute is unset, or `'<missing>'` when it names no element.
+ */
+const describedValue = (): string | null => {
+  const id = getInput().getAttribute('aria-activedescendant')
+  if (!id) return null
+  return document.getElementById(id)?.getAttribute('data-value') ?? '<missing>'
+}
+
+/** One row marked `aria-selected=true`, every other row `false`. */
+function expectSelected(value: string) {
+  expect(selectedValues()).toEqual([value])
+  for (const o of options()) {
+    expect(o).toHaveAttribute(
+      'aria-selected',
+      o.getAttribute('data-value') === value ? 'true' : 'false',
+    )
+  }
+}
+
+/** One active row: marked selected, the others not, and named by the input. */
+function expectActive(value: string) {
+  expectSelected(value)
+  const active = row(value)
+  expect(active.id).not.toBe('')
+  expect(getInput()).toHaveAttribute('aria-activedescendant', active.id)
+  expect(activeDescendant()).toBe(active)
+}
+
+const activeValue = () => {
+  const s = selectedValues()
+  expect(s).toHaveLength(1)
+  return s[0]!
+}
+
+async function openSelector(props: Partial<React.ComponentProps<typeof ModelSelector>> = {}) {
+  const onChange = vi.fn()
+  const user = userEvent.setup()
+  const utils = render(<ModelSelector models={MODELS} onChange={onChange} {...props} />)
+  await user.click(screen.getByRole('combobox'))
+  await screen.findByRole('listbox')
+  return { user, onChange, ...utils }
+}
+
+const setSearch = (value: string) => fireEvent.change(getInput(), { target: { value } })
+
+/**
+ * Moves the active row to `index` with End, Home, then ArrowDown. End first,
+ * because only a change of active row sets `aria-activedescendant` (see the
+ * `[known bug]` tests).
+ */
+function activateIndex(index: number) {
+  fireEvent.keyDown(getInput(), { key: 'End' })
+  fireEvent.keyDown(getInput(), { key: 'Home' })
+  for (let i = 0; i < index; i++) fireEvent.keyDown(getInput(), { key: 'ArrowDown' })
+  expect(activeValue()).toBe(rowValues()[index])
+}
+
+type Mods = { ctrlKey?: boolean; altKey?: boolean; metaKey?: boolean }
+
+interface KeyCase {
+  label: string
+  key: string
+  mods?: Mods
+  /** Expected index from `i` given the rows and their groups. */
+  target: (i: number, rows: string[], groups: string[][]) => number
+}
+
+const down = (i: number, rows: string[]) => Math.min(i + 1, rows.length - 1)
+const up = (i: number) => Math.max(i - 1, 0)
+const groupIndexOf = (value: string, groups: string[][]) =>
+  groups.findIndex((g) => g.includes(value))
+
+const KEY_CASES: KeyCase[] = [
+  { label: 'ArrowDown', key: 'ArrowDown', target: down },
+  { label: 'ArrowUp', key: 'ArrowUp', target: up },
+  { label: 'Home', key: 'Home', target: () => 0 },
+  { label: 'End', key: 'End', target: (_i, rows) => rows.length - 1 },
+  { label: 'Ctrl+N', key: 'n', mods: { ctrlKey: true }, target: down },
+  { label: 'Ctrl+J', key: 'j', mods: { ctrlKey: true }, target: down },
+  { label: 'Ctrl+P', key: 'p', mods: { ctrlKey: true }, target: up },
+  { label: 'Ctrl+K', key: 'k', mods: { ctrlKey: true }, target: up },
+  {
+    // First row of the next group; from the last group, one row down.
+    label: 'Alt+ArrowDown',
+    key: 'ArrowDown',
+    mods: { altKey: true },
+    target: (i, rows, groups) => {
+      const next = groups[groupIndexOf(rows[i], groups) + 1]
+      return next ? rows.indexOf(next[0]) : down(i, rows)
+    },
+  },
+  {
+    // First row of the PREVIOUS group (not the start of the current one);
+    // from the first group, one row up.
+    label: 'Alt+ArrowUp',
+    key: 'ArrowUp',
+    mods: { altKey: true },
+    target: (i, rows, groups) => {
+      const prev = groups[groupIndexOf(rows[i], groups) - 1]
+      return prev ? rows.indexOf(prev[0]) : up(i)
+    },
+  },
+  {
+    label: 'Meta+ArrowDown',
+    key: 'ArrowDown',
+    mods: { metaKey: true },
+    target: (_i, r) => r.length - 1,
+  },
+  { label: 'Meta+ArrowUp', key: 'ArrowUp', mods: { metaKey: true }, target: () => 0 },
+]
+
+/** Top, middle and bottom row of every group, as indices into `rows`. */
+function startPositions(rows: string[], groups: string[][]): number[] {
+  const set = new Set<number>()
+  for (const g of groups) {
+    set.add(rows.indexOf(g[0]))
+    set.add(rows.indexOf(g[Math.floor((g.length - 1) / 2)]))
+    set.add(rows.indexOf(g[g.length - 1]))
+  }
+  return [...set].sort((a, b) => a - b)
+}
+
+describe('list keyboard, pointer and ARIA (0.5.0)', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    localStorage.setItem('open-model-selector-favorites', JSON.stringify(FAVORITE_IDS))
+  })
+  afterEach(() => {
+    cleanup()
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+    localStorage.clear()
+  })
+
+  describe.each([
+    ['empty search', '', ROWS_EMPTY],
+    ['search "m1"', 'm1', ROWS_M1],
+  ])('%s', (_label, search, expectedRows) => {
+    it('[known bug] activates the first row but leaves aria-activedescendant unset', async () => {
+      await openSelector()
+      if (search) setSearch(search)
+      expect(rowValues()).toEqual(expectedRows)
+      // With no search the first row is the system-default row.
+      expectSelected(expectedRows[0])
+      // cmdk sets aria-activedescendant only when the active row changes, from
+      // the row that was marked before the change commits. Opening (and a
+      // search that re-activates the first row) leaves it unset.
+      expect(describedValue()).toBeNull()
+      fireEvent.keyDown(getInput(), { key: 'ArrowDown' })
+      fireEvent.keyDown(getInput(), { key: 'ArrowUp' })
+      expectActive(expectedRows[0])
+    })
+
+    it.each(KEY_CASES.map((c) => [c.label, c] as const))(
+      '%s from the top, middle and bottom of every group (no wrap)',
+      async (_name, keyCase) => {
+        await openSelector()
+        if (search) setSearch(search)
+        const rows = rowValues()
+        const groups = groupsOfRows()
+        expect(groups.flat()).toEqual(rows)
+        for (const start of startPositions(rows, groups)) {
+          activateIndex(start)
+          fireEvent.keyDown(getInput(), { key: keyCase.key, ...keyCase.mods })
+          const expected = rows[keyCase.target(start, rows, groups)]
+          expect(activeValue(), `${keyCase.label} from ${rows[start]}`).toBe(expected)
+          expectActive(expected)
+        }
+      },
+    )
+
+    it('Enter selects the active row and closes', async () => {
+      const { onChange } = await openSelector()
+      if (search) setSearch(search)
+      activateIndex(2)
+      const value = rowValues()[2]
+      fireEvent.keyDown(getInput(), { key: 'Enter' })
+      expect(onChange).toHaveBeenCalledTimes(1)
+      expect(onChange.mock.calls[0][0]).toBe(value)
+      expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+    })
+
+    it('does nothing for Enter or arrows while composing (isComposing or keyCode 229)', async () => {
+      const { onChange } = await openSelector()
+      if (search) setSearch(search)
+      activateIndex(1)
+      const before = activeValue()
+
+      // The synthetic events really carry the IME markers.
+      const seen: { isComposing: boolean; keyCode: number }[] = []
+      getInput().addEventListener('keydown', (e) =>
+        seen.push({ isComposing: e.isComposing, keyCode: e.keyCode }),
+      )
+
+      for (const key of ['ArrowDown', 'ArrowUp', 'Home', 'End', 'Enter']) {
+        fireEvent.keyDown(getInput(), { key, isComposing: true })
+        fireEvent.keyDown(getInput(), { key, keyCode: 229 })
+      }
+      expect(seen.filter((s) => s.isComposing)).toHaveLength(5)
+      expect(seen.filter((s) => s.keyCode === 229)).toHaveLength(5)
+      expect(activeValue()).toBe(before)
+      expect(onChange).not.toHaveBeenCalled()
+      expect(getListbox()).toBeInTheDocument()
+    })
+
+    it('keys on the sort button and the filter chip do not move or select a row', async () => {
+      const { user, onChange } = await openSelector()
+      if (search) setSearch(search)
+      activateIndex(1)
+      const before = activeValue()
+
+      for (const name of [/^Sort:/, /^Filter:/]) {
+        const button = screen.getByRole('button', { name })
+        button.focus()
+        await user.keyboard('{ArrowDown}{ArrowUp}{Home}{End}')
+        expect(activeValue()).toBe(before)
+        // Enter clicks the focused control (sort toggles, the filter menu opens),
+        // but never selects or moves the row.
+        await user.keyboard('{Enter}')
+        expect(activeValue()).toBe(before)
+        expect(onChange).not.toHaveBeenCalled()
+      }
+      expectActive(before)
+    })
+
+    it('pointer: moving over a row activates it, a click selects it', async () => {
+      const { user, onChange } = await openSelector()
+      if (search) setSearch(search)
+      const target = rowValues()[rowValues().length - 1]
+      fireEvent.pointerMove(row(target))
+      expectActive(target)
+      await user.click(row(target))
+      expect(onChange).toHaveBeenCalledTimes(1)
+      expect(onChange.mock.calls[0][0]).toBe(target)
+      expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+    })
+
+    it('pointer: a click on the star toggles the favourite without onChange', async () => {
+      const { user, onChange } = await openSelector()
+      if (search) setSearch(search)
+      const target = rowValues()[rowValues().length - 1]
+      await user.click(within(row(target)).getByRole('button', { name: 'Add to favorites' }))
+      expect(onChange).not.toHaveBeenCalled()
+      expect(getListbox()).toBeInTheDocument()
+      expect(JSON.parse(localStorage.getItem('open-model-selector-favorites')!)).toContain(target)
+      expect(
+        within(row(target)).getByRole('button', { name: 'Remove from favorites' }),
+      ).toBeTruthy()
+    })
+  })
+
+  describe('active row after a list change (no search)', () => {
+    // The 4th model row (after the system row) is m2 (Bravo, an image model).
+    const ACTIVE = 'm2'
+
+    async function openWithFourthActive(
+      props: Partial<React.ComponentProps<typeof ModelSelector>> = {},
+    ) {
+      const utils = await openSelector(props)
+      activateIndex(4)
+      expect(activeValue()).toBe(ACTIVE)
+      return utils
+    }
+
+    it('(a) a sort toggle keeps the same row active', async () => {
+      const { user } = await openWithFourthActive()
+      await user.click(screen.getByRole('button', { name: 'Sort: name (A–Z)' }))
+      expect(groupsOfRows()).toEqual([
+        [SYSTEM_DEFAULT_VALUE],
+        ['m10', 'm3'],
+        ['m12', 'm11', 'm9', 'm8', 'm7', 'm6', 'm5', 'm4', 'm2', 'm1'],
+      ])
+      expectActive(ACTIVE)
+    })
+
+    it('[known bug] (b) a star toggle on the active row activates the first row; aria-activedescendant names the moved row', async () => {
+      const { user } = await openWithFourthActive()
+      await user.click(within(row(ACTIVE)).getByRole('button', { name: 'Add to favorites' }))
+      // The row moved to Favorites, so it remounted under a new element.
+      expect(groupsOfRows()[1]).toEqual([ACTIVE, 'm3', 'm10'])
+      // cmdk sees the active row unmount and re-activates the first row...
+      expectSelected(SYSTEM_DEFAULT_VALUE)
+      // ...but aria-activedescendant names the remounted row, which is not active.
+      expect(describedValue()).toBe(ACTIVE)
+      expect(document.activeElement).toBe(document.body)
+    })
+
+    it('[known bug] (c) a type filter that removes the active row leaves no row active', async () => {
+      const { user, onChange } = await openWithFourthActive()
+      await user.click(screen.getByRole('button', { name: 'Filter: All types' }))
+      await user.click(screen.getByRole('menuitemradio', { name: 'Text' }))
+      // The filter removes both image models, m2 (active) and m9.
+      expect(rowValues()).not.toContain(ACTIVE)
+      expect(rowValues()).not.toContain('m9')
+      // cmdk re-activates the first row only if the LAST row to unmount was the
+      // active one; here m9 unmounts after m2, so nothing is active...
+      expect(selectedValues()).toEqual([])
+      // ...and aria-activedescendant names the removed row.
+      expect(describedValue()).toBe('<missing>')
+      expect(screen.getByRole('button', { name: 'Filter: Text' })).toHaveFocus()
+      // Enter then selects nothing; ArrowDown activates the first row.
+      fireEvent.keyDown(getInput(), { key: 'Enter' })
+      expect(onChange).not.toHaveBeenCalled()
+      fireEvent.keyDown(getInput(), { key: 'ArrowDown' })
+      expectActive(SYSTEM_DEFAULT_VALUE)
+    })
+
+    it('[known bug] (d) new models without the active row activate the first row; aria-activedescendant is unset', async () => {
+      const { rerender, onChange } = await openWithFourthActive()
+      rerender(<ModelSelector models={MODELS.filter((m) => m.id !== ACTIVE)} onChange={onChange} />)
+      expect(rowValues()).not.toContain(ACTIVE)
+      expectSelected(SYSTEM_DEFAULT_VALUE)
+      expect(describedValue()).toBeNull()
+    })
+
+    it('(e) new models that keep the active row keep it active', async () => {
+      const { rerender, onChange } = await openWithFourthActive()
+      // New objects for every model plus one more that sorts first.
+      const next = [
+        ...MODELS.map((m) => ({ ...m })),
+        { ...makeModel(0), id: 'm0', name: 'Aardvark' } as AnyModel,
+      ]
+      rerender(<ModelSelector models={next} onChange={onChange} />)
+      expect(groupsOfRows()[2]).toEqual([
+        'm0',
+        'm1',
+        'm2',
+        'm4',
+        'm5',
+        'm6',
+        'm7',
+        'm8',
+        'm9',
+        'm11',
+        'm12',
+      ])
+      expectActive(ACTIVE)
+    })
+  })
+
+  describe('keys while focus is on a row star button', () => {
+    // Alpha (m1) is the 3rd row (index 3); its star gets focus while it is active.
+    async function focusStar() {
+      const utils = await openSelector()
+      activateIndex(3)
+      const star = within(row('m1')).getByRole('button', { name: 'Add to favorites' })
+      star.focus()
+      expect(star).toHaveFocus()
+      return { ...utils, star }
+    }
+
+    it('ArrowDown moves the active row; focus stays on the star', async () => {
+      const { user, star } = await focusStar()
+      await user.keyboard('{ArrowDown}')
+      expectActive('m2')
+      expect(star).toHaveFocus()
+    })
+
+    it('Home and End move the active row; focus stays on the star', async () => {
+      const { user, star } = await focusStar()
+      await user.keyboard('{End}')
+      expectActive('m12')
+      expect(star).toHaveFocus()
+      await user.keyboard('{Home}')
+      expectActive(SYSTEM_DEFAULT_VALUE)
+      expect(star).toHaveFocus()
+    })
+
+    it('[known bug] Enter toggles the star only; focus falls to the body and aria-activedescendant names the moved row', async () => {
+      const { user, onChange } = await focusStar()
+      await user.keyboard('{Enter}')
+      expect(onChange).not.toHaveBeenCalled()
+      expect(getListbox()).toBeInTheDocument()
+      // m1 moved to Favorites: its row remounted, so the focused star is gone.
+      expect(groupsOfRows()[1]).toEqual(['m1', 'm3', 'm10'])
+      expect(document.activeElement).toBe(document.body)
+      // As in case (b): the first row is active, the remounted row is named.
+      expectSelected(SYSTEM_DEFAULT_VALUE)
+      expect(describedValue()).toBe('m1')
+    })
+  })
+
+  describe('ARIA', () => {
+    it('[known bug] clearing a search activates the first row; aria-activedescendant names the previous row', async () => {
+      await openSelector()
+      setSearch('m1')
+      fireEvent.keyDown(getInput(), { key: 'ArrowDown' })
+      expectActive('m1')
+      setSearch('')
+      expect(rowValues()).toEqual(ROWS_EMPTY)
+      expectSelected(SYSTEM_DEFAULT_VALUE)
+      expect(describedValue()).toBe('m1')
+    })
+
+    it('the search input is a focused, expanded combobox that names the active option once it moves', async () => {
+      await openSelector()
+      const input = getInput()
+      expect(input).toHaveAttribute('aria-expanded', 'true')
+      expect(input).toHaveAttribute('placeholder', 'Search models...')
+      expect(input).toHaveFocus()
+      expect(input.getAttribute('aria-controls')).toBe(getListbox().id)
+      expectSelected(SYSTEM_DEFAULT_VALUE)
+      // Unset on open: see the `[known bug]` test above.
+      expect(describedValue()).toBeNull()
+      fireEvent.keyDown(input, { key: 'ArrowDown' })
+      expectActive('m3')
+    })
+
+    it('names the groups Favorites and All Models and the system row Use System Default', async () => {
+      await openSelector()
+      expect(screen.getByRole('group', { name: 'Favorites' })).toBeInTheDocument()
+      expect(screen.getByRole('group', { name: 'All Models' })).toBeInTheDocument()
+      expect(screen.getByRole('option', { name: /Use System Default/ })).toBe(
+        row(SYSTEM_DEFAULT_VALUE),
+      )
+    })
+
+    it.each([
+      ['zzzz', /^No models found$/, 0],
+      ['lima', /^1 model found$/, 1],
+      // `m` also matches the system-default row's value.
+      ['m', /^13 models found$/, 13],
+    ])('announces %j as %s after 300 ms', async (query, text, count) => {
+      await openSelector()
+      vi.useFakeTimers()
+      const status = screen
+        .getAllByRole('status')
+        .find((el) => el.getAttribute('aria-atomic') === 'true')!
+      setSearch(query)
+      expect(options()).toHaveLength(count)
+      act(() => vi.advanceTimersByTime(299))
+      expect(status.textContent).toBe('')
+      act(() => vi.advanceTimersByTime(1))
+      expect(status).toHaveTextContent(text)
+      if (count === 0) expect(screen.getByText('No model found.')).toBeInTheDocument()
+    })
+
+    it('announces a whitespace-only search, and nothing once the search is empty', async () => {
+      await openSelector()
+      vi.useFakeTimers()
+      setSearch('   ')
+      act(() => vi.advanceTimersByTime(300))
+      // A whitespace-only search is not blank to cmdk, so it announces.
+      const status = screen
+        .getAllByRole('status')
+        .find((el) => el.getAttribute('aria-atomic') === 'true')!
+      expect(status).toHaveTextContent(/^13 models found$/)
+      setSearch('')
+      act(() => vi.advanceTimersByTime(300))
+      expect(status.textContent).toBe('')
+    })
+  })
+})

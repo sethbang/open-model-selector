@@ -750,6 +750,32 @@ describe('ModelTooltip', () => {
       expect(screen.queryByText('Cache input:')).not.toBeInTheDocument()
       expect(screen.queryByText(/Context/)).not.toBeInTheDocument()
     })
+
+    it('hides the Generation row when there is no flat per-image price', async () => {
+      const tokenOnly: ImageModel = {
+        ...baseFields,
+        id: 'acme/token-only-image',
+        name: 'Token Only Image',
+        type: 'image',
+        pricing: { prompt: 0.000002, completion: 0.00001 },
+      }
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+      render(
+        <ModelTooltip model={tokenOnly} deprecatedPast={false}>
+          <span data-testid="tooltip-trigger">trigger</span>
+        </ModelTooltip>,
+      )
+
+      await showTooltip(user)
+
+      expect(screen.queryByText('Generation:')).not.toBeInTheDocument()
+      expect(screen.queryByText('—')).not.toBeInTheDocument()
+      expect(screen.getByText('Input:')).toBeVisible()
+      // No empty price grid is left behind.
+      for (const grid of screen.getByRole('tooltip').querySelectorAll('.oms-tooltip-grid')) {
+        expect(grid.childElementCount).toBeGreaterThan(0)
+      }
+    })
   })
 
   // ----------------------------------------------------------------
@@ -1243,6 +1269,60 @@ describe('ModelTooltip', () => {
       const tooltip = screen.getByRole('tooltip')
       expect(tooltip.style.left).toBe(`${window.innerWidth - 200 - WIDTH - 5 - OFFSET_X}px`)
       expect(tooltip.style.top).toBe(`${window.innerHeight - HEIGHT - 8 - OFFSET_Y}px`)
+    })
+  })
+
+  describe('Positioning inside a clipping portal container', () => {
+    // The portal container sits inside an `overflow: hidden` wrapper, so the
+    // tooltip has to fit the wrapper's rect, not only the viewport.
+    const WIDTH = 320
+    const HEIGHT = 100
+    const CLIP = { x: 100, y: 100, width: 500, height: 300 }
+
+    afterEach(() => {
+      vi.restoreAllMocks()
+    })
+
+    it('flips and shifts within the clipping ancestor of the portal container', async () => {
+      vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+        this: HTMLElement,
+      ) {
+        if (this.getAttribute('role') === 'tooltip') {
+          const left = parseFloat(this.style.left) || 0
+          const top = parseFloat(this.style.top) || 0
+          return DOMRect.fromRect({ x: left, y: top, width: WIDTH, height: HEIGHT })
+        }
+        if (this.classList.contains('oms-tooltip-trigger')) {
+          return DOMRect.fromRect({ x: 450, y: 350, width: 100, height: 30 })
+        }
+        if (this.dataset.testid === 'clip') return DOMRect.fromRect(CLIP)
+        return DOMRect.fromRect({ x: 0, y: 0, width: 0, height: 0 })
+      })
+      const wrapper = document.createElement('div')
+      wrapper.dataset.testid = 'clip'
+      wrapper.style.overflow = 'hidden'
+      const container = document.createElement('div')
+      wrapper.appendChild(container)
+      document.body.appendChild(wrapper)
+      try {
+        const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+        render(
+          <PortalContainerContext.Provider value={container}>
+            <ModelTooltip model={textModel} deprecatedPast={false}>
+              <span data-testid="tooltip-trigger">trigger</span>
+            </ModelTooltip>
+          </PortalContainerContext.Provider>,
+        )
+        await showTooltip(user)
+        const tooltip = screen.getByRole('tooltip')
+        // Right of the trigger (555 + 320) passes the wrapper's right edge (600): flip left.
+        expect(tooltip.style.left).toBe(`${450 - WIDTH - 5}px`)
+        // Below the wrapper's bottom edge (400): shift up, 8px clear of it.
+        expect(tooltip.style.top).toBe(`${CLIP.y + CLIP.height - HEIGHT - 8}px`)
+      } finally {
+        cleanup()
+        wrapper.remove()
+      }
     })
   })
 })

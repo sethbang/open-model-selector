@@ -14,6 +14,9 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - **`toNum` rejects booleans and non-finite values.** `toNum(true)` and `toNum('Infinity')` return `undefined` instead of `1` and `Infinity`. See [MIGRATION.md](MIGRATION.md#to-num).
 - **Epoch deprecation dates are read.** `isDeprecated` and `formatDeprecationDate` accept a digit-only string of epoch seconds (9 to 11 digits) or milliseconds (12 to 14 digits), and the normalizers keep a numeric epoch `deprecation` date as its digit string. See [MIGRATION.md](MIGRATION.md#epoch-dates).
 - **Flux image-to-video IDs are `video`.** `inferTypeFromId` returns `video` for `flux-…-to-video` IDs such as `flux-pro-image-to-video`, not `image`. Models that send their own `type` are unchanged. See [MIGRATION.md](MIGRATION.md#flux-image-to-video).
+- **The image tooltip no longer shows an empty `Generation:` row.** An image model with no flat per-image price (only per-token prices, or none) shows no `Generation: —` line.
+- **Row tooltips stay inside a clipping `portalContainer`.** When the `portalContainer` sits inside an element whose `overflow` is not `visible`, the tooltip flips and shifts within that element's visible rect as well as the viewport. Without a `portalContainer`, it is placed against the viewport as before.
+- **A row re-renders when only its model's prices change.** A refetch that changes `pricing` alone now updates the row and its tooltip.
 
 ### Changed
 

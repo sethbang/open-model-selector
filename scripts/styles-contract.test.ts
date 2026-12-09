@@ -367,8 +367,17 @@ describe('styles.css tooltip spacing', () => {
 })
 
 describe('styles.css list hooks', () => {
+  const stripped = css.replace(/\/\*[\s\S]*?\*\//g, '')
+
   it('library CSS uses no cmdk selectors', () => {
-    expect(css).not.toContain('[cmdk-')
-    expect(css).not.toContain('[data-value')
+    expect(stripped).not.toMatch(/cmdk-/)
+    expect(stripped).not.toContain('[data-value')
+  })
+
+  it('library CSS has rules for the item, list and input hooks', () => {
+    for (const hook of ['data-oms-item', 'data-oms-list', 'data-oms-input']) {
+      const found = rules.some((r) => r.selectors.some((sel) => sel.includes(`[${hook}]`)))
+      expect(found, hook).toBe(true)
+    }
   })
 })

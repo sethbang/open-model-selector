@@ -323,7 +323,7 @@
   box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.35);
 }
 
-/* Command (cmdk) */
+/* Model list (combobox popover) */
 .oms-popover-content [data-oms-root] {
   display: flex;
   flex-direction: column;

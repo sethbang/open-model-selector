@@ -13,13 +13,11 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - **`check:esm` covers the `useModels` warnings.** The check now fails when any dev warning string sits outside the `NODE_ENV` guard.
 - **`toNum` rejects booleans and non-finite values.** `toNum(true)` and `toNum('Infinity')` return `undefined` instead of `1` and `Infinity`. See [MIGRATION.md](MIGRATION.md#to-num).
 - **Epoch deprecation dates are read.** `isDeprecated` and `formatDeprecationDate` accept a digit-only string of epoch seconds (9 to 11 digits) or milliseconds (12 to 14 digits), and the normalizers keep a numeric epoch `deprecation` date as its digit string. See [MIGRATION.md](MIGRATION.md#epoch-dates).
+- **Flux image-to-video IDs are `video`.** `inferTypeFromId` returns `video` for `flux-…-to-video` IDs such as `flux-pro-image-to-video`, not `image`. Models that send their own `type` are unchanged. See [MIGRATION.md](MIGRATION.md#flux-image-to-video).
 
 ### Changed
 
 - **Unknown context length, `created` and names.** A `context_length` of `0`, a negative one or `Infinity` is unknown (`undefined`), an `Infinity` `created` is `0`, and a whitespace-only name falls through to the next name source. In the test catalog 59 models lose a `context_length` of `0`. See [MIGRATION.md](MIGRATION.md#unknown-values).
-
-### Changed
-
 - **Embedding models read `pricing.prompt` and `pricing.completion`.** An embedding model with the OpenRouter price shape now gets `pricing.input` and `pricing.output` from them. See [MIGRATION.md](MIGRATION.md#embedding-prices).
 - **A `model_id` that marks the model free keeps its `0` prices**, as an `id` does. See [MIGRATION.md](MIGRATION.md#embedding-prices).
 - **A negative `input` or `output` next to a `0` is unknown**, so the all-zero rule applies: the model has no price instead of a `0` prompt price. See [MIGRATION.md](MIGRATION.md#embedding-prices).

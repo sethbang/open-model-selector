@@ -21,6 +21,7 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - **Embedding models read `pricing.prompt` and `pricing.completion`.** An embedding model with the OpenRouter price shape now gets `pricing.input` and `pricing.output` from them. See [MIGRATION.md](MIGRATION.md#embedding-prices).
 - **A `model_id` that marks the model free keeps its `0` prices**, as an `id` does. See [MIGRATION.md](MIGRATION.md#embedding-prices).
 - **A negative `input` or `output` next to a `0` is unknown**, so the all-zero rule applies: the model has no price instead of a `0` prompt price. See [MIGRATION.md](MIGRATION.md#embedding-prices).
+- **`formatPrice` no longer pads sub-cent prices.** It trims trailing zeros after the decimal point and keeps at least two decimals, so a per-token price of `7.5e-9` gives `$0.0075`, not `$0.007500`. The tooltip shows the trimmed text. See [MIGRATION.md](MIGRATION.md#price-padding).
 
 ## [0.5.0] — 2026-12-08
 

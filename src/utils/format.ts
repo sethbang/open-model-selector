@@ -8,15 +8,18 @@
  *   Accepts `undefined`, `null`, empty string, or `NaN` — all return `"—"`.
  * @returns A formatted dollar string (e.g. `"$30.00"`).
  *   - Returns `"—"` for missing, empty, or non-numeric input.
- *   - Uses 2 decimal places when the per-million value is ≥ $0.01.
- *   - Uses 6 decimal places when the per-million value is < $0.01
+ *   - Rounds to 2 decimal places when the per-million value is ≥ $0.01.
+ *   - Rounds to 6 decimal places when the per-million value is < $0.01
  *     (to preserve precision for very cheap models).
+ *   - Trims trailing zeros after the decimal point but keeps at least two
+ *     decimals (`"$0.0075"`, `"$0.50"`, `"$3.00"`).
  *
  * @example
  * ```ts
  * formatPrice(0.00003)    // "$30.00"   (per-token → per-million)
  * formatPrice("0.000015") // "$15.00"
  * formatPrice(1e-12)      // "$0.000001"
+ * formatPrice(7.5e-9)     // "$0.0075"
  * formatPrice(undefined)  // "—"
  * ```
  *
@@ -28,8 +31,9 @@ export function formatPrice(value: string | number | undefined | null): string {
   if (num < 0) return '—'
   if (num === 0) return 'Free'
   const perMillion = num * 1000000
-  if (perMillion < 0.01) return '$' + perMillion.toFixed(6)
-  return '$' + perMillion.toFixed(2)
+  const fixed = perMillion < 0.01 ? perMillion.toFixed(6) : perMillion.toFixed(2)
+  // Trim trailing zeros after the decimal point, keeping at least two decimals.
+  return '$' + fixed.replace(/(\.\d\d\d*?)0+$/, '$1')
 }
 
 /**

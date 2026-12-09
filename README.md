@@ -673,7 +673,7 @@ formatResolutions(['720p', '1080p', '4K']) // "720p, 1080p, 4K"
 formatAspectRatios(['1:1', '16:9', '4:3']) // "1:1, 16:9, 4:3"
 ```
 
-> **Note:** `formatPrice` expects the raw **per-token** price (as returned by OpenAI, Venice.ai, OpenRouter, etc.) and converts it to a **per-million-token** display value by multiplying by 1,000,000. For example, a per-token cost of `0.000003` becomes `$3.00` per million tokens. Very small values (< $0.01/M) use 6 decimal places to preserve precision.
+> **Note:** `formatPrice` expects the raw **per-token** price (as returned by OpenAI, Venice.ai, OpenRouter, etc.) and converts it to a **per-million-token** display value by multiplying by 1,000,000. For example, a per-token cost of `0.000003` becomes `$3.00` per million tokens. Very small values (< $0.01/M) keep up to 6 decimal places to preserve precision; trailing zeros are trimmed down to a minimum of two decimals (`formatPrice(7.5e-9)` is `"$0.0075"`).
 
 ### Normalizer Utilities
 

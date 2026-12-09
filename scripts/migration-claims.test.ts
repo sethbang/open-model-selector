@@ -1279,3 +1279,28 @@ describe('flux-image-to-video', () => {
     expect(defaultModelNormalizer(raw).type).toBe('video')
   })
 })
+
+describe('price-padding', () => {
+  const { formatPrice } = utils
+  const { formatPricePadded } = loadSnippet('price-padding-keep') as {
+    formatPricePadded: (value: string | number | undefined | null) => string
+  }
+
+  it('the table shows trimmed output', () => {
+    expect(formatPrice(7.5e-9)).toBe('$0.0075')
+    expect(formatPrice(9.99e-9)).toBe('$0.00999')
+    expect(formatPrice(1.25e-10)).toBe('$0.000125')
+    expect(formatPrice(5e-7)).toBe('$0.50')
+    expect(formatPrice(3e-6)).toBe('$3.00')
+  })
+
+  it('the wrapper restores the 0.5.0 text', () => {
+    expect(formatPricePadded(7.5e-9)).toBe('$0.007500')
+    expect(formatPricePadded(9.99e-9)).toBe('$0.009990')
+    expect(formatPricePadded(1.25e-10)).toBe('$0.000125')
+    expect(formatPricePadded(5e-7)).toBe('$0.50')
+    expect(formatPricePadded(3e-6)).toBe('$3.00')
+    expect(formatPricePadded(0)).toBe('Free')
+    expect(formatPricePadded(undefined)).toBe('—')
+  })
+})

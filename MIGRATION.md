@@ -24,6 +24,7 @@ How to use this file: find each row of the summary table that matches your setup
 | Unknown context length, `created` and names   | Apps that read these fields    | none / one line | [#unknown-values](#unknown-values)                       |
 | Embedding prices and free model ids           | Apps that read `pricing`       | none            | [#embedding-prices](#embedding-prices)                   |
 | Flux image-to-video IDs                       | Apps that infer types from IDs | none            | [#flux-image-to-video](#flux-image-to-video)             |
+| `formatPrice` no longer pads sub-cent prices  | Apps that show or parse prices | none / one line | [#price-padding](#price-padding)                         |
 
 <a id="model-types"></a>
 
@@ -992,3 +993,53 @@ If it prints nothing, no code reads the ID patterns directly, and the change rea
 Nothing for models that a provider types itself, such as Venice, Together AI and Vercel AI Gateway.
 
 Where your code handles a flux ID as `image`, handle flux IDs with `-to-video` as `video` instead.
+
+<a id="price-padding"></a>
+
+## `formatPrice` no longer pads sub-cent prices
+
+### What changed
+
+`formatPrice` trims trailing zeros after the decimal point and keeps at least two decimals. 0.5.0 always printed six decimals for a price under $0.01 per million tokens, so a trailing zero showed. The input (a per-token price) and every other output (`—`, `Free`) are unchanged.
+
+| Per-token input | 0.5.0       | Now         |
+| --------------- | ----------- | ----------- |
+| `7.5e-9`        | `$0.007500` | `$0.0075`   |
+| `9.99e-9`       | `$0.009990` | `$0.00999`  |
+| `1.25e-10`      | `$0.000125` | `$0.000125` |
+| `5e-7`          | `$0.50`     | `$0.50`     |
+| `3e-6`          | `$3.00`     | `$3.00`     |
+
+Prices of $0.01 per million or more already had two decimals and are unchanged. A price under $0.0000005 per million rounds to `$0.00`, where 0.5.0 printed `$0.000000`. The tooltip uses `formatPrice`, so it shows the trimmed text.
+
+### Am I affected?
+
+You are affected when your code or tests compare `formatPrice` output with a six-decimal string. Run this in your project:
+
+```sh
+grep -rnE '\$0\.[0-9]{6}\b' src
+```
+
+If it prints nothing, nothing changes for you.
+
+### What to do
+
+Update the expected strings in tests and snapshots to the trimmed text, for example `$0.007500` to `$0.0075`. Parse the output with a pattern that accepts two to six decimals.
+
+### Keep the old behaviour
+
+Wrap `formatPrice` to pad the number back to six decimals under $0.01 and two decimals otherwise:
+
+<!-- snippet: price-padding-keep -->
+
+```ts
+import { formatPrice } from 'open-model-selector/utils'
+
+export function formatPricePadded(value: string | number | undefined | null): string {
+  const text = formatPrice(value)
+  const match = /^\$(\d+\.\d+)$/.exec(text)
+  if (!match) return text
+  const num = Number(match[1])
+  return '$' + num.toFixed(num < 0.01 ? 6 : 2)
+}
+```

@@ -1,0 +1,214 @@
+import type { Meta, StoryObj } from '@storybook/react-vite'
+import { useState } from 'react'
+import { expect, fireEvent, screen, waitFor } from 'storybook/test'
+import { ModelSelector, SYSTEM_DEFAULT_VALUE } from './model-selector'
+import type { TextModel } from '../types'
+
+/**
+ * Browser tests for the windowed list: above 100 matching rows only the rows
+ * near view render. The checks re-query elements each time, because rows
+ * mount and unmount as the window moves.
+ */
+
+const MODEL_COUNT = 3000
+const WIDTH = 320
+const WIDE = 480
+const TOLERANCE = 0.5
+
+const pad = (n: number) => String(n).padStart(4, '0')
+
+/** 3000 text rows; every 7th has a long name that wraps at 320px but not at 480px. */
+const MODELS: TextModel[] = Array.from({ length: MODEL_COUNT }, (_, i) => ({
+  id: `win-${pad(i + 1)}`,
+  name:
+    i % 7 === 3
+      ? `Window Model ${pad(i + 1)} with a much longer display name`
+      : `Window Model ${pad(i + 1)}`,
+  provider: 'acme',
+  created: 1700000000 - i,
+  type: 'text',
+  context_length: 128000,
+  is_favorite: false,
+  pricing: {},
+}))
+const LAST_VALUE = MODELS[MODEL_COUNT - 1]!.id
+
+const nextFrames = async (count = 3) => {
+  for (let i = 0; i < count; i++) await new Promise((resolve) => requestAnimationFrame(resolve))
+}
+
+const getListbox = () => screen.getByRole('listbox')
+const getInput = () => screen.getByRole('combobox', { name: 'Search models' })
+const options = () => [...getListbox().querySelectorAll<HTMLElement>('[role="option"]')]
+const activeOption = () => {
+  const active = getListbox().querySelectorAll<HTMLElement>('[role="option"][aria-selected="true"]')
+  if (active.length !== 1) throw new Error(`expected one active option, found ${active.length}`)
+  return active[0]!
+}
+
+/** Whether `el` lies fully inside the listbox's scrollport, within TOLERANCE. */
+const fullyVisible = (el: HTMLElement) => {
+  const listbox = getListbox()
+  const r = el.getBoundingClientRect()
+  const top = listbox.getBoundingClientRect().top + listbox.clientTop
+  return r.top >= top - TOLERANCE && r.bottom <= top + listbox.clientHeight + TOLERANCE
+}
+const describe = (el: HTMLElement) => {
+  const r = el.getBoundingClientRect()
+  return `${el.dataset.value} [${r.top.toFixed(1)}, ${r.bottom.toFixed(1)}] scrollTop ${getListbox().scrollTop}`
+}
+
+async function press(key: string) {
+  fireEvent.keyDown(getInput(), { key })
+  await nextFrames()
+}
+
+async function openList(canvas: { getByRole: (role: string) => HTMLElement }) {
+  fireEvent.click(canvas.getByRole('combobox'))
+  const listbox = await screen.findByRole('listbox')
+  await waitFor(() => expect(listbox.querySelectorAll('[role="option"]').length).toBeGreaterThan(0))
+  await nextFrames()
+}
+
+/** End leaves the last row fully in view, Home the first. */
+async function checkEndAndHome() {
+  await press('End')
+  await expect(activeOption().dataset.value).toBe(LAST_VALUE)
+  await expect(fullyVisible(activeOption()), describe(activeOption())).toBe(true)
+  await press('Home')
+  await expect(activeOption().dataset.value).toBe(SYSTEM_DEFAULT_VALUE)
+  await expect(fullyVisible(activeOption()), describe(activeOption())).toBe(true)
+}
+
+function Selector() {
+  const [value, setValue] = useState('')
+  return (
+    <ModelSelector
+      models={MODELS}
+      value={value}
+      onChange={setValue}
+      storageKey="oms-story-window"
+    />
+  )
+}
+
+const meta: Meta<typeof ModelSelector> = {
+  title: 'Components/ModelSelector/Windowed list',
+  component: ModelSelector,
+  parameters: { layout: 'centered' },
+  decorators: [
+    (Story) => (
+      <div data-testid="frame" style={{ width: WIDTH, padding: 24 }}>
+        <Story />
+      </div>
+    ),
+  ],
+}
+export default meta
+
+type Story = StoryObj<typeof ModelSelector>
+
+/** 3000 rows: a window renders; keys, wheel, Tab and tooltips keep working. */
+export const Windowed3000: Story = {
+  name: 'Windowed list: 3000 rows',
+  render: () => <Selector />,
+  play: async ({ canvas, userEvent }) => {
+    await openList(canvas)
+    const listbox = getListbox()
+    await expect(listbox.getAttribute('data-oms-count')).toBe(String(MODEL_COUNT))
+    await expect(options().length).toBeLessThan(400)
+
+    await checkEndAndHome()
+
+    // A wheel scroll far away keeps the active row (the system row) mounted
+    // and named by the input.
+    listbox.dispatchEvent(new WheelEvent('wheel', { deltaY: 5000, bubbles: true }))
+    listbox.scrollTop += 5000
+    await nextFrames()
+    await expect(listbox.scrollTop).toBeGreaterThan(4000)
+    await expect(activeOption().dataset.value).toBe(SYSTEM_DEFAULT_VALUE)
+    const id = getInput().getAttribute('aria-activedescendant')!
+    await expect(document.getElementById(id)).toBe(activeOption())
+    await expect(options().some((o) => o.dataset.value === MODELS[0]!.id)).toBe(false)
+
+    // Tab from the input through 60 stars: focus is always on a star, the next
+    // row's each time, and never falls to the body.
+    await press('Home')
+    getInput().focus()
+    const star = () => document.activeElement?.closest('.oms-star-btn') ?? null
+    for (let i = 0; i < 10 && !star(); i++) await userEvent.tab()
+    await expect(star()).not.toBeNull()
+    const rowOf = () => document.activeElement!.closest<HTMLElement>('[role="option"]')!
+    await expect(rowOf().dataset.value).toBe(MODELS[0]!.id)
+    for (let i = 1; i <= 60; i++) {
+      await userEvent.tab()
+      await expect(document.activeElement).not.toBe(document.body)
+      await expect(star(), `Tab ${i}`).not.toBeNull()
+      await expect(rowOf().dataset.value).toBe(MODELS[i]!.id)
+    }
+    await nextFrames()
+    // The focused star is in view (focus() scrolls it there) and the window followed it.
+    await expect(fullyVisible(star() as HTMLElement)).toBe(true)
+    await expect(options().some((o) => o.dataset.value === MODELS[0]!.id)).toBe(false)
+
+    // A hovered row's tooltip closes when its row leaves the window.
+    getInput().focus()
+    await press('Home')
+    const hovered = options().find((o) => o.dataset.value === MODELS[2]!.id)!
+    // React derives pointerenter from pointerover.
+    fireEvent.pointerOver(hovered.querySelector('.oms-tooltip-trigger')!)
+    await waitFor(() => expect(screen.getByRole('tooltip')).toBeVisible())
+    listbox.scrollTop += 5000
+    await nextFrames()
+    await expect(options().some((o) => o.dataset.value === MODELS[2]!.id)).toBe(false)
+    await expect(screen.queryByRole('tooltip')).toBeNull()
+  },
+}
+
+/** A consumer restyle that lets long names wrap, so a row's height follows the width. */
+const WRAP_CSS = [
+  '.oms-popover-content .oms-tooltip-trigger { max-width: none; }',
+  '.oms-popover-content .oms-item-name-text { white-space: normal; }',
+].join('\n')
+
+/** A width change clears the height cache: rows that rewrap are re-measured. */
+export const WidthChangeClearsCache: Story = {
+  name: 'Windowed list: a width change re-measures the rows',
+  render: () => <Selector />,
+  play: async ({ canvas }) => {
+    const style = document.createElement('style')
+    style.textContent = WRAP_CSS
+    document.head.append(style)
+    try {
+      await checkWidthChange(canvas)
+    } finally {
+      style.remove()
+    }
+  },
+}
+
+async function checkWidthChange(canvas: { getByRole: (role: string) => HTMLElement }) {
+  await openList(canvas)
+  await press('End')
+  await expect(fullyVisible(activeOption()), describe(activeOption())).toBe(true)
+  const rowHeight = (value: string) =>
+    options()
+      .find((o) => o.dataset.value === value)
+      ?.getBoundingClientRect().height
+  // The last row has a long name, which wraps at 320px.
+  const longValue = LAST_VALUE
+  const narrowHeight = rowHeight(longValue)!
+
+  screen.getByTestId('frame').style.width = `${WIDE}px`
+  await waitFor(() =>
+    expect(
+      Math.abs(getListbox().closest('.oms-popover-content')!.getBoundingClientRect().width - WIDE),
+    ).toBeLessThan(1),
+  )
+  await nextFrames()
+  await expect(rowHeight(longValue)!).toBeLessThan(narrowHeight)
+
+  await checkEndAndHome()
+  await press('End')
+  await expect(fullyVisible(activeOption()), describe(activeOption())).toBe(true)
+}

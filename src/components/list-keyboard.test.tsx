@@ -10,8 +10,22 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, cleanup, within, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { StrictMode } from 'react'
 import { ModelSelector, SYSTEM_DEFAULT_VALUE } from './model-selector'
 import type { AnyModel, TextModel } from '../types'
+
+// Counts ModelList renders (windowing tests below); otherwise a pass-through.
+const listRenders = vi.hoisted(() => ({ count: 0 }))
+vi.mock('./model-list', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./model-list')>()
+  return {
+    ...actual,
+    ModelList: (props: React.ComponentProps<typeof actual.ModelList>) => {
+      listRenders.count++
+      return actual.ModelList(props)
+    },
+  }
+})
 
 // --- Fixture: 12 models, two favourites, two image models (so the type filter shows) ---
 
@@ -568,4 +582,189 @@ describe('list keyboard, pointer and ARIA (0.5.0)', () => {
       expect(status.textContent).toBe('')
     })
   })
+})
+
+// --- Windowing (0.6.0): above 100 matching rows only the rows near view render ---
+
+const pad4 = (n: number) => String(n).padStart(4, '0')
+
+/** `count` text models, `w0001`..., named so name order is id order. */
+const manyModels = (count: number): AnyModel[] =>
+  Array.from(
+    { length: count },
+    (_, i) =>
+      ({
+        id: `w${pad4(i + 1)}`,
+        name: `Window Model ${pad4(i + 1)}`,
+        provider: 'acme',
+        created: 1700000000 - i,
+        type: 'text',
+        is_favorite: false,
+        pricing: {},
+      }) as TextModel,
+  )
+
+/** jsdom has no layout: give the list a 320px viewport and every row 31px. */
+function mockLayout() {
+  vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(320)
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(31)
+}
+
+describe('windowed list (0.6.0)', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    listRenders.count = 0
+  })
+  afterEach(() => {
+    cleanup()
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+    localStorage.clear()
+  })
+
+  it('renders every row at or below 100 matches', async () => {
+    await openSelector({ models: manyModels(100), showSystemDefault: false })
+    expect(options()).toHaveLength(100)
+    cleanup()
+    // 101 rows, but the list measures 0 high in jsdom: every row still renders.
+    await openSelector({ models: manyModels(101), showSystemDefault: false })
+    expect(options()).toHaveLength(101)
+    cleanup()
+    // With a real viewport, 101 rows are windowed.
+    mockLayout()
+    await openSelector({ models: manyModels(101), showSystemDefault: false })
+    expect(options().length).toBeLessThan(101)
+    expect(options().length).toBeGreaterThan(0)
+  })
+
+  it('keeps aria-activedescendant valid when the active row is removed', async () => {
+    mockLayout()
+    const models = manyModels(3000)
+    const { rerender, onChange } = await openSelector({ models })
+    for (let i = 0; i < 500; i++) fireEvent.keyDown(getInput(), { key: 'ArrowDown' })
+    // Row 500 (the system row is row 0) is active, mounted and named.
+    const removed = activeValue()
+    expect(removed).toBe('w0500')
+    expectActive(removed)
+    // The window followed the keys: the top rows are no longer mounted.
+    expect(rowValues()).not.toContain('w0001')
+    rerender(<ModelSelector models={models.filter((m) => m.id !== removed)} onChange={onChange} />)
+    expect(rowValues()).not.toContain(removed)
+    // As in L1 case (d): the first row becomes active, and it is mounted and named.
+    expectSelected(SYSTEM_DEFAULT_VALUE)
+    expect(describedValue()).toBe(SYSTEM_DEFAULT_VALUE)
+  }, 30_000)
+
+  it('clearing a search re-activates the first row and scrolls to top', async () => {
+    mockLayout()
+    await openSelector({ models: manyModels(3000) })
+    for (let i = 0; i < 200; i++) fireEvent.keyDown(getInput(), { key: 'ArrowDown' })
+    expect(activeValue()).toBe('w0200')
+    const listbox = getListbox()
+    expect(listbox.scrollTop).toBeGreaterThan(0)
+    // The search shrinks the list below the active index.
+    setSearch('Window Model 000')
+    expect(options().length).toBeLessThan(200)
+    fireEvent.keyDown(getInput(), { key: 'ArrowDown' })
+    listbox.scrollTop = 1234
+    fireEvent.scroll(listbox)
+    setSearch('')
+    expectSelected(SYSTEM_DEFAULT_VALUE)
+    expect(describedValue()).toBe(SYSTEM_DEFAULT_VALUE)
+    expect(listbox.scrollTop).toBe(0)
+  }, 30_000)
+
+  it('sets aria-setsize and aria-posinset per group', async () => {
+    localStorage.setItem('open-model-selector-favorites', JSON.stringify(FAVORITE_IDS))
+    await openSelector()
+    const sizes = () =>
+      options().map((o) => [
+        o.getAttribute('data-value'),
+        o.getAttribute('aria-posinset'),
+        o.getAttribute('aria-setsize'),
+      ])
+    const expected = (values: string[], groups: number[]) => {
+      const out: (string | null)[][] = []
+      let k = 0
+      for (const size of groups) {
+        for (let p = 1; p <= size; p++) out.push([values[k++], String(p), String(size)])
+      }
+      return out
+    }
+    expect(sizes()).toEqual(expected(ROWS_EMPTY, [1, 2, 10]))
+    setSearch('m1')
+    expect(sizes()).toEqual(expected(ROWS_M1, [1, 3]))
+    cleanup()
+    // Windowed: counted over the group's matching rows, not the mounted ones.
+    mockLayout()
+    await openSelector({ models: manyModels(3000) })
+    fireEvent.keyDown(getInput(), { key: 'End' })
+    const rendered = options()
+    expect(rendered.length).toBeLessThan(100)
+    for (const o of rendered) {
+      const value = o.getAttribute('data-value')!
+      if (value === SYSTEM_DEFAULT_VALUE) {
+        expect(o).toHaveAttribute('aria-posinset', '1')
+        expect(o).toHaveAttribute('aria-setsize', '1')
+      } else {
+        expect(o).toHaveAttribute('aria-posinset', String(Number(value.slice(1))))
+        expect(o).toHaveAttribute('aria-setsize', '3000')
+      }
+    }
+  }, 30_000)
+
+  it('does not loop under StrictMode', async () => {
+    mockLayout()
+    const user = userEvent.setup()
+    render(
+      <StrictMode>
+        <ModelSelector models={manyModels(3000)} onChange={vi.fn()} />
+      </StrictMode>,
+    )
+    listRenders.count = 0
+    await user.click(screen.getByRole('combobox'))
+    await screen.findByRole('listbox')
+    fireEvent.keyDown(getInput(), { key: 'End' })
+    expect(activeValue()).toBe('w3000')
+    expect(listRenders.count).toBeGreaterThan(0)
+    expect(listRenders.count).toBeLessThan(20)
+  }, 30_000)
+
+  it('a starred row that moves outside the window keeps focus on its star', async () => {
+    mockLayout()
+    const { user } = await openSelector({ models: manyModels(3000) })
+    for (let i = 0; i < 500; i++) fireEvent.keyDown(getInput(), { key: 'ArrowDown' })
+    // Not the active row: only its focus keeps it mounted once it moves.
+    const star = within(row('w0501')).getByRole('button', { name: 'Add to favorites' })
+    star.focus()
+    await user.keyboard('{Enter}')
+    // w0501 moved to Favorites, far above the window, and its star has focus there.
+    const favorites = screen.getByRole('group', { name: 'Favorites' })
+    expect(
+      [...favorites.querySelectorAll('[role="option"]')].map((o) => o.getAttribute('data-value')),
+    ).toEqual(['w0501'])
+    expect(rowValues()).not.toContain('w0002')
+    expect(document.activeElement).toBe(
+      within(row('w0501')).getByRole('button', { name: 'Remove from favorites' }),
+    )
+    expectActive('w0500')
+  }, 30_000)
+
+  it('windows without ResizeObserver', async () => {
+    const saved = globalThis.ResizeObserver
+    // @ts-expect-error -- removed to test the fallback
+    delete globalThis.ResizeObserver
+    try {
+      mockLayout()
+      await openSelector({ models: manyModels(3000) })
+      expect(options().length).toBeLessThan(100)
+      fireEvent.keyDown(getInput(), { key: 'End' })
+      expectActive('w3000')
+      // The window moved to the end: the rows before the last one are mounted too.
+      for (const id of ['w2996', 'w2997', 'w2998', 'w2999']) expect(rowValues()).toContain(id)
+      expect(rowValues()).not.toContain('w0001')
+    } finally {
+      globalThis.ResizeObserver = saved
+    }
+  }, 30_000)
 })

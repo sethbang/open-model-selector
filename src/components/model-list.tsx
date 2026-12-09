@@ -1,11 +1,19 @@
 'use client'
 
 import * as React from 'react'
-import { ModelItem, optionAttributes } from './model-item'
+import { flushSync } from 'react-dom'
+import { ModelItem, optionAttributes, renderInlineMeta } from './model-item'
 import { optionId } from './list-ids'
 import { groupOf, type ListRow } from './use-list-navigation'
+import { useRowWindow, type RowKind } from './use-row-window'
 import { useStableCallback } from '../hooks/use-stable-callback'
 import { Check } from './icons'
+
+/** A row's shape for height estimates. A provider always shows in the inline meta. */
+const kindOf = (row: ListRow) =>
+  (row.kind === 'system'
+    ? 'oneLine'
+    : `${row.model.provider || renderInlineMeta(row.model) ? 'two' : 'one'}Line${row.model.deprecation ? 'Badge' : ''}`) as RowKind
 
 /** Sentinel value representing system default model selection */
 export const SYSTEM_DEFAULT_VALUE = 'system_default' as const
@@ -57,8 +65,10 @@ const GROUP_LABELS = { favorites: 'Favorites', all: 'All Models' } as const
 
 /**
  * The listbox: the system-default row, a separator, then the Favorites and All
- * Models groups. Every row is rendered. Focus stays on the search input, which
- * names the active row with `aria-activedescendant`.
+ * Models groups. Above FULL_RENDER_MAX matching rows only the rows near the
+ * viewport render (see `useRowWindow`), plus the active and focused rows; the
+ * rows between rendered ones take a spacer inside their group. Focus stays on
+ * the search input, which names the active row with `aria-activedescendant`.
  */
 export function ModelList({
   id,
@@ -79,12 +89,28 @@ export function ModelList({
 }: ModelListProps) {
   const listRef = React.useRef<HTMLDivElement>(null)
   const idOf = (row: ListRow) => rowOptionId(id, optionIndexes, row)
+  const indexOf = (v: string | null | undefined) => rows.findIndex((r) => rowValue(r) === v)
   const active = activeIndex >= 0 ? rows[activeIndex] : null
   const activeValue = active && rowValue(active)
-  const activeId = active && idOf(active)
-  const firstInGroup =
-    activeIndex === 0 ||
-    (activeIndex > 0 && groupOf(rows[activeIndex - 1]) !== groupOf(rows[activeIndex]))
+
+  // The row whose star has focus stays mounted. It only matters when the window
+  // moves, which always comes with a render. While a toggled star's row moves
+  // to the other group, the old star still has focus during that render, so
+  // the row is pinned in its new place and the refocus below finds it.
+  const refocusStar = React.useRef<string | null>(null)
+  const win = useRowWindow({
+    rows,
+    scrollerRef: listRef,
+    activeIndex,
+    focusedIndex: indexOf(
+      listRef.current?.ownerDocument.activeElement
+        ?.closest('[role="option"]')
+        ?.getAttribute('data-value'),
+    ),
+    keyOf: rowValue,
+    kindOf,
+  })
+  const shown = (i: number) => (i >= win.start && i < win.end) || win.pinned.includes(i)
 
   // Pointer moves activate without scrolling (they never change scrollRequest).
   const activate = useStableCallback((v: string) => {
@@ -92,26 +118,16 @@ export function ModelList({
   })
 
   // Scroll the active row into view when asked (a navigation key, a search
-  // change); the first row of a group brings its heading along. Only
-  // scrollRequest triggers it, so a sort or a refetch leaves the scroll alone.
-  React.useEffect(() => {
-    if (scrollRequest === 0 || activeId === null) return
-    const option = listRef.current?.querySelector<HTMLElement>(`#${activeId}`)
-    if (!option) return
-    if (firstInGroup) {
-      option
-        .closest('[data-oms-group]')
-        ?.querySelector('[data-oms-group-heading]')
-        ?.scrollIntoView({ block: 'nearest' })
-    }
-    option.scrollIntoView({ block: 'nearest' })
+  // change). Only scrollRequest triggers it, so a sort or a refetch leaves the
+  // scroll alone. Before paint, so the window and the scroll change in one frame.
+  React.useLayoutEffect(() => {
+    if (scrollRequest > 0 && activeIndex >= 0) win.scrollToIndex(activeIndex)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- see above
   }, [scrollRequest])
 
   // A star that had focus when it was toggled gets it back after its row moves
   // to the other group (and remounts there), before paint. focus() scrolls it
   // into view.
-  const refocusStar = React.useRef<string | null>(null)
   const toggleFavorite = useStableCallback((modelId: string) => {
     const focused = listRef.current?.ownerDocument.activeElement
     if (focused?.closest('[role="option"]')?.getAttribute('data-value') === modelId) {
@@ -132,28 +148,70 @@ export function ModelList({
       return
     }
     refocusStar.current = null
-    const row = rows.find((r) => r.kind === 'model' && r.model.id === modelId)
-    if (row) list.querySelector<HTMLElement>(`#${idOf(row)} .oms-star-btn`)?.focus()
+    list.querySelector<HTMLElement>(`#${idOf(rows[indexOf(modelId)])} .oms-star-btn`)?.focus()
   })
 
   const select = useStableCallback(onSelect)
   const listKeys = (e: React.KeyboardEvent<HTMLElement>) => {
-    if (e.key !== 'Enter') onKeyDown(e)
+    if (e.key === 'Tab') {
+      // Tab from a star onto a row outside the window: render that row before
+      // the browser moves focus, so focus never runs out of mounted rows.
+      const from = (e.target as HTMLElement).closest('[role="option"]')
+      const i = indexOf(from?.getAttribute('data-value')) + (e.shiftKey ? -1 : 1)
+      if (from && rows[i]?.kind === 'model' && !shown(i)) {
+        flushSync(() => win.scrollToIndex(i))
+      }
+    } else if (e.key !== 'Enter') onKeyDown(e)
   }
 
-  const renderGroup = (group: 'favorites' | 'all') => {
-    const groupRows = rows.filter((r) => r.kind === 'model' && r.group === group)
+  /**
+   * The rows `from..to-1` of one group: each rendered row, and a spacer for
+   * every run of rows that is not. aria-setsize counts the group's matching rows.
+   */
+  const renderRows = (
+    from: number,
+    to: number,
+    row: (i: number, pos: number) => React.ReactNode,
+  ) => {
+    const out: React.ReactNode[] = []
+    let gap = -1
+    const spacer = (i: number) => {
+      if (gap >= 0) {
+        out.push(
+          <div
+            key={`s${gap}`}
+            role="presentation"
+            aria-hidden
+            data-oms-spacer=""
+            style={{ height: win.offsets[i] - win.offsets[gap] }}
+          />,
+        )
+      }
+      gap = -1
+    }
+    for (let i = from; i < to; i++) {
+      if (shown(i)) {
+        spacer(i)
+        out.push(row(i, i - from + 1))
+      } else if (gap < 0) gap = i
+    }
+    spacer(to)
+    return out
+  }
+
+  const hasSystem = rows.length > 0 && rows[0].kind === 'system'
+  const systemActive = active?.kind === 'system'
+  // Rows are system, Favorites, All Models, in that order.
+  let allFrom = +hasSystem
+  while (allFrom < rows.length && groupOf(rows[allFrom]) === 'favorites') allFrom++
+
+  const renderGroup = (group: 'favorites' | 'all', from: number, to: number) => {
     // As in 0.5.0, All Models stays in the DOM (hidden) when nothing in it matches.
-    if (groupRows.length === 0 && group === 'favorites') return null
+    if (from === to && group === 'favorites') return null
     const label = GROUP_LABELS[group]
     const headingId = `${id}-${group}`
     return (
-      <div
-        data-oms-group=""
-        cmdk-group=""
-        role="presentation"
-        hidden={groupRows.length === 0 || undefined}
-      >
+      <div data-oms-group="" cmdk-group="" role="presentation" hidden={from === to || undefined}>
         <div aria-hidden id={headingId} data-oms-group-heading="" cmdk-group-heading="">
           {label}
         </div>
@@ -164,7 +222,8 @@ export function ModelList({
           data-oms-group-items=""
           cmdk-group-items=""
         >
-          {groupRows.map((row) => {
+          {renderRows(from, to, (i, pos) => {
+            const row = rows[i]
             if (row.kind !== 'model') return null
             const model = row.model
             return (
@@ -172,6 +231,8 @@ export function ModelList({
                 key={model.id}
                 model={model}
                 optionId={idOf(row)}
+                posinset={pos}
+                setsize={to - from}
                 isActive={row === active}
                 isSelected={value === model.id}
                 deprecatedPast={pastIds.has(model.id)}
@@ -186,9 +247,6 @@ export function ModelList({
     )
   }
 
-  const hasSystem = rows.length > 0 && rows[0].kind === 'system'
-  const systemActive = active?.kind === 'system'
-
   return (
     // The keys reach the list only from a focused star; the input handles its own.
     <div
@@ -199,7 +257,9 @@ export function ModelList({
       tabIndex={-1}
       data-oms-list=""
       cmdk-list=""
+      data-oms-count={rows.length - (hasSystem ? 1 : 0)}
       onKeyDown={listKeys}
+      onScroll={win.onScroll}
     >
       {children}
       {showEmpty && (
@@ -210,29 +270,32 @@ export function ModelList({
       {hasSystem && (
         <div data-oms-group="" cmdk-group="" role="presentation">
           <div role="group" data-oms-group-items="" cmdk-group-items="">
-            {/* Keys are handled on the search input, as for the model rows. */}
-            {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions */}
-            <div
-              {...optionAttributes(idOf(rows[0]), SYSTEM_DEFAULT_VALUE, systemActive)}
-              onPointerMove={() => activate(SYSTEM_DEFAULT_VALUE)}
-              onClick={() => select(SYSTEM_DEFAULT_VALUE)}
-            >
-              <div className="oms-item-content">
-                <div className="oms-item-left">
-                  <Check
-                    className="oms-icon"
-                    style={{ opacity: value === SYSTEM_DEFAULT_VALUE ? 1 : 0 }}
-                  />
-                  <span>Use System Default</span>
+            {renderRows(0, 1, () => (
+              // Keys are handled on the search input, as for the model rows.
+              // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
+              <div
+                key="system"
+                {...optionAttributes(idOf(rows[0]), SYSTEM_DEFAULT_VALUE, systemActive, 1, 1)}
+                onPointerMove={() => activate(SYSTEM_DEFAULT_VALUE)}
+                onClick={() => select(SYSTEM_DEFAULT_VALUE)}
+              >
+                <div className="oms-item-content">
+                  <div className="oms-item-left">
+                    <Check
+                      className="oms-icon"
+                      style={{ opacity: value === SYSTEM_DEFAULT_VALUE ? 1 : 0 }}
+                    />
+                    <span>Use System Default</span>
+                  </div>
                 </div>
               </div>
-            </div>
+            ))}
           </div>
         </div>
       )}
       {showSeparator && <div role="separator" data-oms-separator="" cmdk-separator="" />}
-      {renderGroup('favorites')}
-      {renderGroup('all')}
+      {renderGroup('favorites', +hasSystem, allFrom)}
+      {renderGroup('all', allFrom, rows.length)}
     </div>
   )
 }

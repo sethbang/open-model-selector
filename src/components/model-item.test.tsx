@@ -88,6 +88,8 @@ const upscaleModel: UpscaleModel = {
 
 const defaultProps = {
   optionId: 'list-o1',
+  posinset: 1,
+  setsize: 1,
   isActive: false,
   isSelected: false,
   deprecatedPast: false,
@@ -362,6 +364,8 @@ describe('ModelItem', () => {
     const baseProps = {
       model: textModel,
       optionId: 'list-o1',
+      posinset: 1,
+      setsize: 1,
       isActive: false,
       isSelected: false,
       deprecatedPast: false,
@@ -388,6 +392,11 @@ describe('ModelItem', () => {
     it('returns false when deprecatedPast differs, even for the same model object', () => {
       const next = { ...baseProps, deprecatedPast: true }
       expect(areModelItemPropsEqual(baseProps, next)).toBe(false)
+    })
+
+    it('returns false when aria-posinset or aria-setsize differs', () => {
+      expect(areModelItemPropsEqual(baseProps, { ...baseProps, posinset: 2 })).toBe(false)
+      expect(areModelItemPropsEqual(baseProps, { ...baseProps, setsize: 2 })).toBe(false)
     })
 
     it('returns false when onSelect differs', () => {

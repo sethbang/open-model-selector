@@ -271,6 +271,40 @@ const modules = (
   }
 ).glob('../../../test-fixtures/dataset/*.json', { eager: true, import: 'default' })
 
+describe('pricing reader edge cases', () => {
+  it('all-zero rule holds when one price is negative and the other 0', () => {
+    const m = asText({
+      id: 'acme/neg-1',
+      type: 'chat',
+      pricing: { input: '0', output: '-1' },
+    })
+    expect(m.pricing.prompt).toBeUndefined()
+    expect(m.pricing.completion).toBeUndefined()
+  })
+
+  it('free-ID check reads model_id', () => {
+    const m = asText({
+      id: 'x',
+      model_id: 'acme/m:free',
+      type: 'chat',
+      pricing: { input: '0', output: '0' },
+    })
+    expect(m.pricing.prompt).toBe(0)
+    expect(m.pricing.completion).toBe(0)
+  })
+
+  it('embedding reader reads prompt/completion', () => {
+    const m = defaultModelNormalizer({
+      id: 'acme/embed-2',
+      type: 'embedding',
+      pricing: { prompt: '0.0000001' },
+    }) as EmbeddingModel
+    expect(m.type).toBe('embedding')
+    expect(m.pricing.input).toBe(1e-7)
+    expect(m.pricing.output).toBeUndefined()
+  })
+})
+
 describe('input/output pricing in the fixture dataset', () => {
   it('every input/output-shaped pricing item in the dataset matches exactly one unit rule', () => {
     // Each rule is stated from what the provider sends, independently of the normalizer:

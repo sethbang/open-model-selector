@@ -1,6 +1,6 @@
 import type { EmbeddingModel } from '../../types'
 import { extractBaseFields } from './base'
-import { perMillionUsd, readInputOutputPricing } from './pricing'
+import { perMillionUsd, readInputOutputPricing, readPromptCompletionPricing } from './pricing'
 
 /** Normalize a raw API response object into an EmbeddingModel.
  *  Note: Venice embedding models have BOTH input and output pricing. */
@@ -21,8 +21,9 @@ export function normalizeEmbeddingModel(raw: Record<string, unknown>): Embedding
     }
   }
 
-  // Vercel AI Gateway / Together AI: top-level pricing.input / pricing.output.
-  const io = readInputOutputPricing(raw)
+  // Vercel AI Gateway / Together AI: top-level pricing.input / pricing.output; else the
+  // OpenRouter prompt/completion shape, as for text.
+  const io = readInputOutputPricing(raw) ?? readPromptCompletionPricing(raw)
   return {
     ...base,
     type: 'embedding',

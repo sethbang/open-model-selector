@@ -22,6 +22,7 @@ How to use this file: find each row of the summary table that matches your setup
 | `toNum` and the number fields                 | Apps that call `toNum`         | none            | [#to-num](#to-num)                                       |
 | Epoch deprecation dates                       | Apps that read `deprecation`   | none            | [#epoch-dates](#epoch-dates)                             |
 | Unknown context length, `created` and names   | Apps that read these fields    | none / one line | [#unknown-values](#unknown-values)                       |
+| Embedding prices and free model ids           | Apps that read `pricing`       | none            | [#embedding-prices](#embedding-prices)                   |
 
 <a id="model-types"></a>
 
@@ -937,3 +938,30 @@ export function normalizer(raw: Record<string, unknown>): AnyModel {
   return model
 }
 ```
+
+<a id="embedding-prices"></a>
+
+## Embedding prices, free model ids and negative prices
+
+### What changed
+
+Three price readers changed. Each changes the output of `defaultModelNormalizer`.
+
+- An embedding model whose `pricing` has `prompt` or `completion` (the OpenRouter shape) now gets `pricing.input` from `prompt` and `pricing.output` from `completion`. 0.5.0 left both `undefined` for this shape. `pricing.input` and `pricing.output` stay in USD per token.
+- A `model_id` field that marks the model free (`acme/model:free`, `acme/model-free`) now keeps a `0` price of `pricing.input` and `pricing.output`, as the `id` field already did. 0.5.0 read only `id`.
+- A negative `pricing.input` or `pricing.output` is unknown, so it no longer blocks the all-zero rule. A model with `input: "0"` and `output: "-1"` now has no price, where 0.5.0 gave it a `0` prompt price.
+
+### Am I affected?
+
+You are affected when you load embedding models that send `pricing.prompt`, or models that send `model_id` or a negative `input` or `output` next to a `0`. Run this in your project:
+
+```sh
+grep -rnE "pricing\.(input|output|prompt|completion)" src
+```
+
+If it prints nothing, nothing changes for your code.
+
+### What to do
+
+1. Treat `undefined` as an unknown price and `0` as free, as in [Prices for Vercel AI Gateway and Together AI](#prices).
+2. Update snapshot tests that contain `pricing` for embedding models or for models whose price is `0` next to a negative one.

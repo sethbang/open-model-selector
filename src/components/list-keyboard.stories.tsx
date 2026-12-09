@@ -35,11 +35,16 @@ const FIRST_VALUE = SYSTEM_DEFAULT_VALUE
 const LAST_VALUE = MODELS[MODELS.length - 1]!.id
 
 /**
- * The consumer restyle from the plan, `[cmdk-item]` and `[data-oms-item]` at
- * 14px 12px. As written, bare attribute selectors lose to the library's
- * `.oms-popover-content [cmdk-item]`, so the selectors are raised (the
- * declarations are the plan's) and the computed padding is asserted.
+ * The consumer restyle from the plan, as written. In 0.5.0 these bare
+ * attribute selectors lose to the library's `.oms-popover-content [cmdk-item]`
+ * (8px 12px), so they have no effect (pinned in the story).
  */
+const BARE_RESTYLE_CSS = [
+  '[cmdk-item] { padding: 14px 12px; }',
+  '[data-oms-item] { padding: 14px 12px; }',
+].join('\n')
+
+/** The same declarations with selectors raised so they apply; the story runs with these. */
 const RESTYLE_CSS = [
   '.oms-popover-content [cmdk-item][cmdk-item] { padding: 14px 12px; }',
   '.oms-popover-content [data-oms-item][data-oms-item] { padding: 14px 12px; }',
@@ -173,16 +178,24 @@ export const RestyledRowsKeepActiveInView: Story = {
   name: 'List keyboard: restyled rows keep the active row in view',
   render: () => <Selector />,
   play: async ({ canvas }) => {
+    const bare = document.createElement('style')
+    bare.textContent = BARE_RESTYLE_CSS
     const style = document.createElement('style')
     style.textContent = RESTYLE_CSS
-    document.head.append(style)
+    document.head.append(bare)
     try {
       await openList(canvas)
       const firstModel = optionByValue(MODELS[0]!.id)!
+      // 0.5.0: the plan's bare selectors do not change the library's padding.
+      await expect(getComputedStyle(firstModel).paddingTop).toBe('8px')
+      await expect(getComputedStyle(firstModel).paddingBottom).toBe('8px')
+      document.head.append(style)
+      await nextFrames(3)
       await expect(getComputedStyle(firstModel).paddingTop).toBe('14px')
       await expect(getComputedStyle(firstModel).paddingBottom).toBe('14px')
       await checkKeepsActiveInView()
     } finally {
+      bare.remove()
       style.remove()
     }
   },

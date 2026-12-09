@@ -514,15 +514,17 @@ describe('list keyboard, pointer and ARIA (0.5.0)', () => {
       await openSelector()
       expect(screen.getByRole('group', { name: 'Favorites' })).toBeInTheDocument()
       expect(screen.getByRole('group', { name: 'All Models' })).toBeInTheDocument()
-      expect(row(SYSTEM_DEFAULT_VALUE)).toHaveTextContent('Use System Default')
+      expect(screen.getByRole('option', { name: /Use System Default/ })).toBe(
+        row(SYSTEM_DEFAULT_VALUE),
+      )
     })
 
     it.each([
-      ['zzzz', 'No models found', 0],
-      ['lima', '1 model found', 1],
+      ['zzzz', /^No models found$/, 0],
+      ['lima', /^1 model found$/, 1],
       // `m` also matches the system-default row's value.
-      ['m', '13 models found', 13],
-    ])('announces %j as "%s" after 300 ms', async (query, text, count) => {
+      ['m', /^13 models found$/, 13],
+    ])('announces %j as %s after 300 ms', async (query, text, count) => {
       await openSelector()
       vi.useFakeTimers()
       const status = screen
@@ -531,7 +533,7 @@ describe('list keyboard, pointer and ARIA (0.5.0)', () => {
       setSearch(query)
       expect(options()).toHaveLength(count)
       act(() => vi.advanceTimersByTime(299))
-      expect(status).toHaveTextContent('')
+      expect(status.textContent).toBe('')
       act(() => vi.advanceTimersByTime(1))
       expect(status).toHaveTextContent(text)
       if (count === 0) expect(screen.getByText('No model found.')).toBeInTheDocument()
@@ -546,10 +548,10 @@ describe('list keyboard, pointer and ARIA (0.5.0)', () => {
       const status = screen
         .getAllByRole('status')
         .find((el) => el.getAttribute('aria-atomic') === 'true')!
-      expect(status).toHaveTextContent('13 models found')
+      expect(status).toHaveTextContent(/^13 models found$/)
       setSearch('')
       act(() => vi.advanceTimersByTime(300))
-      expect(status).toHaveTextContent('')
+      expect(status.textContent).toBe('')
     })
   })
 })

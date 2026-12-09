@@ -40,8 +40,9 @@ export const SEARCH_ORDER_QUERIES: readonly string[] = [
   'storytelling',
   // Whitespace only.
   '   ',
-  // No match.
-  'zzzzqq',
+  // No match: '!', '^' and '|' appear in no id, name, provider, type or
+  // description, so no subsequence can match (asserted in the test).
+  '!^|',
   // Mixed case.
   'GPT-4O',
 ]

@@ -4,8 +4,8 @@
  * windowing, no cmdk) can prove it ranks the same way.
  *
  * The selector is loaded with every model in `test-fixtures/dataset/*.json`,
- * opened once, and each query in `SEARCH_ORDER_QUERIES` is set with a single
- * `fireEvent.change`. Per query the golden file records:
+ * mounted and opened afresh for each query in `SEARCH_ORDER_QUERIES`, and the
+ * query is set with a single `fireEvent.change`. Per query the golden file records:
  * - `system`: whether the system-default row matches;
  * - `favorites` / `all`: the first 20 option ids of each group in DOM order,
  *   extended to the end of a tie group that straddles position 20;
@@ -13,8 +13,9 @@
  * - `ties`: runs of ids with equal `createModelFilter` scores.
  *
  * Order across tie groups is compared exactly and order within a tie group as
- * a set: cmdk stable-sorts whatever DOM order the previous query left, so its
- * tie order depends on history. Each query is set from an empty search.
+ * a set (the contract for the rework). Each query runs on a fresh mount, so
+ * cmdk's tie order is the list order and the file does not depend on which
+ * queries ran before.
  *
  * Regenerate (only after a deliberate change, and review the diff):
  *   UPDATE_GOLDEN=1 npx vitest run --project component src/components/search-order.test.tsx
@@ -130,7 +131,8 @@ function normalizeTies(ids: string[], ties: string[][]): string[] {
   return out
 }
 
-describe('search order (0.5.0 golden)', () => {
+// Each test mounts the full dataset (about 2 s, more under coverage).
+describe('search order (0.5.0 golden)', { timeout: 60_000 }, () => {
   const dataset = loadDataset()
   const byId = new Map(dataset.map((m) => [m.id, m]))
   const filter = createModelFilter(buildSearchIndex(dataset))
@@ -146,8 +148,6 @@ describe('search order (0.5.0 golden)', () => {
 
   let goldenData: Golden | undefined
   let goldenPath: string
-  // Queries where Favorites shows but scores lower than All Models at its best.
-  const favoritesRankLower: string[] = []
 
   beforeAll(async () => {
     // import.meta.url is not a file URL under jsdom; resolve from the test's own path.
@@ -160,6 +160,15 @@ describe('search order (0.5.0 golden)', () => {
       const fs = await loadFs()
       goldenData = JSON.parse(fs.readFileSync(goldenPath, 'utf8')) as Golden
     }
+  }, 60_000)
+
+  /**
+   * Mounts a fresh selector and opens it. Every query gets its own mount: cmdk
+   * stable-sorts whatever DOM order earlier searches left, so on a shared
+   * mount the order inside tie groups depends on the queries run before.
+   */
+  async function mount() {
+    cleanup()
     const user = userEvent.setup()
     render(<ModelSelector models={dataset} onChange={() => {}} />)
     await user.click(screen.getByRole('combobox'))
@@ -168,7 +177,7 @@ describe('search order (0.5.0 golden)', () => {
     await waitFor(() =>
       expect(listbox.querySelectorAll('[role="option"]').length).toBe(dataset.length + 1),
     )
-  }, 60_000)
+  }
 
   afterAll(async () => {
     cleanup()
@@ -185,7 +194,8 @@ describe('search order (0.5.0 golden)', () => {
     fs.writeFileSync(goldenPath, json)
   }, 60_000)
 
-  it('loads every dataset model with unique ids and both favourites', () => {
+  it('loads every dataset model with unique ids and both favourites', async () => {
+    await mount()
     expect(new Set(dataset.map((m) => m.id)).size).toBe(dataset.length)
     const values = [...listbox.querySelectorAll('[role="option"]')].map((o) =>
       o.getAttribute('data-value'),
@@ -238,17 +248,22 @@ describe('search order (0.5.0 golden)', () => {
         return { name, el: g }
       })
 
+  /**
+   * Sets `query` in one change on a freshly opened selector, as when a user
+   * types or pastes it into a new popover (see the `[known bug]` test below),
+   * and reads the groups.
+   */
+  async function readQuery(query: string) {
+    await mount()
+    fireEvent.change(input, { target: { value: query } })
+    return { favorites: groupIds('favorites'), all: groupIds('all'), score: scoreFor(query) }
+  }
+
   it.each(SEARCH_ORDER_QUERIES.map((q) => [JSON.stringify(q), q]))(
     'query %s',
-    (_label, query) => {
-      // Each query starts from an empty search, as when a user types or pastes
-      // it into a fresh popover (see the `[known bug]` test below for why).
-      fireEvent.change(input, { target: { value: '' } })
-      fireEvent.change(input, { target: { value: query } })
-      const score = scoreFor(query)
+    async (_label, query) => {
+      const { favorites, all, score } = await readQuery(query)
 
-      const favorites = groupIds('favorites')
-      const all = groupIds('all')
       // Within each group the DOM is sorted by score, highest first. A failure
       // means the score mirror above differs from what cmdk used.
       for (const ids of [favorites, all]) {
@@ -269,9 +284,6 @@ describe('search order (0.5.0 golden)', () => {
         ties: [...tieRuns(favTop, score), ...tieRuns(allTop, score)],
       }
       results[query] = actual
-      if (favorites.length > 0 && all.length > 0 && score(favorites[0]) < score(all[0])) {
-        favoritesRankLower.push(query)
-      }
       if (UPDATE) return
 
       const expected = goldenData![query]
@@ -287,17 +299,55 @@ describe('search order (0.5.0 golden)', () => {
       const sortRuns = (r: string[][]) => r.map((t) => [...t].sort()).sort()
       expect(sortRuns(actual.ties)).toEqual(sortRuns(expected.ties))
     },
-    30_000,
   )
 
   // cmdk 1.1.1 tries to move the best-scoring group first, but it looks groups
   // up by id in `data-value`, which holds the heading text, so it never does.
   // This shows the pinned groupOrder is not vacuous: Favorites ranks lower here
   // and still comes first.
-  it('keeps Favorites before All Models even when Favorites scores lower', () => {
-    expect(favoritesRankLower.length).toBeGreaterThan(0)
-    for (const q of favoritesRankLower) {
-      expect(results[q].groupOrder.slice(-2), q).toEqual(['favorites', 'all'])
+  it('keeps Favorites before All Models even when Favorites scores lower', async () => {
+    // Queries where a favourite matches but scores below the best other row,
+    // found by score alone, then checked in the DOM.
+    const best = (ids: string[], score: (id: string) => number) => Math.max(0, ...ids.map(score))
+    const others = dataset.map((m) => m.id).filter((id) => !FAVORITE_IDS.includes(id))
+    const queries = SEARCH_ORDER_QUERIES.filter((q) => {
+      const score = scoreFor(q)
+      const fav = best(FAVORITE_IDS, score)
+      return fav > 0 && fav < best(others, score)
+    })
+    expect(queries).toEqual(['llama', 'llama 7b'])
+    for (const q of queries) {
+      const { favorites, all, score } = await readQuery(q)
+      expect(score(favorites[0]), q).toBeLessThan(score(all[0]))
+      expect(
+        visibleGroups().map((g) => g.name),
+        q,
+      ).toEqual(['favorites', 'all'])
+    }
+  })
+
+  it('the no-match query matches no row', async () => {
+    const query = '!^|'
+    expect(SEARCH_ORDER_QUERIES).toContain(query)
+    const score = scoreFor(query)
+    for (const m of dataset) expect(score(m.id), m.id).toBe(0)
+    expect(filter(SYSTEM_DEFAULT_VALUE, query, [])).toBe(0)
+    await readQuery(query)
+    expect(listbox.querySelectorAll('[role="option"]')).toHaveLength(0)
+    expect(visibleGroups()).toEqual([])
+    expect(screen.getByText('No model found.')).toBeInTheDocument()
+  })
+
+  // cmdk's fuzzy scorer matches a subsequence across the id and keywords, so
+  // `zzzzqq` (z from "arize"/"12Hz", q from "qwen") matches two rows at a tiny
+  // score. A replacement scorer must reproduce this.
+  it('a far-fetched subsequence still matches: "zzzzqq" finds two rows', async () => {
+    const { favorites, all, score } = await readQuery('zzzzqq')
+    expect(favorites).toEqual([])
+    expect([...all].sort()).toEqual(['Qwen/Qwen3-TTS-12Hz-1.7B', 'arize-ai/qwen-2-1.5b-instruct'])
+    for (const id of all) {
+      expect(score(id)).toBeGreaterThan(1)
+      expect(score(id)).toBeLessThan(1.01)
     }
   })
 
@@ -305,13 +355,18 @@ describe('search order (0.5.0 golden)', () => {
   // the previous query hid mount afterwards at their list position, unsorted.
   // Typing one character at a time only narrows the list, so this shows when a
   // query is replaced (paste, select-all and type) rather than extended.
-  it('[known bug] replacing a query leaves rows the previous query hid unsorted', () => {
-    fireEvent.change(input, { target: { value: '' } })
+  it('[known bug] replacing a query leaves rows the previous query hid unsorted', async () => {
+    await mount()
     fireEvent.change(input, { target: { value: 'claude' } })
     fireEvent.change(input, { target: { value: 'gpt' } })
     const score = scoreFor('gpt')
     const all = groupIds('all')
-    const outOfOrder = all.some((id, i) => i > 0 && score(id) > score(all[i - 1]))
-    expect(outOfOrder).toBe(true)
+    const i = all.findIndex((id, k) => k > 0 && score(id) > score(all[k - 1]))
+    expect(i).toBeGreaterThan(0)
+    // The first adjacent pair where a lower-scoring row comes first.
+    expect([all[i - 1], all[i]]).toEqual([
+      'babbage:ft-example-2023-07-15-02-28-51',
+      'canopylabs/orpheus-v1-english',
+    ])
   })
 })

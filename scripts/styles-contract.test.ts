@@ -372,6 +372,7 @@ describe('styles.css list hooks', () => {
   it('library CSS uses no cmdk selectors', () => {
     expect(stripped).not.toMatch(/cmdk-/)
     expect(stripped).not.toContain('[data-value')
+    expect(stripped).not.toContain('data-disabled')
   })
 
   it('library CSS has rules for the item, list and input hooks', () => {

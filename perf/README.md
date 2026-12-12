@@ -245,7 +245,7 @@ and compares the sizes with `perf/size-budget.json`. It exits 1 when:
 - `dist/utils.js` or `dist/utils.cjs` contains a `"use client"` directive, which would turn the
   RSC-safe entry into a client module.
 
-- `dist/index.js` is over its `minGzipCap` (17,444 B for 0.6.0), measured as the size after
+- `dist/index.js` is over its `minGzipCap` (17,750 B for 0.7.0; it was 17,444 B for 0.6.x), measured as the size after
   minifying with the pinned `esbuild` devDependency and gzipping at level 9. The cap has no slack
   and the check prints the measured value next to it.
 

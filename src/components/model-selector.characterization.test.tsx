@@ -70,7 +70,8 @@ const OPENROUTER_50: AnyModel[] = (openrouter.data as Record<string, unknown>[])
   .slice(200, 250)
   .map((raw) => defaultModelNormalizer(raw))
 
-const optionValues = () => screen.getAllByRole('option').map((o) => o.getAttribute('data-value'))
+const optionValues = () =>
+  screen.getAllByRole('option').map((o) => o.getAttribute('data-oms-value'))
 
 async function open(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole('combobox'))
@@ -170,7 +171,7 @@ describe('ModelSelector characterization', () => {
 
       const alphaRow = screen
         .getAllByRole('option')
-        .find((o) => o.getAttribute('data-value') === 'm-alpha')!
+        .find((o) => o.getAttribute('data-oms-value') === 'm-alpha')!
       await user.click(within(alphaRow).getByRole('button', { name: REMOVE_STAR }))
 
       expect(JSON.parse(localStorage.getItem('open-model-selector-favorites')!)).toEqual([
@@ -189,11 +190,11 @@ describe('ModelSelector characterization', () => {
       expect(screen.getAllByRole('button', { name: REMOVE_STAR })).toHaveLength(1)
       const favRow = () =>
         screen.getAllByRole('option').find((o) => within(o).queryByLabelText(REMOVE_STAR))
-      expect(favRow()?.getAttribute('data-value')).toBe('m-alpha')
+      expect(favRow()?.getAttribute('data-oms-value')).toBe('m-alpha')
 
       rerender(<ModelSelector models={FIVE_MODELS} storageKey="fav-b" onChange={vi.fn()} />)
 
-      await waitFor(() => expect(favRow()?.getAttribute('data-value')).toBe('m-echo'))
+      await waitFor(() => expect(favRow()?.getAttribute('data-oms-value')).toBe('m-echo'))
       expect(screen.getAllByRole('button', { name: REMOVE_STAR })).toHaveLength(1)
     })
   })
@@ -254,7 +255,7 @@ describe('ModelSelector characterization', () => {
 
       const row = screen
         .getAllByRole('option')
-        .find((o) => o.getAttribute('data-value') === 'hologram-1')!
+        .find((o) => o.getAttribute('data-oms-value') === 'hologram-1')!
       expect(row.querySelector('.oms-badge-type')?.textContent).toBe('hologram')
 
       await user.click(screen.getByRole('button', { name: 'Filter: All types' }))
@@ -306,7 +307,7 @@ describe('ModelSelector characterization', () => {
       await open(user)
 
       const byValue = (v: string) =>
-        screen.getAllByRole('option').find((o) => o.getAttribute('data-value') === v)!
+        screen.getAllByRole('option').find((o) => o.getAttribute('data-oms-value') === v)!
       // Fixed in 0.6.0: the list opens on the current value, not the first row
       // (0.5.0 and cmdk highlighted the first row).
       expect(byValue('m-delta')).toHaveAttribute('aria-selected', 'true')

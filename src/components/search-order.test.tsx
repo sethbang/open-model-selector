@@ -218,7 +218,7 @@ describe('search order (0.5.0 golden)', { timeout: 60_000 }, () => {
     await mount()
     expect(new Set(dataset.map((m) => m.id)).size).toBe(dataset.length)
     const values = [...listbox.querySelectorAll('[role="option"]')].map((o) =>
-      o.getAttribute('data-value'),
+      o.getAttribute('data-oms-value'),
     )
     expect(new Set(values).size).toBe(values.length)
     expect(FAVORITE_IDS).toEqual(['aion-labs/aion-2.0', 'allam-2-7b'])
@@ -249,7 +249,7 @@ describe('search order (0.5.0 golden)', { timeout: 60_000 }, () => {
     const group = visibleGroups().find((g) => g.name === name)
     if (!group) return []
     return [...group.el.querySelectorAll('[role="option"]')].map((o) =>
-      o.getAttribute('data-value')!,
+      o.getAttribute('data-oms-value')!,
     )
   }
 
@@ -263,7 +263,7 @@ describe('search order (0.5.0 golden)', { timeout: 60_000 }, () => {
         const name: GroupName =
           heading === 'Favorites' ? 'favorites' : heading === 'All Models' ? 'all' : 'system'
         if (name === 'system') {
-          expect(g.querySelector(`[data-value="${SYSTEM_DEFAULT_VALUE}"]`)).not.toBeNull()
+          expect(g.querySelector(`[data-oms-value="${SYSTEM_DEFAULT_VALUE}"]`)).not.toBeNull()
         }
         return { name, el: g }
       })
@@ -322,7 +322,7 @@ describe('search order (0.5.0 golden)', { timeout: 60_000 }, () => {
   )
 
   // cmdk 1.1.1 tries to move the best-scoring group first, but it looks groups
-  // up by id in `data-value`, which holds the heading text, so it never does.
+  // up by id in a `data-value` attribute that held the heading text, so it never did.
   // This shows the pinned groupOrder is not vacuous: Favorites ranks lower here
   // and still comes first.
   it('keeps Favorites before All Models even when Favorites scores lower', async () => {

@@ -4,8 +4,8 @@
  * Tests tagged `[known bug]` assert the current (buggy) behaviour; a fix flips
  * the assertion so the change is visible in review.
  *
- * Assertions go through roles, names, `aria-*` and `data-value` only, never
- * through `cmdk-*` attributes, so they survive the move off cmdk.
+ * Assertions go through roles, names, `aria-*` and `data-oms-value` only, never
+ * through styling-hook attributes other than that one.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, cleanup, within, act } from '@testing-library/react'
@@ -81,15 +81,15 @@ const ADD_STAR = /^Add .+ to favorites$/
 const REMOVE_STAR = /^Remove .+ from favorites$/
 const getListbox = () => screen.getByRole('listbox')
 const options = () => [...getListbox().querySelectorAll<HTMLElement>('[role="option"]')]
-const rowValues = () => options().map((o) => o.getAttribute('data-value')!)
-const row = (value: string) => options().find((o) => o.getAttribute('data-value') === value)!
+const rowValues = () => options().map((o) => o.getAttribute('data-oms-value')!)
+const row = (value: string) => options().find((o) => o.getAttribute('data-oms-value') === value)!
 
 /** The rows grouped as the DOM groups them, in order. */
 const groupsOfRows = (): string[][] =>
   [...getListbox().querySelectorAll('[role="group"]')]
     .filter((g) => !g.closest('[hidden]'))
     .map((g) =>
-      [...g.querySelectorAll('[role="option"]')].map((o) => o.getAttribute('data-value')!),
+      [...g.querySelectorAll('[role="option"]')].map((o) => o.getAttribute('data-oms-value')!),
     )
     .filter((g) => g.length > 0)
 
@@ -97,7 +97,7 @@ const groupsOfRows = (): string[][] =>
 const selectedValues = () =>
   options()
     .filter((o) => o.getAttribute('aria-selected') === 'true')
-    .map((o) => o.getAttribute('data-value'))
+    .map((o) => o.getAttribute('data-oms-value'))
 
 /** The option `aria-activedescendant` names, or null if it names nothing. */
 const activeDescendant = () => {
@@ -112,7 +112,7 @@ const activeDescendant = () => {
 const describedValue = (): string | null => {
   const id = getInput().getAttribute('aria-activedescendant')
   if (!id) return null
-  return document.getElementById(id)?.getAttribute('data-value') ?? '<missing>'
+  return document.getElementById(id)?.getAttribute('data-oms-value') ?? '<missing>'
 }
 
 /** One row marked `aria-selected=true`, every other row `false`. */
@@ -121,7 +121,7 @@ function expectSelected(value: string) {
   for (const o of options()) {
     expect(o).toHaveAttribute(
       'aria-selected',
-      o.getAttribute('data-value') === value ? 'true' : 'false',
+      o.getAttribute('data-oms-value') === value ? 'true' : 'false',
     )
   }
 }
@@ -624,7 +624,7 @@ describe('list keyboard, pointer and ARIA (0.5.0)', () => {
     it('a model option is named by its left part, never by its star', async () => {
       await openSelector({ value: 'm5' })
       for (const o of options()) {
-        if (o.getAttribute('data-value') === SYSTEM_DEFAULT_VALUE) {
+        if (o.getAttribute('data-oms-value') === SYSTEM_DEFAULT_VALUE) {
           expect(o).not.toHaveAttribute('aria-labelledby')
           continue
         }
@@ -680,8 +680,10 @@ describe('list keyboard, pointer and ARIA (0.5.0)', () => {
         (id, i) => ({ ...makeModel(i), id, name: `Hostile ${i}` }) as AnyModel,
       )
       await openSelector({ models: hostile })
-      const rows = options().filter((o) => o.getAttribute('data-value') !== SYSTEM_DEFAULT_VALUE)
-      expect(rows.map((o) => o.getAttribute('data-value')).sort()).toEqual(
+      const rows = options().filter(
+        (o) => o.getAttribute('data-oms-value') !== SYSTEM_DEFAULT_VALUE,
+      )
+      expect(rows.map((o) => o.getAttribute('data-oms-value')).sort()).toEqual(
         hostile.map((m) => m.id).sort(),
       )
       const ids = options().map((o) => o.id)
@@ -839,7 +841,7 @@ describe('windowed list (0.6.0)', () => {
     await openSelector()
     const sizes = () =>
       options().map((o) => [
-        o.getAttribute('data-value'),
+        o.getAttribute('data-oms-value'),
         o.getAttribute('aria-posinset'),
         o.getAttribute('aria-setsize'),
       ])
@@ -862,7 +864,7 @@ describe('windowed list (0.6.0)', () => {
     const rendered = options()
     expect(rendered.length).toBeLessThan(100)
     for (const o of rendered) {
-      const value = o.getAttribute('data-value')!
+      const value = o.getAttribute('data-oms-value')!
       if (value === SYSTEM_DEFAULT_VALUE) {
         expect(o).toHaveAttribute('aria-posinset', '1')
         expect(o).toHaveAttribute('aria-setsize', '1')
@@ -941,7 +943,9 @@ describe('windowed list (0.6.0)', () => {
     // w0501 moved to Favorites, far above the window, and its star has focus there.
     const favorites = screen.getByRole('group', { name: 'Favorites' })
     expect(
-      [...favorites.querySelectorAll('[role="option"]')].map((o) => o.getAttribute('data-value')),
+      [...favorites.querySelectorAll('[role="option"]')].map((o) =>
+        o.getAttribute('data-oms-value'),
+      ),
     ).toEqual(['w0501'])
     expect(rowValues()).not.toContain('w0002')
     expect(document.activeElement).toBe(

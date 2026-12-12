@@ -293,14 +293,13 @@ function SearchPanel({
   }
 
   return (
-    <div className="oms-command" data-oms-root="" cmdk-root="">
+    <div className="oms-command" data-oms-root="">
       <div className="oms-search-container">
         <Search className="oms-icon oms-muted oms-search-icon" />
         {/* Combobox pattern focuses the search field when the popover
             opens so typing filters immediately. */}
         <input
           data-oms-input=""
-          cmdk-input=""
           type="text"
           role="combobox"
           aria-label="Search models"

@@ -36,19 +36,13 @@ const LAST_VALUE = MODELS[MODELS.length - 1]!.id
 
 /**
  * The consumer restyle from the plan, as written. In 0.5.0 these bare
- * attribute selectors lose to the library's `.oms-popover-content [cmdk-item]`
+ * attribute selectors lose to the library's `.oms-popover-content [data-oms-item]`
  * (8px 12px), so they have no effect (pinned in the story).
  */
-const BARE_RESTYLE_CSS = [
-  '[cmdk-item] { padding: 14px 12px; }',
-  '[data-oms-item] { padding: 14px 12px; }',
-].join('\n')
+const BARE_RESTYLE_CSS = '[data-oms-item] { padding: 14px 12px; }'
 
 /** The same declarations with selectors raised so they apply; the story runs with these. */
-const RESTYLE_CSS = [
-  '.oms-popover-content [cmdk-item][cmdk-item] { padding: 14px 12px; }',
-  '.oms-popover-content [data-oms-item][data-oms-item] { padding: 14px 12px; }',
-].join('\n')
+const RESTYLE_CSS = '.oms-popover-content [data-oms-item][data-oms-item] { padding: 14px 12px; }'
 
 const TOLERANCE = 0.5
 
@@ -64,7 +58,7 @@ const activeOption = () => {
   return active[0]!
 }
 const optionByValue = (value: string) =>
-  getListbox().querySelector<HTMLElement>(`[role="option"][data-value="${value}"]`)
+  getListbox().querySelector<HTMLElement>(`[role="option"][data-oms-value="${value}"]`)
 
 /** The listbox's visible rect: its scrollport (inside any border). */
 const visibleRect = () => {
@@ -85,7 +79,7 @@ const describeActive = () => {
   const el = activeOption()
   const r = el.getBoundingClientRect()
   const v = visibleRect()
-  return `${el.dataset.value} [${r.top.toFixed(1)}, ${r.bottom.toFixed(1)}] in [${v.top.toFixed(1)}, ${v.bottom.toFixed(1)}]`
+  return `${el.dataset.omsValue} [${r.top.toFixed(1)}, ${r.bottom.toFixed(1)}] in [${v.top.toFixed(1)}, ${v.bottom.toFixed(1)}]`
 }
 
 async function press(key: string) {
@@ -103,17 +97,17 @@ async function openList(canvas: { getByRole: (role: string) => HTMLElement }) {
 /** End, Home, then ArrowDown x40: the active row stays fully in view after each. */
 async function checkKeepsActiveInView() {
   await press('End')
-  await expect(activeOption().dataset.value).toBe(LAST_VALUE)
+  await expect(activeOption().dataset.omsValue).toBe(LAST_VALUE)
   await expect(fullyVisible(activeOption()), describeActive()).toBe(true)
 
   await press('Home')
-  await expect(activeOption().dataset.value).toBe(FIRST_VALUE)
+  await expect(activeOption().dataset.omsValue).toBe(FIRST_VALUE)
   await expect(fullyVisible(activeOption()), describeActive()).toBe(true)
 
   for (let i = 1; i <= 40; i++) {
     await press('ArrowDown')
     // The system row, then models 001..040.
-    await expect(activeOption().dataset.value).toBe(MODELS[i - 1]!.id)
+    await expect(activeOption().dataset.omsValue).toBe(MODELS[i - 1]!.id)
     await expect(fullyVisible(activeOption()), `ArrowDown ${i}: ${describeActive()}`).toBe(true)
   }
   await expect(getListbox().scrollTop).toBeGreaterThan(0)
@@ -167,7 +161,7 @@ export const KeysKeepActiveInView: Story = {
     await expect(Math.abs(popover.getBoundingClientRect().width - POPOVER_WIDTH)).toBeLessThan(1)
     // As in jsdom (list-keyboard.test.tsx): the first row is active on open and
     // the input's aria-activedescendant names it.
-    await expect(activeOption().dataset.value).toBe(FIRST_VALUE)
+    await expect(activeOption().dataset.omsValue).toBe(FIRST_VALUE)
     await expect(getInput().getAttribute('aria-activedescendant')).toBe(activeOption().id)
     await checkKeepsActiveInView()
   },
@@ -220,7 +214,7 @@ export const HoverDoesNotScroll: Story = {
     listbox.scrollTop = 400
     await nextFrames(3)
     const target = crossing()!
-    const value = target.dataset.value!
+    const value = target.dataset.omsValue!
     let r = target.getBoundingClientRect()
     listbox.scrollTop += r.top + r.height / 2 - visibleRect().bottom
     await nextFrames(3)
@@ -254,7 +248,7 @@ export const OpensOnValueShortList: Story = {
     const listbox = getListbox()
     await expect(listbox.querySelectorAll('[role="option"]').length).toBe(61)
     await expect(listbox.querySelector('[data-oms-spacer]')).toBeNull()
-    await expect(activeOption().dataset.value).toBe(SHORT_VALUE)
+    await expect(activeOption().dataset.omsValue).toBe(SHORT_VALUE)
     await expect(getInput().getAttribute('aria-activedescendant')).toBe(activeOption().id)
     await expect(fullyVisible(activeOption()), describeActive()).toBe(true)
     await expect(listbox.scrollTop).toBeGreaterThan(0)

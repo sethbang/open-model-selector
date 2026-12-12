@@ -478,11 +478,9 @@ describe('ModelItem', () => {
       const option = screen.getByRole('option')
       expect(option).toHaveAttribute('id', 'list-o1')
       expect(option).toHaveAttribute('aria-selected', 'true')
-      for (const attr of ['data-oms-item', 'cmdk-item']) expect(option).toHaveAttribute(attr, '')
+      expect(option).toHaveAttribute('data-oms-item', '')
       expect(option).toHaveAttribute('data-oms-value', 'text-model')
-      expect(option).toHaveAttribute('data-value', 'text-model')
       expect(option).toHaveAttribute('data-selected', 'true')
-      expect(option).toHaveAttribute('data-disabled', 'false')
     })
 
     it('pointer move activates the row and a click selects it', async () => {

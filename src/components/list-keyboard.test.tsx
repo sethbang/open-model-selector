@@ -484,6 +484,74 @@ describe('list keyboard, pointer and ARIA (0.5.0)', () => {
     })
   })
 
+  describe('opening with a value (0.6.0)', () => {
+    it('opens on the value row; ArrowDown moves on from it', async () => {
+      await openSelector({ value: 'm5' })
+      expectActive('m5')
+      fireEvent.keyDown(getInput(), { key: 'ArrowDown' })
+      expectActive('m6')
+    })
+
+    it('opens on a favourite value in Favorites, and on the system row for the system value', async () => {
+      localStorage.setItem('open-model-selector-favorites', JSON.stringify(FAVORITE_IDS))
+      await openSelector({ value: 'm10' })
+      expectActive('m10')
+      expect(screen.getByRole('group', { name: 'Favorites' })).toContainElement(row('m10'))
+      cleanup()
+      await openSelector({ value: SYSTEM_DEFAULT_VALUE })
+      expectActive(SYSTEM_DEFAULT_VALUE)
+    })
+
+    it('opens on the first row with no value, or a value not in the list', async () => {
+      await openSelector()
+      expectActive(SYSTEM_DEFAULT_VALUE)
+      cleanup()
+      await openSelector({ value: 'not-a-model' })
+      expectActive(SYSTEM_DEFAULT_VALUE)
+      cleanup()
+      // Typing still activates the top result, and clearing the first row.
+      await openSelector({ value: 'm5', showSystemDefault: false })
+      expectActive('m5')
+      setSearch('Golf')
+      expectActive('m7')
+      setSearch('')
+      expect(rowValues()[0]).toBe('m3')
+      expectActive('m3')
+    })
+
+    it('Enter right after opening selects the value again', async () => {
+      const { onChange } = await openSelector({ value: 'm5' })
+      fireEvent.keyDown(getInput(), { key: 'Enter' })
+      expect(onChange).toHaveBeenCalledTimes(1)
+      expect(onChange.mock.calls[0][0]).toBe('m5')
+    })
+  })
+
+  describe('the current value in the list (0.6.0)', () => {
+    it('the value row says ", current" in its name; aria-selected stays on the active row', async () => {
+      await openSelector({ value: 'm5' })
+      expect(row('m5')).toHaveAccessibleName(expect.stringMatching(/^Echo, current\b/))
+      // Only that row: the others keep their plain names.
+      expect(options().filter((o) => o.textContent!.includes(', current'))).toEqual([row('m5')])
+      expect(row('m5')).toHaveAccessibleName(expect.stringMatching(/^Echo, current, acme$/))
+      expect(row('m4')).toHaveAccessibleName(expect.not.stringContaining('current'))
+      // The marker is visually hidden.
+      expect(within(row('m5')).getByText(', current,')).toHaveClass('oms-sr-only')
+      // Moving away: the value row is no longer active but still current.
+      fireEvent.keyDown(getInput(), { key: 'ArrowDown' })
+      expect(row('m5')).toHaveAttribute('aria-selected', 'false')
+      expect(row('m5')).toHaveAccessibleName(expect.stringMatching(/^Echo, current\b/))
+    })
+
+    it('the system row says ", current" when the value is the system default', async () => {
+      await openSelector({ value: SYSTEM_DEFAULT_VALUE })
+      expect(row(SYSTEM_DEFAULT_VALUE)).toHaveAccessibleName('Use System Default, current')
+      cleanup()
+      await openSelector({ value: 'm5' })
+      expect(row(SYSTEM_DEFAULT_VALUE)).toHaveAccessibleName('Use System Default')
+    })
+  })
+
   describe('ARIA', () => {
     it('clearing a search activates the first row; aria-activedescendant names it', async () => {
       await openSelector()

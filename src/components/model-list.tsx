@@ -298,6 +298,9 @@ export function ModelList({
                       style={{ opacity: value === SYSTEM_DEFAULT_VALUE ? 1 : 0 }}
                     />
                     <span>Use System Default</span>
+                    {value === SYSTEM_DEFAULT_VALUE && (
+                      <span className="oms-sr-only">, current</span>
+                    )}
                   </div>
                 </div>
               </div>

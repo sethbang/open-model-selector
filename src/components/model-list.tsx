@@ -199,9 +199,11 @@ export function ModelList({
   // A navigation key on a star moves the active row and returns focus to the
   // search input, so aria-activedescendant is always on a focused element.
   const listKeys = (e: React.KeyboardEvent<HTMLElement>) => {
+    // Radix prevents Escape before this runs: only a key handled here moves focus.
+    const was = e.defaultPrevented
     if (e.key !== 'Enter') {
       onKeyDown(e)
-      if (e.defaultPrevented) inputRef.current?.focus()
+      if (!was && e.defaultPrevented) inputRef.current?.focus()
     }
   }
 

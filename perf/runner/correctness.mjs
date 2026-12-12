@@ -25,12 +25,17 @@
 // whose plain Tab skips buttons on macOS:
 //  - tab-entry: `scrollTop` to the middle (about row 1500), hover a row there,
 //    then Tab from the search input past the toolbar. Focus is on the hovered
-//    (active) row's star, the star lies inside the listbox, and `scrollTop`
+//    (active) row's star, the star and its row lie inside the listbox, and `scrollTop`
 //    moved by less than one viewport;
 //  - tab-entry-wheel: Home, ArrowDown x3, then wheel far down with the pointer
 //    resting in the listbox's padding, over no row, then Tab. Focus is on the active row's star, scrolled back into
 //    view. Then End, `scrollTop` 0, Tab: the last row's star, in view. Then
-//    Home (the system row, which has no star), wheel, Tab: focus leaves the list.
+//    Home (the system row, which has no star), wheel, Tab: focus leaves the list;
+//  - star-keys: Home, ArrowDown x4, Tab to the row's star, Enter favourites it:
+//    focus follows the star into Favorites and it is the only tabbable star.
+//    ArrowDown then returns focus to the search input and moves the active row;
+//  - sort-tab: End, then Enter on the sort button (the active row stays, the
+//    list does not scroll), then Tab: the active row's star, its row in view.
 //
 // Exits non-zero on any failure and prints a table. CI runs Chromium (perf.yml);
 // WebKit and Firefox are run by hand before each release (perf/README.md).
@@ -253,7 +258,13 @@ async function optionNameProblems(page, value) {
   return problems
 }
 
-async function runCase(browser, baseUrl, n, scenario) {
+/**
+ * A new page with `n` models mounted and the list open, the pointer at (0, 0)
+ * so hover cannot activate a row. `beforeMount(page)` runs before the mount
+ * (consumer styles); `props` go to the selector. Returns the page, its context (close it), the page errors
+ * seen so far and later, and the expected row order.
+ */
+async function openList(browser, baseUrl, n, beforeMount = async () => {}, props = {}) {
   const context = await browser.newContext({
     viewport: { width: 1280, height: 800 },
     reducedMotion: 'reduce',
@@ -261,26 +272,42 @@ async function runCase(browser, baseUrl, n, scenario) {
   const page = await context.newPage()
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
-  const failures = { end: [], home: [], end2: [], up: [], value: [], setup: [] }
   try {
     await page.goto(`${baseUrl}/${VARIANT}/`)
     await page.waitForFunction(() => window.__perf !== undefined)
-    // Keep the pointer off the popover so hover cannot activate a row.
     await page.mouse.move(0, 0)
-    if (scenario === 'restyle') await page.addStyleTag({ content: RESTYLE_CSS })
-    const widthStyle =
-      scenario === 'width' ? await page.addStyleTag({ content: widthCss(WIDTH_BEFORE) }) : null
-
-    await page.evaluate((n) => window.__perf.mount({ n, variant: 'full' }), n)
+    await beforeMount(page)
+    await page.evaluate(
+      ([n, props]) => window.__perf.mount({ n, variant: 'full', props }),
+      [n, props],
+    )
     await page.click('button[role="combobox"]')
     await page.waitForSelector('[role="listbox"][data-oms-list] [role="option"]')
     await settle(page)
-
     const now = Date.now()
     const pastIds = (await page.evaluate(() => window.__perf.catalog()))
       .filter((m) => m.deprecationDate && isDeprecated(m.deprecationDate, now))
       .map((m) => m.id)
     const expected = await page.evaluate(pageExpectedOrder, [SYSTEM_VALUE, pastIds])
+    return { context, page, errors, expected }
+  } catch (e) {
+    await context.close()
+    throw e
+  }
+}
+
+async function runCase(browser, baseUrl, n, scenario) {
+  const failures = { end: [], home: [], end2: [], up: [], value: [], setup: [] }
+  let opened
+  try {
+    let widthStyle = null
+    opened = await openList(browser, baseUrl, n, async (page) => {
+      if (scenario === 'restyle') await page.addStyleTag({ content: RESTYLE_CSS })
+      if (scenario === 'width') {
+        widthStyle = await page.addStyleTag({ content: widthCss(WIDTH_BEFORE) })
+      }
+    })
+    const { page, expected } = opened
     if (expected.length !== n + 1) {
       failures.setup.push(`catalog has ${expected.length - 1} models, expected ${n}`)
     }
@@ -351,9 +378,9 @@ async function runCase(browser, baseUrl, n, scenario) {
   } catch (e) {
     failures.setup.push(`threw: ${e.message}`)
   } finally {
-    await context.close()
+    await opened?.context.close()
   }
-  if (errors.length) failures.setup.push(`page error: ${errors[0]}`)
+  if (opened?.errors.length) failures.setup.push(`page error: ${opened.errors[0]}`)
   return { n, scenario, failures }
 }
 
@@ -401,6 +428,19 @@ function pageActiveState() {
   }
 }
 
+/** The tabbable stars (`tabindex="0"`), and the focused element's row value and group. */
+function pageStarStops() {
+  const list = document.querySelector('[role="listbox"][data-oms-list]')
+  const stops = list.querySelectorAll('.oms-star-btn[tabindex="0"]')
+  const el = document.activeElement
+  return {
+    stops: stops.length,
+    stopFocused: stops.length === 1 && stops[0] === el,
+    value: el?.closest('[role="option"]')?.getAttribute('data-oms-value') ?? null,
+    group: el?.closest('[role="group"]')?.getAttribute('aria-label') ?? null,
+  }
+}
+
 /** Tab from the search input until focus is on a star or leaves the toolbar. */
 async function tabIntoList(page, tabKey) {
   await page.focus('input[role="combobox"]')
@@ -422,29 +462,86 @@ const listCenter = (page) =>
   })
 
 async function runTabCase(browser, baseUrl, scenario, tabKey) {
-  const context = await browser.newContext({
-    viewport: { width: 1280, height: 800 },
-    reducedMotion: 'reduce',
-  })
-  const page = await context.newPage()
-  const errors = []
-  page.on('pageerror', (e) => errors.push(e.message))
   const failures = { setup: [], tab: [] }
+  let opened
   try {
-    await page.goto(`${baseUrl}/${VARIANT}/`)
-    await page.waitForFunction(() => window.__perf !== undefined)
-    await page.mouse.move(0, 0)
-    await page.evaluate((n) => window.__perf.mount({ n, variant: 'full' }), TAB_N)
-    await page.click('button[role="combobox"]')
-    await page.waitForSelector('[role="listbox"][data-oms-list] [role="option"]')
-    await settle(page)
-    const now = Date.now()
-    const pastIds = (await page.evaluate(() => window.__perf.catalog()))
-      .filter((m) => m.deprecationDate && isDeprecated(m.deprecationDate, now))
-      .map((m) => m.id)
-    const expected = await page.evaluate(pageExpectedOrder, [SYSTEM_VALUE, pastIds])
+    // star-keys: no onToggleFavorite, so the selector keeps the favourites
+    // itself and a favourited row moves to Favorites (the harness's own
+    // callback only records the id).
+    opened = await openList(
+      browser,
+      baseUrl,
+      TAB_N,
+      undefined,
+      scenario === 'star-keys' ? { onToggleFavorite: undefined } : {},
+    )
+    const { page, expected } = opened
 
-    if (scenario === 'tab-entry') {
+    if (scenario === 'star-keys') {
+      // ArrowDown to a model row, Tab to its star, Enter favourites it.
+      await page.focus('input[role="combobox"]')
+      await page.keyboard.press('Home')
+      for (let k = 0; k < 4; k++) await page.keyboard.press('ArrowDown')
+      await settle(page)
+      const target = expected[4]
+      const state = await tabIntoList(page, tabKey)
+      if (!state.star || state.value !== target) {
+        failures.tab.push(
+          `Tab: focus on ${state.star ? `the star of ${state.value}` : 'no star'}, expected ${target}`,
+        )
+      } else {
+        await page.keyboard.press('Enter')
+        await settle(page)
+        const after = await page.evaluate(pageStarStops)
+        if (after.group !== 'Favorites' || after.value !== target) {
+          failures.tab.push(
+            `Enter: focus on ${after.value} in ${after.group}, expected ${target} in Favorites`,
+          )
+        }
+        if (after.stops !== 1 || !after.stopFocused) {
+          failures.tab.push(`Enter: ${after.stops} tabbable stars, focused: ${after.stopFocused}`)
+        }
+        // ArrowDown from the star: focus returns to the input, the active row moves on.
+        await page.keyboard.press('ArrowDown')
+        await settle(page)
+        const inputFocused = await page.evaluate(
+          () => document.activeElement === document.querySelector('input[role="combobox"]'),
+        )
+        const active = await page.evaluate(pageActiveState)
+        if (!inputFocused)
+          failures.tab.push('ArrowDown on the star: focus is not on the search input')
+        if (active.value !== expected[1]) {
+          failures.tab.push(
+            `ArrowDown on the star: active ${active.value}, expected ${expected[1]}`,
+          )
+        }
+      }
+    } else if (scenario === 'sort-tab') {
+      // A far row active, then a sort change by keyboard (the active row stays,
+      // the list does not scroll), then Tab.
+      await page.focus('input[role="combobox"]')
+      await page.keyboard.press('End')
+      await settle(page)
+      await page.focus('.oms-sort-btn')
+      await page.keyboard.press('Enter')
+      await settle(page)
+      const active = await page.evaluate(pageActiveState)
+      if (active.value !== expected.at(-1)) {
+        failures.setup.push(`after the sort: active ${active.value}, expected ${expected.at(-1)}`)
+      }
+      const sorted = await page.evaluate(
+        () => document.querySelector('.oms-sort-btn')?.getAttribute('aria-pressed') === 'true',
+      )
+      if (!sorted) failures.setup.push('the sort did not change')
+      const state = await tabIntoList(page, tabKey)
+      if (!state.star) failures.tab.push(`Tab did not reach a star (in list: ${state.inList})`)
+      else {
+        if (state.value !== expected.at(-1)) {
+          failures.tab.push(`star of ${state.value}, expected ${expected.at(-1)}`)
+        }
+        if (!state.rowInside) failures.tab.push("the active row's star is focused out of view")
+      }
+    } else if (scenario === 'tab-entry') {
       // Scroll to the middle, then hover the row under the listbox's middle.
       await page.evaluate(() => {
         const list = document.querySelector('[role="listbox"][data-oms-list]')
@@ -475,6 +572,7 @@ async function runTabCase(browser, baseUrl, scenario, tabKey) {
         if (state.value !== hovered)
           failures.tab.push(`star of ${state.value}, expected ${hovered}`)
         if (!state.starInside) failures.tab.push('focused star is outside the listbox')
+        if (!state.rowInside) failures.tab.push("focused star's row is outside the listbox")
         const moved = Math.abs(state.scrollTop - active.scrollTop)
         if (!(moved < state.viewport)) {
           failures.tab.push(`scrollTop moved ${moved}px, one viewport is ${state.viewport}px`)
@@ -559,9 +657,9 @@ async function runTabCase(browser, baseUrl, scenario, tabKey) {
   } catch (e) {
     failures.setup.push(`threw: ${e.message}`)
   } finally {
-    await context.close()
+    await opened?.context.close()
   }
-  if (errors.length) failures.setup.push(`page error: ${errors[0]}`)
+  if (opened?.errors.length) failures.setup.push(`page error: ${opened.errors[0]}`)
   return { n: TAB_N, scenario, failures }
 }
 
@@ -607,7 +705,7 @@ try {
   }
   if (args.ns.includes(TAB_N)) {
     const tabKey = args.browser === 'webkit' ? 'Alt+Tab' : 'Tab'
-    for (const scenario of ['tab-entry', 'tab-entry-wheel']) {
+    for (const scenario of ['tab-entry', 'tab-entry-wheel', 'star-keys', 'sort-tab']) {
       results.push(await runTabCase(browser, baseUrl, scenario, tabKey))
     }
   }

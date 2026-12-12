@@ -1468,17 +1468,23 @@ Check each match that moves focus onto a star, between stars, or away from a sta
    import { screen } from '@testing-library/react'
    import userEvent from '@testing-library/user-event'
 
-   /** Highlights the option named `name` with ArrowDown, then tabs to its star. */
+   /**
+    * With the popover open, highlights the option named `name` with ArrowDown,
+    * then tabs to its star.
+    */
    export async function focusStar(name: string): Promise<Element | null> {
      const user = userEvent.setup()
      const input = screen.getByRole('combobox', { name: 'Search models' })
      const option = await screen.findByRole('option', { name: (n) => n.startsWith(name) })
+     const id = option.id
      await user.click(input)
      await user.keyboard('{Home}')
-     for (let i = 0; i < 500 && input.getAttribute('aria-activedescendant') !== option.id; i++) {
+     for (let i = 0; i < 500 && input.getAttribute('aria-activedescendant') !== id; i++) {
        await user.keyboard('{ArrowDown}')
      }
-     for (let i = 0; i < 5 && !option.contains(document.activeElement); i++) await user.tab()
+     // A long list renders a window of rows: re-query the highlighted option.
+     const active = document.getElementById(input.getAttribute('aria-activedescendant') ?? '')
+     for (let i = 0; i < 5 && !active?.contains(document.activeElement); i++) await user.tab()
      return document.activeElement
    }
    ```

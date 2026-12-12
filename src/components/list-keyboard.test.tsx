@@ -481,6 +481,16 @@ describe('list keyboard, pointer and ARIA (0.5.0)', () => {
       expect(getInput()).toHaveFocus()
     })
 
+    it('Escape on a focused star closes the popover and focus ends on the trigger', async () => {
+      const { user } = await focusStar()
+      const focusSpy = vi.spyOn(getInput(), 'focus')
+      await user.keyboard('{Escape}')
+      expect(screen.queryByRole('listbox')).toBeNull()
+      expect(screen.getByRole('combobox')).toHaveFocus()
+      // Escape is not a list key: it never sends focus to the search input first.
+      expect(focusSpy).not.toHaveBeenCalled()
+    })
+
     it('other keys on a focused star leave focus on it', async () => {
       const { user, star } = await focusStar()
       await user.keyboard('{Shift}x')
@@ -1053,7 +1063,7 @@ describe('windowed list (0.6.0)', () => {
     setSearch('Window Model')
     fireEvent.keyDown(getInput(), { key: 'End' })
     expectActive('w3000')
-    // Scroll back to the top with the wheel: the active row is far below the window.
+    // Scroll back to the top (scrollTop, as a wheel would): the active row is far below the window.
     const listbox = getListbox()
     listbox.scrollTop = 0
     fireEvent.scroll(listbox)

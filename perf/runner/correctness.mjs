@@ -225,7 +225,11 @@ async function optionNameProblems(page, value) {
     (m) => m.id === value,
   )?.name
   const snapshot = await page.locator('[role="listbox"][data-oms-list]').ariaSnapshot()
-  const names = [...snapshot.matchAll(/^\s*- option "((?:[^"\\]|\\.)*)"/gm)].map((m) => m[1])
+  // A line is `- option "<name>"`, YAML-quoted as `- 'option "<name>"'` when the
+  // name holds a `:` (then a `'` in it is doubled).
+  const names = [...snapshot.matchAll(/^\s*- ('?)option "((?:[^"\\]|\\.)*)"/gm)].map((m) =>
+    (m[1] ? m[2].replaceAll("''", "'") : m[2]).replace(/\\(.)/g, '$1'),
+  )
   if (!names.length) problems.push('no option in the aria snapshot')
   const starred = names.filter((n) => n.includes('favorites'))
   if (starred.length) problems.push(`option name holds a star label: "${starred[0]}"`)

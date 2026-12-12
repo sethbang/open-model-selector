@@ -1538,10 +1538,10 @@ Check each match that presses a key or expects focus on the chip or on an item.
 ### What changed
 
 - After a navigation key (`↑`, `↓`, `Home`, `End`, `Ctrl+N`/`J`/`P`/`K`, in the search input or on a focused star) or a change to the search, the highlighted row's tooltip shows once nothing moves for 500 ms. In 0.6.x tooltips opened on pointer hover only.
-- Each such key or search change hides the tooltip at once and restarts the 500 ms, so typing or fast arrowing never shows one between keystrokes. Opening the popover, with or without a `value`, shows none until a key.
+- Each such key or search change hides the tooltip at once, except on the row the pointer rests on, and restarts the 500 ms. That row's tooltip stays for the usual hover hide delay. Typing or fast arrowing therefore never shows one between keystrokes. Opening the popover, with or without a `value`, shows none until a key.
 - While the tooltip shows for the keyboard, the highlighted option (the element the search input's `aria-activedescendant` names) has `aria-describedby` naming the tooltip's `id`. The tooltip keeps `role="tooltip"`, so screen readers read the prices, limits and description after the option's name. A tooltip opened by hover is linked from its trigger only, as in 0.6.x.
-- A pointer move or a wheel anywhere in the popover hands the list back to the pointer: the keyboard tooltip hides, and hover works as in 0.6.x, after 200 ms. A hover tooltip the pointer still rests on stays. A hover tooltip that a key hid does not come back until the pointer enters a row again.
-- One tooltip shows at a time. A tooltip shown for the keyboard hides a hover tooltip on another row, and no hover tooltip opens while it shows until the pointer moves.
+- A pointer move or a wheel anywhere in the popover hands the list back to the pointer: the keyboard tooltip hides, and hover works as in 0.6.x, after 200 ms; after the move, a row's tooltip opens when the pointer next enters it. A hover tooltip the pointer still rests on stays. A hover tooltip that a key hid does not come back until the pointer enters a row again.
+- One tooltip shows at a time. A tooltip shown for the keyboard hides a hover tooltip on another row, and no hover tooltip opens while it shows until the pointer moves; after the move, a row's tooltip opens when the pointer next enters it.
 - One Escape closes the popover and the tooltip together. The list scrolling for any other reason than the key itself hides the tooltip, as it hides a hover tooltip.
 
 ### Am I affected?

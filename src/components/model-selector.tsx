@@ -9,7 +9,14 @@ import { useModels, type UseModelsProps } from '../hooks/use-models'
 import { useStableCallback } from '../hooks/use-stable-callback'
 import { cn, isDeprecated } from '../utils/helpers'
 import { rethrowUnlessMissingProcess } from '../utils/env'
-import { ModelList, SYSTEM_DEFAULT_VALUE, rowOptionId, rowValue } from './model-list'
+import {
+  ModelList,
+  SYSTEM_DEFAULT_VALUE,
+  rowKey,
+  rowOptionId,
+  rowValue,
+  valueKey,
+} from './model-list'
 import { assignOptionIndexes, safeDomId } from './list-ids'
 import { useListNavigation, type ListRow } from './use-list-navigation'
 import { PortalContainerContext } from './portal-context'
@@ -268,8 +275,8 @@ function SearchPanel({
 
   const nav = useListNavigation(rows, {
     search,
-    initialValue: value,
-    valueOf: rowValue,
+    initialValue: valueKey(value, showSystemDefault),
+    valueOf: rowKey,
     onSelect: (row) => onSelect(rowValue(row)),
   })
   const activeId =

@@ -22,7 +22,7 @@ interface ListNavigationOptions {
  * Ctrl+N/J/P/K, Home, End and Enter, with no wrap and nothing while an IME
  * composes.
  *
- * The active row is tracked by value, so it stays active while it exists
+ * The active row is tracked by row key (`valueOf`), so it stays active while it exists
  * (sort, refetch, a favourite moving it between groups). On mount the
  * `initialValue` row is active. When the active row is gone (or the
  * `initialValue` row is not among the rows) and when the search changes, the

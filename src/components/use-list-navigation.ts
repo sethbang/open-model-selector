@@ -33,7 +33,7 @@ interface ListNavigationOptions {
  *
  * The active row is tracked by row key (`valueOf`), so it stays active while it exists
  * (sort, refetch, a favourite moving it between groups). Until the user moves
- * (a navigation key, `setActiveValue`, a search change; `moved`), the
+ * (a navigation key, `setActiveValue`, a search change), the
  * `initialValue` row is active whenever it is among the rows. When the active
  * row is gone (or the `initialValue` row is not among the rows) and when the
  * search changes, the first row becomes active.
@@ -124,10 +124,10 @@ export function useListNavigation(rows: readonly ListRow[], opts: ListNavigation
       if (target === undefined) return
       e.preventDefault()
       // Out of range (an empty list) keeps the active row, but is still the user's move.
-      setActiveValue(target >= 0 && target <= last ? o.valueOf(list[target]) : current)
+      setActiveValue(list[target] ? o.valueOf(list[target]) : current)
     },
     [setActiveValue],
   )
 
-  return { activeValue, activeIndex, moved, setActiveValue, onKeyDown }
+  return { activeValue, activeIndex, setActiveValue, onKeyDown }
 }

@@ -8,7 +8,7 @@
  * through styling-hook attributes other than that one.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, fireEvent, cleanup, within, act } from '@testing-library/react'
+import { render, screen, fireEvent, cleanup, within, act, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { ModelSelector, SYSTEM_DEFAULT_VALUE } from './model-selector'
@@ -1173,6 +1173,54 @@ describe('opening before the models arrive (0.7.0)', () => {
     setSearch('')
     rerender(<ModelSelector models={MODELS} value="m5" onChange={onChange} />)
     expectActive(SYSTEM_DEFAULT_VALUE)
+  })
+
+  it('managed mode: opened while the fetch is pending, the value row becomes active and scrolled', async () => {
+    mockLayout()
+    let respond!: () => void
+    const pending = new Promise<void>((r) => (respond = r))
+    const fetcher = vi.fn(async () => {
+      await pending
+      return new Response(JSON.stringify({ data: manyModels(3000) }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    })
+    const user = userEvent.setup()
+    render(
+      <ModelSelector
+        baseUrl="https://api.example.com/v1"
+        fetcher={fetcher}
+        value="w2500"
+        onChange={vi.fn()}
+      />,
+    )
+    await user.click(screen.getByRole('combobox'))
+    await screen.findByRole('listbox')
+    // Opened before the models arrive: no model rows yet.
+    expect(rowValues()).not.toContain('w2500')
+    await act(async () => {
+      respond()
+      await pending
+    })
+    await waitFor(() => expectActive('w2500'))
+    expect(getListbox().scrollTop).toBeGreaterThan(2400 * 31)
+    expect(rowValues()).not.toContain('w0001')
+    fireEvent.keyDown(getInput(), { key: 'ArrowDown' })
+    expectActive('w2501')
+  }, 30_000)
+
+  it('hover before arrival on the already-active system row is not a move; hover on another row after is', async () => {
+    const { rerender, onChange } = await openSelector({ models: [], value: 'm5' })
+    // The system row is already active, so hovering it changes nothing.
+    fireEvent.pointerMove(row(SYSTEM_DEFAULT_VALUE))
+    rerender(<ModelSelector models={MODELS} value="m5" onChange={onChange} />)
+    expectActive('m5')
+    // Hovering a different row is a move: a new value no longer takes the highlight.
+    fireEvent.pointerMove(row('m2'))
+    expectActive('m2')
+    rerender(<ModelSelector models={MODELS} value="m8" onChange={onChange} />)
+    expectActive('m2')
   })
 
   it('the host changes value while open, with no move yet: re-targets', async () => {

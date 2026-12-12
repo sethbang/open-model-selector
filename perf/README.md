@@ -48,7 +48,10 @@ the system row active, Tab must leave the list. `star-keys` (mounted without `on
 a favourite moves its row) tabs to a highlighted row's star and presses Enter: focus follows the
 star into Favorites and it is the only `tabindex="0"` star; ArrowDown then returns focus to the
 search input and moves the highlight. `sort-tab` highlights the last row, changes the sort with the
-keyboard, then tabs: the active row's star must have focus with its row inside the listbox.
+keyboard, then tabs: the active row's star must have focus with its row inside the listbox (setup
+asserts the row is out of view before Tab). `star-click` clips a row at the listbox's bottom edge,
+hovers the visible top of its star and clicks it: the model must be favourited, with the popover
+open and nothing selected (a scroll on that focus would move the star from under the pointer).
 
 CI runs Chromium after the perf guard (`.github/workflows/perf.yml`). WebKit and Firefox are run by
 hand before each release (`npx playwright install webkit firefox`, then the command with

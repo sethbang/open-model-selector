@@ -127,6 +127,8 @@ export function ModelList({
   children,
 }: ModelListProps) {
   const listRef = React.useRef<HTMLDivElement>(null)
+  /** A pointer press is in progress inside the list (its focus is not keyboard focus). */
+  const byPointer = React.useRef(false)
   const idOf = (row: ListRow) => rowOptionId(id, optionIndexes, row)
   // By option id: a model's id can equal the system row's value.
   const indexOf = (optionId?: string) => rows.findIndex((r) => idOf(r) === optionId)
@@ -295,13 +297,23 @@ export function ModelList({
       data-oms-list=""
       data-oms-count={rows.length - +hasSystem}
       onKeyDown={listKeys}
-      // Focus on the active row's star (the Tab stop) scrolls its row into view
-      // through the window, which re-applies the scroll as rows are measured; the
-      // browser's own focus scroll alone can leave a far row out of view once the
-      // estimated heights above it change.
+      // Keyboard focus on the active row's star (the Tab stop) scrolls its row
+      // into view through the window, which re-applies the scroll as rows are
+      // measured; the browser's own focus scroll alone can leave a far row out of
+      // view once the estimated heights above it change. Focus from a pointer
+      // press never scrolls: the press would end off the star, and its click
+      // would select the row.
+      onPointerDown={() => (byPointer.current = true)}
+      onPointerUp={() => (byPointer.current = false)}
+      onPointerCancel={() => (byPointer.current = false)}
       onFocus={(e) => {
-        if (activeIndex >= 0 && indexOf(e.target.closest('[role="option"]')?.id) === activeIndex)
+        if (
+          !byPointer.current &&
+          activeIndex >= 0 &&
+          indexOf(e.target.closest('[role="option"]')?.id) === activeIndex
+        )
           win.scrollToIndex(activeIndex)
+        byPointer.current = false
       }}
       onScroll={win.onScroll}
     >

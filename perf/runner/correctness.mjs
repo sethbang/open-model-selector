@@ -36,7 +36,10 @@
 //    ArrowDown then returns focus to the search input and moves the active row;
 //  - sort-tab: sort newest first, Home, ArrowDown x3, sort back to name order
 //    (the active row stays and moves far below; the list does not scroll; the
-//    row must be out of view), then Tab: the active row's star, its row in view.
+//    row must be out of view), then Tab: the active row's star, its row in view;
+//  - star-click: a row clipped at the bottom edge, the pointer on the visible
+//    top of its star, a mouse click: the model is favourited, the popover stays
+//    open and nothing is selected (focus from a click must not scroll the list).
 //
 // Exits non-zero on any failure and prints a table. CI runs Chromium (perf.yml);
 // WebKit and Firefox are run by hand before each release (perf/README.md).
@@ -474,11 +477,65 @@ async function runTabCase(browser, baseUrl, scenario, tabKey) {
       baseUrl,
       TAB_N,
       undefined,
-      scenario === 'star-keys' ? { onToggleFavorite: undefined } : {},
+      scenario === 'star-keys' || scenario === 'star-click' ? { onToggleFavorite: undefined } : {},
     )
     const { page, expected } = opened
 
-    if (scenario === 'star-keys') {
+    if (scenario === 'star-click') {
+      // A row clipped at the listbox's bottom edge with only the top of its
+      // star showing: the pointer moves onto the star (the row becomes active)
+      // and clicks it. A scroll between mousedown and mouseup would move the
+      // star from under the pointer, and the click would land on the option.
+      const spot = await page.evaluate(() => {
+        const list = document.querySelector('[role="listbox"][data-oms-list]')
+        const lr = list.getBoundingClientRect()
+        const bottom = lr.top + list.clientTop + list.clientHeight
+        // The first mounted row whose star is below the edge (in the overscan).
+        const option = [...list.querySelectorAll('[role="option"][data-oms-item]')].find(
+          (o) => (o.querySelector('.oms-star-btn')?.getBoundingClientRect().top ?? 0) > bottom,
+        )
+        const star = option.querySelector('.oms-star-btn')
+        // Show only the top 4px of the star.
+        list.scrollTop += star.getBoundingClientRect().top + 4 - bottom
+        const r = star.getBoundingClientRect()
+        const or = option.getBoundingClientRect()
+        return {
+          value: option.getAttribute('data-oms-value'),
+          x: r.left + r.width / 2,
+          y: r.top + 2,
+          clipped: or.bottom > bottom + 0.5 && r.top < bottom && r.bottom > bottom,
+        }
+      })
+      await settle(page)
+      if (!spot.clipped) failures.setup.push(`row ${spot.value} is not clipped at the bottom edge`)
+      await page.mouse.move(spot.x, spot.y)
+      await settle(page)
+      const before = await page.evaluate(pageActiveState)
+      if (before.value !== spot.value) {
+        failures.setup.push(`hover: active ${before.value}, expected ${spot.value}`)
+      }
+      const under = await page.evaluate(
+        ({ x, y }) => !!document.elementFromPoint(x, y)?.closest('.oms-star-btn'),
+        spot,
+      )
+      if (!under) failures.setup.push('the pointer is not over the star before the click')
+      await page.mouse.click(spot.x, spot.y)
+      await settle(page)
+      const after = await page.evaluate((value) => {
+        const fav = document.querySelector('[role="group"][aria-label="Favorites"]')
+        return {
+          open: !!document.querySelector('[role="listbox"][data-oms-list]'),
+          favourited: !!fav?.querySelector(
+            `[role="option"][data-oms-value="${window.CSS.escape(value)}"]`,
+          ),
+          // The harness's onChange records the selected id on #root.
+          lastChange: document.getElementById('root')?.dataset.lastChange ?? null,
+        }
+      }, spot.value)
+      if (!after.open) failures.tab.push('the click closed the popover')
+      if (after.lastChange) failures.tab.push(`the click selected ${after.lastChange}`)
+      if (!after.favourited) failures.tab.push(`${spot.value} is not in Favorites after the click`)
+    } else if (scenario === 'star-keys') {
       // ArrowDown to a model row, Tab to its star, Enter favourites it.
       await page.focus('input[role="combobox"]')
       await page.keyboard.press('Home')
@@ -716,7 +773,13 @@ try {
   }
   if (args.ns.includes(TAB_N)) {
     const tabKey = args.browser === 'webkit' ? 'Alt+Tab' : 'Tab'
-    for (const scenario of ['tab-entry', 'tab-entry-wheel', 'star-keys', 'sort-tab']) {
+    for (const scenario of [
+      'tab-entry',
+      'tab-entry-wheel',
+      'star-keys',
+      'sort-tab',
+      'star-click',
+    ]) {
       results.push(await runTabCase(browser, baseUrl, scenario, tabKey))
     }
   }

@@ -553,7 +553,7 @@ describe('ModelItem', () => {
   describe('star button keyboard interaction', () => {
     it('the unfavourited star has no inline opacity', () => {
       renderModelItem({ ...defaultProps, model: { ...textModel, is_favorite: false } })
-      const icon = screen.getByLabelText('Add to favorites').querySelector('svg')
+      const icon = screen.getByLabelText(`Add ${textModel.name} to favorites`).querySelector('svg')
       expect(icon).not.toBeNull()
       expect(icon).toHaveClass('oms-muted')
       expect(icon!.style.opacity).toBe('')
@@ -569,7 +569,7 @@ describe('ModelItem', () => {
         onToggleFavorite,
       })
 
-      const starBtn = screen.getByLabelText('Add to favorites')
+      const starBtn = screen.getByLabelText(`Add ${textModel.name} to favorites`)
       await user.click(starBtn)
       expect(onToggleFavorite).toHaveBeenCalledWith('text-model')
     })
@@ -583,7 +583,7 @@ describe('ModelItem', () => {
         onToggleFavorite,
       })
 
-      const starBtn = screen.getByLabelText('Add to favorites')
+      const starBtn = screen.getByLabelText(`Add ${textModel.name} to favorites`)
       // Focus the button and press Enter
       starBtn.focus()
       await user.keyboard('{Enter}')
@@ -602,7 +602,7 @@ describe('ModelItem', () => {
         onToggleFavorite,
       })
 
-      const starBtn = screen.getByLabelText('Add to favorites')
+      const starBtn = screen.getByLabelText(`Add ${textModel.name} to favorites`)
       starBtn.focus()
       await user.keyboard(' ')
       // Space on a button triggers click in browsers, so onToggleFavorite
@@ -611,10 +611,17 @@ describe('ModelItem', () => {
       expect(defaultProps.onSelect).not.toHaveBeenCalled()
     })
 
-    it('renders "Remove from favorites" aria-label when model is favorited', () => {
+    it('names the model in the star label: "Remove <name> from favorites" when favorited', () => {
       const favModel = { ...textModel, is_favorite: true }
       renderModelItem({ ...defaultProps, model: favModel })
-      expect(screen.getByLabelText('Remove from favorites')).toBeInTheDocument()
+      expect(screen.getByRole('button')).toHaveAccessibleName(
+        `Remove ${textModel.name} from favorites`,
+      )
+    })
+
+    it('names the model in the star label: "Add <name> to favorites" when not favorited', () => {
+      renderModelItem({ ...defaultProps, model: { ...textModel, is_favorite: false } })
+      expect(screen.getByRole('button')).toHaveAccessibleName(`Add ${textModel.name} to favorites`)
     })
   })
 })

@@ -341,7 +341,7 @@ describe('ModelSelector', () => {
 
       // Find the star buttons for adding to favorites
       // Models are sorted alphabetically: Claude 3 Opus, GPT-4, Llama 3 70B
-      const starButtons = screen.getAllByLabelText('Add to favorites')
+      const starButtons = screen.getAllByLabelText(/^Add .+ to favorites$/)
       expect(starButtons.length).toBeGreaterThan(0)
 
       // Click the first star button (Claude 3 Opus, first alphabetically)
@@ -369,7 +369,7 @@ describe('ModelSelector', () => {
       await user.click(screen.getByRole('combobox'))
 
       // Models sorted alphabetically: Claude 3 Opus is first
-      const starButtons = screen.getAllByLabelText('Add to favorites')
+      const starButtons = screen.getAllByLabelText(/^Add .+ to favorites$/)
       await user.click(starButtons[0])
 
       expect(onToggleFavorite).toHaveBeenCalledWith('claude-3-opus')
@@ -565,8 +565,16 @@ describe('ModelSelector', () => {
 
       await user.click(screen.getByRole('combobox'))
 
-      expect(screen.getByLabelText('Remove from favorites')).toBeInTheDocument()
-      expect(screen.getAllByLabelText('Add to favorites').length).toBeGreaterThan(0)
+      // Each star names its model.
+      expect(
+        screen.getByRole('button', { name: 'Remove GPT-4 from favorites' }),
+      ).toBeInTheDocument()
+      expect(
+        screen.getByRole('button', { name: 'Add Claude 3 Opus to favorites' }),
+      ).toBeInTheDocument()
+      expect(
+        screen.getByRole('button', { name: 'Add Llama 3 70B to favorites' }),
+      ).toBeInTheDocument()
     })
   })
 
@@ -809,7 +817,7 @@ describe('ModelSelector', () => {
       render(<ModelSelector models={mockModels} onChange={onChange} />)
 
       await user.click(screen.getByRole('combobox'))
-      const favButtons = await screen.findAllByRole('button', { name: /Add to favorites/ })
+      const favButtons = await screen.findAllByRole('button', { name: /^Add .+ to favorites$/ })
       await user.click(favButtons[1]) // toggle Claude 3 Opus into favorites
       await user.click(screen.getAllByText('Claude 3 Opus')[0])
 
@@ -901,7 +909,7 @@ describe('ModelSelector', () => {
       const before = idsByValue()
       const options = screen.getAllByRole('option')
       const last = options[options.length - 1]
-      await user.click(within(last).getByRole('button', { name: 'Add to favorites' }))
+      await user.click(within(last).getByRole('button', { name: /^Add .+ to favorites$/ }))
       expect(screen.getByRole('group', { name: 'Favorites' })).toBeInTheDocument()
       expect(idsByValue()).toEqual(before)
       await user.click(screen.getByRole('button', { name: 'Sort: name (A–Z)' }))

@@ -26,6 +26,9 @@ vi.mock('./model-tooltip', async (importOriginal) => {
   }
 })
 
+/** A favourite row's star, by its label (it names the model). */
+const REMOVE_STAR = /^Remove .+ from favorites$/
+
 // --- Fixtures ---
 
 function textModel(id: string, name: string, extra: Partial<TextModel> = {}): TextModel {
@@ -168,7 +171,7 @@ describe('ModelSelector characterization', () => {
       const alphaRow = screen
         .getAllByRole('option')
         .find((o) => o.getAttribute('data-value') === 'm-alpha')!
-      await user.click(within(alphaRow).getByRole('button', { name: 'Remove from favorites' }))
+      await user.click(within(alphaRow).getByRole('button', { name: REMOVE_STAR }))
 
       expect(JSON.parse(localStorage.getItem('open-model-selector-favorites')!)).toEqual([
         'm-bravo',
@@ -183,17 +186,15 @@ describe('ModelSelector characterization', () => {
         <ModelSelector models={FIVE_MODELS} storageKey="fav-a" onChange={vi.fn()} />,
       )
       await open(user)
-      expect(screen.getAllByRole('button', { name: 'Remove from favorites' })).toHaveLength(1)
+      expect(screen.getAllByRole('button', { name: REMOVE_STAR })).toHaveLength(1)
       const favRow = () =>
-        screen
-          .getAllByRole('option')
-          .find((o) => within(o).queryByLabelText('Remove from favorites'))
+        screen.getAllByRole('option').find((o) => within(o).queryByLabelText(REMOVE_STAR))
       expect(favRow()?.getAttribute('data-value')).toBe('m-alpha')
 
       rerender(<ModelSelector models={FIVE_MODELS} storageKey="fav-b" onChange={vi.fn()} />)
 
       await waitFor(() => expect(favRow()?.getAttribute('data-value')).toBe('m-echo'))
-      expect(screen.getAllByRole('button', { name: 'Remove from favorites' })).toHaveLength(1)
+      expect(screen.getAllByRole('button', { name: REMOVE_STAR })).toHaveLength(1)
     })
   })
 

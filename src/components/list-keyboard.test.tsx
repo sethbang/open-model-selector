@@ -75,6 +75,10 @@ const ROWS_M1 = ['m10', 'm1', 'm11', 'm12']
 // --- Helpers ---
 
 const getInput = () => screen.getByRole('combobox', { name: 'Search models' })
+
+/** A row's star, by its label (it names the model). */
+const ADD_STAR = /^Add .+ to favorites$/
+const REMOVE_STAR = /^Remove .+ from favorites$/
 const getListbox = () => screen.getByRole('listbox')
 const options = () => [...getListbox().querySelectorAll<HTMLElement>('[role="option"]')]
 const rowValues = () => options().map((o) => o.getAttribute('data-value')!)
@@ -342,13 +346,11 @@ describe('list keyboard, pointer and ARIA (0.5.0)', () => {
       const { user, onChange } = await openSelector()
       if (search) setSearch(search)
       const target = rowValues()[rowValues().length - 1]
-      await user.click(within(row(target)).getByRole('button', { name: 'Add to favorites' }))
+      await user.click(within(row(target)).getByRole('button', { name: ADD_STAR }))
       expect(onChange).not.toHaveBeenCalled()
       expect(getListbox()).toBeInTheDocument()
       expect(JSON.parse(localStorage.getItem('open-model-selector-favorites')!)).toContain(target)
-      expect(
-        within(row(target)).getByRole('button', { name: 'Remove from favorites' }),
-      ).toBeTruthy()
+      expect(within(row(target)).getByRole('button', { name: REMOVE_STAR })).toBeTruthy()
     })
   })
 
@@ -378,13 +380,13 @@ describe('list keyboard, pointer and ARIA (0.5.0)', () => {
 
     it('(b) a star toggle on the active row keeps it active; focus moves to its star in Favorites', async () => {
       const { user } = await openWithFourthActive()
-      await user.click(within(row(ACTIVE)).getByRole('button', { name: 'Add to favorites' }))
+      await user.click(within(row(ACTIVE)).getByRole('button', { name: ADD_STAR }))
       // The row moved to Favorites, so it remounted under a new element.
       expect(groupsOfRows()[1]).toEqual([ACTIVE, 'm3', 'm10'])
       // The model still exists, so it stays active and aria-activedescendant names it.
       expectActive(ACTIVE)
       expect(document.activeElement).toBe(
-        within(row(ACTIVE)).getByRole('button', { name: 'Remove from favorites' }),
+        within(row(ACTIVE)).getByRole('button', { name: REMOVE_STAR }),
       )
     })
 
@@ -444,7 +446,7 @@ describe('list keyboard, pointer and ARIA (0.5.0)', () => {
     async function focusStar() {
       const utils = await openSelector()
       activateIndex(3)
-      const star = within(row('m1')).getByRole('button', { name: 'Add to favorites' })
+      const star = within(row('m1')).getByRole('button', { name: ADD_STAR })
       star.focus()
       expect(star).toHaveFocus()
       return { ...utils, star }
@@ -475,7 +477,7 @@ describe('list keyboard, pointer and ARIA (0.5.0)', () => {
       // m1 moved to Favorites: its row remounted, and focus follows to its new star.
       expect(groupsOfRows()[1]).toEqual(['m1', 'm3', 'm10'])
       expect(document.activeElement).toBe(
-        within(row('m1')).getByRole('button', { name: 'Remove from favorites' }),
+        within(row('m1')).getByRole('button', { name: REMOVE_STAR }),
       )
       // As in case (b): the row stays active and is named.
       expectActive('m1')
@@ -732,7 +734,7 @@ describe('windowed list (0.6.0)', () => {
     const user = userEvent.setup()
     render(<Host />)
     await user.click(screen.getByRole('combobox'))
-    within(row('m1')).getByRole('button', { name: 'Add to favorites' }).focus()
+    within(row('m1')).getByRole('button', { name: ADD_STAR }).focus()
     await user.keyboard('{Enter}')
     expect(rowValues()).not.toContain('m1')
     expect(getListbox()).toBeInTheDocument()
@@ -743,7 +745,7 @@ describe('windowed list (0.6.0)', () => {
     const { user } = await openSelector({ models: manyModels(3000) })
     for (let i = 0; i < 500; i++) fireEvent.keyDown(getInput(), { key: 'ArrowDown' })
     // Not the active row: only its focus keeps it mounted once it moves.
-    const star = within(row('w0501')).getByRole('button', { name: 'Add to favorites' })
+    const star = within(row('w0501')).getByRole('button', { name: ADD_STAR })
     star.focus()
     await user.keyboard('{Enter}')
     // w0501 moved to Favorites, far above the window, and its star has focus there.
@@ -753,7 +755,7 @@ describe('windowed list (0.6.0)', () => {
     ).toEqual(['w0501'])
     expect(rowValues()).not.toContain('w0002')
     expect(document.activeElement).toBe(
-      within(row('w0501')).getByRole('button', { name: 'Remove from favorites' }),
+      within(row('w0501')).getByRole('button', { name: REMOVE_STAR }),
     )
     expectActive('w0500')
   }, 30_000)

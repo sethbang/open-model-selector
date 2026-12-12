@@ -249,7 +249,11 @@ export const ModelItem = React.memo(function ModelItem({
 
         <button
           type="button"
-          aria-label={model.is_favorite ? 'Remove from favorites' : 'Add to favorites'}
+          aria-label={
+            model.is_favorite
+              ? `Remove ${model.name} from favorites`
+              : `Add ${model.name} to favorites`
+          }
           className="oms-star-btn"
           onKeyDown={(e) => {
             if (e.key === 'Enter' || e.key === ' ') {

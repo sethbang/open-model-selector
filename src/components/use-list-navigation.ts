@@ -75,7 +75,7 @@ export function useListNavigation(rows: readonly ListRow[], opts: ListNavigation
   const onKeyDown = React.useCallback(
     (e: React.KeyboardEvent<HTMLElement>) => {
       if (e.defaultPrevented || e.nativeEvent.isComposing || e.keyCode === 229) return
-      const { rows: list, activeIndex: index, opts: o } = latest.current
+      const { rows: list, activeIndex: index, activeValue: current, opts: o } = latest.current
       const last = list.length - 1
       const step = (delta: number) => Math.min(Math.max(index + delta, 0), last)
 
@@ -123,7 +123,8 @@ export function useListNavigation(rows: readonly ListRow[], opts: ListNavigation
       }
       if (target === undefined) return
       e.preventDefault()
-      if (target >= 0 && target <= last) setActiveValue(o.valueOf(list[target]))
+      // Out of range (an empty list) keeps the active row, but is still the user's move.
+      setActiveValue(target >= 0 && target <= last ? o.valueOf(list[target]) : current)
     },
     [setActiveValue],
   )

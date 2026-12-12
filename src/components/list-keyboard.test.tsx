@@ -1152,6 +1152,21 @@ describe('opening before the models arrive (0.7.0)', () => {
     expectActive(SYSTEM_DEFAULT_VALUE)
   })
 
+  it('a user move on an empty list before arrival wins', async () => {
+    const { rerender, onChange } = await openSelector({
+      models: [],
+      value: 'm5',
+      showSystemDefault: false,
+    })
+    // No rows at all: the key moves nothing, but it is still the user's move.
+    fireEvent.keyDown(getInput(), { key: 'ArrowDown' })
+    rerender(
+      <ModelSelector models={MODELS} value="m5" showSystemDefault={false} onChange={onChange} />,
+    )
+    expect(activeValue()).not.toBe('m5')
+    expectActive(rowValues()[0])
+  })
+
   it('a search before arrival wins', async () => {
     const { rerender, onChange } = await openSelector({ models: [], value: 'm5' })
     setSearch('x')

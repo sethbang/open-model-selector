@@ -528,16 +528,6 @@ export function ModelTooltip({ model, deprecatedPast, children }: ModelTooltipPr
     closeTimer.current = setTimeout(() => setVisible(false), 100)
   }, [])
 
-  const handleKeyDown = useCallback(
-    (e: React.KeyboardEvent) => {
-      if (e.key === 'Escape' && visible) {
-        clearTimeout(openTimer.current)
-        setVisible(false)
-      }
-    },
-    [visible],
-  )
-
   // Position the tooltip to the right of the trigger, inside `clippingBounds`.
   // Everything is computed in viewport coordinates. Inside an ancestor with a
   // transform (or filter, contain, ...) `position: fixed` is relative to that
@@ -605,18 +595,14 @@ export function ModelTooltip({ model, deprecatedPast, children }: ModelTooltipPr
   return (
     <>
       {/*
-        Tooltip trigger wrapper. The events are passive hover/focus tooltip
-        reveal/dismiss handlers with no activation semantics; the inner child
-        is the actual focusable/clickable element (cmdk item).
+        Tooltip trigger wrapper. The events are passive hover reveal/dismiss
+        handlers with no activation semantics. Nothing inside it takes focus
+        in the selector (focus stays on the search input).
       */}
-      {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions */}
       <div
         ref={triggerRef}
         onPointerEnter={show}
         onPointerLeave={hide}
-        onFocus={show}
-        onBlur={hide}
-        onKeyDown={handleKeyDown}
         aria-describedby={visible ? tooltipId : undefined}
         className="oms-tooltip-trigger"
       >

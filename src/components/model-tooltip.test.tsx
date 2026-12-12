@@ -1094,36 +1094,6 @@ describe('ModelTooltip', () => {
       expect(trigger.getAttribute('aria-describedby')).toBeNull()
     })
 
-    it('shows tooltip on focus and hides on blur', async () => {
-      render(
-        <ModelTooltip model={textModel} deprecatedPast={false}>
-          <button data-testid="tooltip-trigger">focusable trigger</button>
-        </ModelTooltip>,
-      )
-
-      const button = screen.getByTestId('tooltip-trigger')
-
-      // Focus the button — React's onFocus (focusin) should bubble to the trigger wrapper
-      act(() => {
-        button.focus()
-      })
-      act(() => {
-        vi.advanceTimersByTime(250)
-      })
-
-      expect(screen.getByText(textModel.name)).toBeVisible()
-
-      // Blur the button
-      act(() => {
-        button.blur()
-      })
-      act(() => {
-        vi.advanceTimersByTime(150)
-      })
-
-      expect(screen.queryByText(textModel.name)).not.toBeInTheDocument()
-    })
-
     it('hides tooltip when an ancestor scrolls (W-8)', async () => {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
       render(
@@ -1140,31 +1110,6 @@ describe('ModelTooltip', () => {
         const scrollEvent = new Event('scroll', { bubbles: false })
         document.dispatchEvent(scrollEvent)
       })
-
-      expect(screen.queryByText(textModel.name)).not.toBeInTheDocument()
-    })
-
-    it('hides tooltip on Escape key', async () => {
-      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
-      render(
-        <ModelTooltip model={textModel} deprecatedPast={false}>
-          <button data-testid="tooltip-trigger">focusable trigger</button>
-        </ModelTooltip>,
-      )
-
-      const button = screen.getByTestId('tooltip-trigger')
-
-      // Show via focus
-      act(() => {
-        button.focus()
-      })
-      act(() => {
-        vi.advanceTimersByTime(250)
-      })
-      expect(screen.getByText(textModel.name)).toBeVisible()
-
-      // Press Escape
-      await user.keyboard('{Escape}')
 
       expect(screen.queryByText(textModel.name)).not.toBeInTheDocument()
     })

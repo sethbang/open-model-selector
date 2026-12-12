@@ -1118,3 +1118,63 @@ describe('windowed list (0.6.0)', () => {
     }
   }, 30_000)
 })
+
+describe('opening before the models arrive (0.7.0)', () => {
+  beforeEach(() => {
+    localStorage.clear()
+  })
+  afterEach(() => {
+    cleanup()
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+    localStorage.clear()
+  })
+
+  it('opened before models arrive, the chosen model becomes active and scrolled when they arrive', async () => {
+    mockLayout()
+    const { rerender, onChange } = await openSelector({ models: [], value: 'w2500' })
+    expectActive(SYSTEM_DEFAULT_VALUE)
+    rerender(<ModelSelector models={manyModels(3000)} value="w2500" onChange={onChange} />)
+    expectActive('w2500')
+    // Scrolled to it: the window moved there, so the top rows are not mounted.
+    expect(getListbox().scrollTop).toBeGreaterThan(2400 * 31)
+    expect(rowValues()).not.toContain('w0001')
+    fireEvent.keyDown(getInput(), { key: 'ArrowDown' })
+    expectActive('w2501')
+  }, 30_000)
+
+  it('a user move before arrival wins', async () => {
+    const { rerender, onChange } = await openSelector({ models: [], value: 'm5' })
+    // The only row is the system row: ArrowDown keeps it, but it is the user's move.
+    fireEvent.keyDown(getInput(), { key: 'ArrowDown' })
+    rerender(<ModelSelector models={MODELS} value="m5" onChange={onChange} />)
+    expect(activeValue()).not.toBe('m5')
+    expectActive(SYSTEM_DEFAULT_VALUE)
+  })
+
+  it('a search before arrival wins', async () => {
+    const { rerender, onChange } = await openSelector({ models: [], value: 'm5' })
+    setSearch('x')
+    setSearch('')
+    rerender(<ModelSelector models={MODELS} value="m5" onChange={onChange} />)
+    expectActive(SYSTEM_DEFAULT_VALUE)
+  })
+
+  it('the host changes value while open, with no move yet: re-targets', async () => {
+    mockLayout()
+    const models = manyModels(3000)
+    const { rerender, onChange } = await openSelector({ models, value: 'w0005' })
+    expectActive('w0005')
+    rerender(<ModelSelector models={models} value="w2500" onChange={onChange} />)
+    expectActive('w2500')
+    expect(getListbox().scrollTop).toBeGreaterThan(2400 * 31)
+  }, 30_000)
+
+  it('the host changes value after a move: no jump', async () => {
+    const { rerender, onChange } = await openSelector({ value: 'm5' })
+    fireEvent.keyDown(getInput(), { key: 'ArrowDown' })
+    expectActive('m6')
+    rerender(<ModelSelector models={MODELS} value="m8" onChange={onChange} />)
+    expectActive('m6')
+  })
+})

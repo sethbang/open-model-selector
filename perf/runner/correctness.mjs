@@ -41,6 +41,11 @@
 //    top of its star, a mouse click: the model is favourited, the popover stays
 //    open and nothing is selected (focus from a click must not scroll the list).
 //
+// At n = 3000, open-while-loading (MIGRATION.md#open-on-value): mounted with
+// `models=[]` and `value` on row 2000, opened at once (only the system row is
+// there, and it is active), then the models arrive 500 ms after the mount. That
+// row is active, fully inside the listbox and named by `aria-activedescendant`.
+//
 // Exits non-zero on any failure and prints a table. CI runs Chromium (perf.yml);
 // WebKit and Firefox are run by hand before each release (perf/README.md).
 import { existsSync, readFileSync } from 'node:fs'
@@ -731,6 +736,68 @@ async function runTabCase(browser, baseUrl, scenario, tabKey) {
   return { n: TAB_N, scenario, failures }
 }
 
+// ---- Open while the models load (n = 3000) ---------------------------------------
+
+const LOADING_N = 3000
+const LOADING_ROW = 2000
+const LOADING_DELAY_MS = 500
+
+async function runLoadingCase(browser, baseUrl) {
+  const failures = { setup: [], value: [] }
+  let opened
+  try {
+    // A first mount only to learn the row order and pick the value.
+    opened = await openList(browser, baseUrl, LOADING_N)
+    const { page, expected } = opened
+    const value = expected[LOADING_ROW]
+    await page.keyboard.press('Escape')
+    await page.evaluate(
+      ([n, value, delayMs]) =>
+        window.__perf.mount({ n, variant: 'full', props: { value }, delayMs }),
+      [LOADING_N, value, LOADING_DELAY_MS],
+    )
+    await page.click('button[role="combobox"]')
+    await page.waitForSelector('[role="listbox"][data-oms-list] [role="option"]')
+    // Opened before the models arrive: no model rows yet, the system row active.
+    // A late click would make this a plain open on a value; fail instead.
+    const before = await page.evaluate(() => ({
+      count: document
+        .querySelector('[role="listbox"][data-oms-list]')
+        ?.getAttribute('data-oms-count'),
+      active: document
+        .getElementById(
+          document.querySelector('input[role="combobox"]')?.getAttribute('aria-activedescendant') ??
+            '',
+        )
+        ?.getAttribute('data-oms-value'),
+    }))
+    if (before.count !== '0' || before.active !== SYSTEM_VALUE) {
+      failures.setup.push(
+        `before the models arrive: data-oms-count ${before.count}, active ${before.active}`,
+      )
+    }
+    await page.waitForFunction(
+      (n) =>
+        document
+          .querySelector('[role="listbox"][data-oms-list]')
+          ?.getAttribute('data-oms-count') === String(n),
+      LOADING_N,
+      { timeout: LOADING_DELAY_MS + 5000 },
+    )
+    await settle(page)
+    failures.value = verdict(
+      await page.evaluate(pageSettledActive, [TOLERANCE, SETTLE_TIMEOUT_MS]),
+      value,
+    )
+  } catch (e) {
+    failures.setup.push(`threw: ${e.message}`)
+  } finally {
+    await opened?.context.close()
+  }
+  if (opened?.errors.length) failures.setup.push(`page error: ${opened.errors[0]}`)
+  return { n: LOADING_N, scenario: 'open-while-loading', failures }
+}
+
 // ---- Report -----------------------------------------------------------------
 
 const cell = (problems) => (!problems ? '-' : problems.length ? 'FAIL' : 'PASS')
@@ -783,6 +850,7 @@ try {
       results.push(await runTabCase(browser, baseUrl, scenario, tabKey))
     }
   }
+  if (args.ns.includes(LOADING_N)) results.push(await runLoadingCase(browser, baseUrl))
 } finally {
   await browser?.close()
   server.close()

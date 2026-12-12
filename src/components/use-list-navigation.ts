@@ -10,10 +10,19 @@ export const groupOf = (row: ListRow): string => (row.kind === 'system' ? 'syste
 
 interface ListNavigationOptions {
   search: string
-  /** The row value to start on (the current selection); the first row when absent or not found. */
+  /**
+   * The row value to land on (the current selection) until the user moves: the
+   * row becomes active whenever it is among the rows, so a value whose row
+   * arrives (or changes) after opening still lands. The first row when absent or not found.
+   */
   initialValue?: string
   valueOf(row: ListRow): string
   onSelect(row: ListRow): void
+  /**
+   * Called during render when the `initialValue` row becomes active after the
+   * first render, so it may only update the calling component's own state.
+   */
+  onLand?(): void
 }
 
 /**
@@ -23,38 +32,44 @@ interface ListNavigationOptions {
  * composes.
  *
  * The active row is tracked by row key (`valueOf`), so it stays active while it exists
- * (sort, refetch, a favourite moving it between groups). On mount the
- * `initialValue` row is active. When the active row is gone (or the
- * `initialValue` row is not among the rows) and when the search changes, the
- * first row becomes active.
+ * (sort, refetch, a favourite moving it between groups). Until the user moves
+ * (a navigation key, `setActiveValue`, a search change; `moved`), the
+ * `initialValue` row is active whenever it is among the rows. When the active
+ * row is gone (or the `initialValue` row is not among the rows) and when the
+ * search changes, the first row becomes active.
  */
 export function useListNavigation(rows: readonly ListRow[], opts: ListNavigationOptions) {
   const { search, valueOf } = opts
-  const [state, setState] = React.useState<{ value: string | null; search: string }>({
-    value: opts.initialValue ?? null,
-    search,
-  })
+  const [state, setState] = React.useState<{
+    value: string | null
+    search: string
+    moved: boolean
+  }>({ value: opts.initialValue ?? null, search, moved: false })
 
-  let activeIndex = -1
-  if (state.search === search && state.value !== null) {
-    activeIndex = rows.findIndex((row) => valueOf(row) === state.value)
-  }
-  if (activeIndex === -1 && rows.length > 0) activeIndex = 0
+  const moved = state.moved || state.search !== search
+  // Row values are strings, so an absent value (undefined, null) finds no row.
+  const find = (value?: string | null) => rows.findIndex((row) => valueOf(row) === value)
+  let activeIndex = moved ? -1 : find(opts.initialValue)
+  if (activeIndex < 0 && state.search === search) activeIndex = find(state.value)
+  if (activeIndex < 0 && rows.length > 0) activeIndex = 0
   const activeValue = activeIndex >= 0 ? valueOf(rows[activeIndex]) : null
 
   // Commit an automatic re-activation, so a removed row that comes back later
-  // does not take the active row back. A render-phase update of this
-  // component's own state: React re-renders it before committing.
+  // does not take the active row back (only the `initialValue` row does, until
+  // the user moves). A render-phase update of this component's own state:
+  // React re-renders it before committing.
   if (state.value !== activeValue || state.search !== search) {
-    setState({ value: activeValue, search })
+    setState({ value: activeValue, search, moved })
+    if (!moved && activeValue === opts.initialValue) opts.onLand?.()
   }
 
-  const latest = React.useRef({ rows, activeIndex, activeValue, opts })
-  latest.current = { rows, activeIndex, activeValue, opts }
+  const latest = React.useRef({ rows, activeIndex, activeValue, moved, opts })
+  latest.current = { rows, activeIndex, activeValue, moved, opts }
 
+  // A user move, even onto the active row (ArrowDown on the last row).
   const setActiveValue = React.useCallback((value: string | null) => {
-    const { activeValue: current, opts: o } = latest.current
-    if (value !== current) setState({ value, search: o.search })
+    const { activeValue: current, moved: m, opts: o } = latest.current
+    if (value !== current || !m) setState({ value, search: o.search, moved: true })
   }, [])
 
   const onKeyDown = React.useCallback(
@@ -113,5 +128,5 @@ export function useListNavigation(rows: readonly ListRow[], opts: ListNavigation
     [setActiveValue],
   )
 
-  return { activeValue, activeIndex, setActiveValue, onKeyDown }
+  return { activeValue, activeIndex, moved, setActiveValue, onKeyDown }
 }

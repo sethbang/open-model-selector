@@ -21,12 +21,18 @@ export interface PerfSnapshot {
 }
 
 export interface PerfApi {
-  /** `data` picks the generated dataset: `full` (default) or `nodesc` (no descriptions). */
+  /**
+   * `data` picks the generated dataset: `full` (default) or `nodesc` (no descriptions).
+   * With `delayMs`, the selector mounts with `models=[]` and the parent passes the
+   * dataset `delayMs` later, as a consumer does while it loads them; `catalog()`
+   * is empty until then. The promise resolves without waiting for that.
+   */
   mount(opts: {
     n: number
     variant: Variant
     data?: DataVariant
     props?: Partial<ModelSelectorProps>
+    delayMs?: number
   }): Promise<void>
   /**
    * Re-render the parent with an unchanged `models` array. By default the
@@ -154,7 +160,7 @@ function countMatchingRows(): number {
 }
 
 const api: PerfApi = {
-  async mount({ n, variant, data = 'full', props = {} }) {
+  async mount({ n, variant, data = 'full', props = {}, delayMs }) {
     if (variant !== __PERF_VARIANT__) {
       throw new Error(
         `__perf.mount: page was built for variant "${__PERF_VARIANT__}", asked for "${variant}"`,
@@ -163,10 +169,22 @@ const api: PerfApi = {
     const models = await modelsFor(n, data)
     api.unmount()
     localStorage.clear()
-    mountSeq++
-    current = { models, props, storageKey: `oms-perf-${mountSeq}` }
+    const seq = ++mountSeq
+    current = {
+      models: delayMs === undefined ? models : [],
+      props,
+      storageKey: `oms-perf-${seq}`,
+    }
     root = createRoot(container)
     renderTree(freshCallbacks())
+    if (delayMs !== undefined) {
+      setTimeout(() => {
+        // A later mount (or an unmount) replaced this one: leave it alone.
+        if (seq !== mountSeq || !current) return
+        current = { ...current, models }
+        renderTree(freshCallbacks())
+      }, delayMs)
+    }
     await nextFrame()
   },
   rerender(opts = {}) {

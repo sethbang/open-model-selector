@@ -12,6 +12,10 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - **A row updates when a refetch changes any field it shows.** A row and its tooltip now update when a refetch changes any field of their model, such as capabilities or constraints, not only prices.
 - **A `system_default` model id no longer traps the arrow keys.** A model whose id is `system_default` no longer stops ArrowDown on the Use System Default row.
 
+### Performance
+
+- **Scrolling a long list re-estimates only rows it has not seen.** The list used to re-estimate every row's height on each scroll step; it now keeps the estimate per model object.
+
 ## [0.6.0] — 2026-12-12
 
 ### Fixed

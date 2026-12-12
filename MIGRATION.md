@@ -1541,7 +1541,7 @@ Check each match that presses a key or expects focus on the chip or on an item.
 - Each such key or search change hides the tooltip at once and restarts the 500 ms, so typing or fast arrowing never shows one between keystrokes. Opening the popover, with or without a `value`, shows none until a key.
 - While the tooltip shows for the keyboard, the highlighted option (the element the search input's `aria-activedescendant` names) has `aria-describedby` naming the tooltip's `id`. The tooltip keeps `role="tooltip"`, so screen readers read the prices, limits and description after the option's name. A tooltip opened by hover is linked from its trigger only, as in 0.6.x.
 - A pointer move or a wheel anywhere in the popover hands the list back to the pointer: the keyboard tooltip hides, and hover works as in 0.6.x, after 200 ms. A hover tooltip the pointer still rests on stays. A hover tooltip that a key hid does not come back until the pointer enters a row again.
-- One tooltip shows at a time. A tooltip shown for the keyboard hides a hover tooltip on another row.
+- One tooltip shows at a time. A tooltip shown for the keyboard hides a hover tooltip on another row, and no hover tooltip opens while it shows until the pointer moves.
 - One Escape closes the popover and the tooltip together. The list scrolling for any other reason than the key itself hides the tooltip, as it hides a hover tooltip.
 
 ### Am I affected?
@@ -1558,5 +1558,5 @@ Check each match in a test that also opens the selector and presses a key or typ
 
 1. Where a test expects no tooltip after keys or typing, check before 500 ms pass after the last one, or expect exactly one tooltip, for the highlighted row.
 2. Where a test reads `aria-describedby` on an option, expect it on the highlighted option while its tooltip shows after a key, and on no option otherwise.
-3. Where a test hovers a row after pressing keys, send a pointer move first, as a real pointer does. `userEvent.hover` does; `fireEvent.pointerEnter` or `fireEvent.mouseEnter` alone does not, and the keyboard's tooltip then stays next to the hover one.
+3. Where a test hovers a row after pressing keys, send a pointer move first, as a real pointer does. `userEvent.hover` does; `fireEvent.pointerEnter` or `fireEvent.mouseEnter` alone does not, and the keyboard's tooltip then stays while the hover one does not open.
 4. Where a test counts tooltips after hovering one row and then pressing keys, expect one: the highlighted row's.

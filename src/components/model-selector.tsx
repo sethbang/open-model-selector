@@ -318,11 +318,11 @@ function SearchPanel({
   // active row's tooltip): nonzero, and each move changes it, which restarts
   // the tooltip delay. A pointer move or a wheel in the panel takes it back
   // (0). The key's own scroll does not.
-  const [keyboardRequest, setKeyboardRequest] = React.useState(0)
-  const pointerTakeover = () => setKeyboardRequest(0)
+  const [keyboardOpen, setKeyboardOpen] = React.useState(0)
+  const pointerTakeover = () => setKeyboardOpen(0)
   const keyboardMove = () => {
     requestScroll()
-    setKeyboardRequest((n) => n + 1)
+    setKeyboardOpen((n) => n + 1)
   }
   const nav = useListNavigation(rows, {
     search,
@@ -389,7 +389,7 @@ function SearchPanel({
           onKeyDown={navKeys}
           inputRef={inputRef}
           scrollRequest={scrollRequest}
-          keyboardRequest={keyboardRequest}
+          keyboardOpen={keyboardOpen}
           value={value}
           pastIds={pastIds}
           onSelect={onSelect}

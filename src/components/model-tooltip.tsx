@@ -45,12 +45,36 @@ interface ModelTooltipProps {
 }
 
 /**
- * The setter of the tooltip the pointer is on, if any. A keyboard show hides
- * it first, so hover and keyboard never show two tooltips. Whatever hides a
- * holder releases the slot (its close timer, a keyboard show, a scroll,
- * unmount), so a hidden tooltip never keeps a claim.
+ * At most one tooltip is visible, by construction: `shown` is the setter of
+ * the one that may be, every show claims it first (hiding the previous
+ * holder), and every hide releases it. `keyed` is `shown` when the keyboard
+ * holds it: a hover cannot claim it then (the keyboard keeps the list until
+ * the pointer moves), and a pointer leave does not close it. `hovered` is the
+ * row whose trigger the pointer is on; when the pointer takes over, the
+ * keyboard's tooltip stays only on that row. Only triggers set it, and they
+ * stay mounted under the pointer, so it never names a hidden tooltip's
+ * content.
  */
-let shown: ((v: boolean) => void) | undefined
+let shown: Setter
+let keyed: Setter
+let hovered: Setter
+
+type Setter = ((v: boolean) => void) | undefined
+
+/** Hides `set`'s tooltip and releases the slot and the keyboard's claim. */
+function release(set: Setter) {
+  if (keyed === set) keyed = undefined
+  if (shown === set) shown = undefined
+  set?.(false)
+}
+
+/** Shows `set`'s tooltip, first hiding the holder if another. */
+function claim(set: (v: boolean) => void, key?: boolean) {
+  if (shown !== set) release(shown)
+  shown = set
+  if (key) keyed = set
+  set(true)
+}
 
 function renderDeprecationWarning(model: AnyModel, past: boolean) {
   if (!model.deprecation) return null
@@ -519,27 +543,26 @@ function clippingBounds(container: HTMLElement | null) {
 export function ModelTooltip({ model, deprecatedPast, keyboardOpen, children }: ModelTooltipProps) {
   const [visible, setVisible] = useState(false)
   const tooltipId = useId()
-  const openTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
-  const closeTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  // The pending hover open or close: each cancels the other.
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const triggerRef = useRef<HTMLDivElement>(null)
   const contentRef = useRef<HTMLDivElement>(null)
   const portalContainer = useContext(PortalContainerContext)
 
+  // The pointer enters the row. The keyboard's tooltip keeps the list against
+  // a hover until the pointer moves.
   const show = () => {
-    shown = setVisible
-    clearTimeout(closeTimer.current)
-    // Opens only if still the holder: a keyboard show in the delay took it.
-    openTimer.current = setTimeout(() => shown === setVisible && setVisible(true), 200)
+    hovered = setVisible
+    clearTimeout(timer.current)
+    timer.current = setTimeout(() => keyed || claim(setVisible), 200)
   }
 
-  // The pointer slot is released only when the tooltip closes: moving from
-  // the row onto its tooltip keeps it, so a keyboard show still hides it.
+  // Moving from the row onto its tooltip cancels the close, so it stays; the
+  // keyboard's tooltip does not close on a leave.
   const hide = () => {
-    clearTimeout(openTimer.current)
-    closeTimer.current = setTimeout(() => {
-      if (shown === setVisible) shown = undefined
-      setVisible(false)
-    }, 100)
+    hovered = undefined
+    clearTimeout(timer.current)
+    timer.current = setTimeout(() => keyed === setVisible || release(setVisible), 100)
   }
 
   // Position the tooltip to the right of the trigger, inside `clippingBounds`.
@@ -548,9 +571,12 @@ export function ModelTooltip({ model, deprecatedPast, keyboardOpen, children }: 
   // ancestor instead of the viewport, so measure where left/top 0 actually
   // lands and subtract it.
   useIsomorphicLayoutEffect(() => {
-    if (visible && triggerRef.current && contentRef.current) {
-      const rect = triggerRef.current.getBoundingClientRect()
-      const content = contentRef.current
+    // Both refs are set while visible: the trigger always renders, and the
+    // content renders in the same commit as `visible`.
+    if (visible) {
+      const trigger = triggerRef.current!
+      const rect = trigger.getBoundingClientRect()
+      const content = contentRef.current!
       content.style.position = 'fixed'
       content.style.left = '0px'
       content.style.top = '0px'
@@ -577,7 +603,7 @@ export function ModelTooltip({ model, deprecatedPast, keyboardOpen, children }: 
       content.style.top = `${y - offsetY}px`
       // Shown for the keyboard, it describes the option, which is what the
       // input's aria-activedescendant names.
-      const option = triggerRef.current.closest('[role="option"]')
+      const option = trigger.closest('[role="option"]')
       if (keyboardOpen) option?.setAttribute('aria-describedby', tooltipId)
       return () => option?.removeAttribute('aria-describedby')
     }
@@ -585,20 +611,15 @@ export function ModelTooltip({ model, deprecatedPast, keyboardOpen, children }: 
 
   useEffect(() => {
     if (keyboardOpen) {
-      let fired = false
-      const timer = setTimeout(() => {
-        fired = true
-        if (shown !== setVisible) {
-          shown?.(false)
-          shown = undefined
-        }
-        setVisible(true)
-      }, 500)
+      const delay = setTimeout(() => claim(setVisible, true), 500)
       return () => {
-        clearTimeout(timer)
-        // Only once shown (a no-op update can still cost a commit), and not
-        // while the pointer is on this row: hover keeps it.
-        if (fired && shown !== setVisible) setVisible(false)
+        clearTimeout(delay)
+        // Only if still the keyboard's (a no-op update can still cost a
+        // commit). On the row the pointer entered, the pointer keeps it.
+        if (keyed === setVisible) {
+          if (hovered === setVisible) keyed = undefined
+          else release(setVisible)
+        }
       }
     }
   }, [keyboardOpen])
@@ -608,26 +629,21 @@ export function ModelTooltip({ model, deprecatedPast, keyboardOpen, children }: 
   // scrolling the list moves the trigger but leaves the tooltip floating.
   // Using capture:true catches scroll events from any scrollable container.
   useEffect(() => {
-    if (!visible) return
-
-    const handleScroll = () => {
-      clearTimeout(openTimer.current)
-      if (shown === setVisible) shown = undefined
-      setVisible(false)
-    }
-
-    document.addEventListener('scroll', handleScroll, true)
-    return () => {
-      document.removeEventListener('scroll', handleScroll, true)
+    if (visible) {
+      const handleScroll = () => {
+        clearTimeout(timer.current)
+        release(setVisible)
+      }
+      document.addEventListener('scroll', handleScroll, true)
+      return () => document.removeEventListener('scroll', handleScroll, true)
     }
   }, [visible])
 
   // Cleanup timers on unmount
   useEffect(() => {
     return () => {
-      clearTimeout(openTimer.current)
-      clearTimeout(closeTimer.current)
-      if (shown === setVisible) shown = undefined
+      clearTimeout(timer.current)
+      release(setVisible)
     }
   }, [])
 
@@ -656,9 +672,9 @@ export function ModelTooltip({ model, deprecatedPast, keyboardOpen, children }: 
             id={tooltipId}
             role="tooltip"
             className="oms-hover-content"
-            // Entering the tooltip only keeps it open: a keyboard tooltip that
-            // appears under a resting pointer stays the keyboard's.
-            onPointerEnter={() => clearTimeout(closeTimer.current)}
+            // Entering the tooltip only cancels the close: a keyboard tooltip
+            // that appears under a resting pointer stays the keyboard's.
+            onPointerEnter={() => clearTimeout(timer.current)}
             onPointerLeave={hide}
           >
             <div className="oms-flex-col oms-gap-2">

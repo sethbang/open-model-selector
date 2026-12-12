@@ -1474,6 +1474,162 @@ describe('the highlighted row shows its tooltip for keyboard users (0.7.0)', () 
     expect(tooltipName()).toBe(nameOf('m3'))
   })
 
+  it('a row entered with no pointer move while the keyboard tooltip shows does not open a second one', async () => {
+    await open()
+    key('ArrowDown')
+    wait(500)
+    expect(tooltipName()).toBe(nameOf('m3'))
+    // A layout shift puts m9 under the still pointer: pointerover, no move.
+    fireEvent.pointerOver(row('m9').querySelector('.oms-tooltip-trigger')!)
+    wait(250)
+    expect(tooltipName()).toBe(nameOf('m3'))
+    wait(1000)
+    expect(tooltipName()).toBe(nameOf('m3'))
+  })
+
+  it("a keyboard tooltip that appears under a still pointer stays the keyboard's: the next key hides it at once", async () => {
+    await open()
+    key('ArrowDown')
+    wait(500)
+    const tip = tooltips()[0]!
+    expect(tooltipName()).toBe(nameOf('m3'))
+    // The tooltip appears under the pointer: the browser sends pointerover.
+    fireEvent.pointerOver(tip)
+    key('ArrowDown')
+    expect(tooltips()).toHaveLength(0)
+  })
+
+  it('random hover, keyboard, scroll and timer sequences never show two tooltips (seeded)', async () => {
+    // mulberry32: a small seeded generator, so a failure replays exactly.
+    let seed = 15838
+    const rand = () => {
+      seed = (seed + 0x6d2b79f5) | 0
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed)
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+    }
+    const pick = <T,>(xs: readonly T[]) => xs[Math.floor(rand() * xs.length)]!
+    const triggers = () => [
+      ...document.querySelectorAll<HTMLElement>(
+        '[role="listbox"] [role="option"] .oms-tooltip-trigger',
+      ),
+    ]
+    const activeOption = () =>
+      document.getElementById(getInput().getAttribute('aria-activedescendant') ?? '')
+
+    // Each sequence stops at its first failure; the test reports them all.
+    const failures: string[] = []
+    class SequenceFailure extends Error {}
+    for (let n = 0; n < 200; n++) {
+      cleanup()
+      vi.useRealTimers()
+      await open()
+      const log: string[] = []
+      const fail = (msg: string) => {
+        throw new SequenceFailure(`sequence ${n}: ${msg}\n  ${log.join('\n  ')}`)
+      }
+      try {
+        // The pointer's element, and a model of who holds the list: the keyboard
+        // after a key or a search change, the pointer after a move in the panel.
+        let at: HTMLElement | null = null
+        let keyboard = false
+        let now = 0
+        let lastKey = -Infinity
+        let lastScroll = -Infinity
+        const moveTo = (el: HTMLElement | null, move: boolean) => {
+          if (at?.isConnected) fireEvent.pointerOut(at, { relatedTarget: el ?? document.body })
+          if (el) fireEvent.pointerOver(el, { relatedTarget: at?.isConnected ? at : null })
+          at = el
+          if (el && move) {
+            fireEvent.pointerMove(el)
+            keyboard = false
+          }
+        }
+        const advance = (ms: number) => {
+          wait(ms)
+          now += ms
+        }
+        const steps = 10 + Math.floor(rand() * 11)
+        for (let i = 0; i < steps; i++) {
+          const r = rand()
+          if (r < 0.2) {
+            const ts = triggers()
+            if (!ts.length) continue
+            const t = pick(ts)
+            const move = rand() < 0.5
+            log.push(
+              `hover ${t.closest('[role="option"]')!.getAttribute('data-oms-value')}${move ? ' + move' : ', no move'}`,
+            )
+            moveTo(t, move)
+          } else if (r < 0.28) {
+            log.push('pointer leaves to outside')
+            moveTo(null, false)
+          } else if (r < 0.36) {
+            const tip = tooltips()[0]
+            if (!tip) continue
+            const move = rand() < 0.5
+            log.push(`pointer onto the tooltip${move ? ' + move' : ', no move'}`)
+            moveTo(tip, move)
+          } else if (r < 0.56) {
+            const k = pick(['ArrowDown', 'ArrowUp'] as const)
+            log.push(k)
+            key(k)
+            keyboard = true
+            lastKey = now
+          } else if (r < 0.64) {
+            const v = (getInput() as HTMLInputElement).value
+            const next = v.length < 2 ? v + pick(['a', 'e', 'o']) : v.slice(0, -1)
+            log.push(`search "${next}"`)
+            setSearch(next)
+            keyboard = true
+            lastKey = now
+          } else if (r < 0.88) {
+            const ms = pick([50, 150, 250, 600])
+            log.push(`wait ${ms}`)
+            advance(ms)
+          } else if (r < 0.94) {
+            const list = document.querySelector('[role="listbox"]')
+            if (!list) continue
+            log.push('scroll')
+            fireEvent.scroll(list)
+            lastScroll = now
+          } else {
+            log.push('pointer move on the input')
+            moveTo(getInput(), true)
+          }
+          const count = tooltips().length
+          if (count > 1) fail(`${count} tooltips after the last step`)
+        }
+        // The end: the pointer leaves the panel with no move, then 1 s passes.
+        // The keyboard's row shows its tooltip if the keyboard holds the list
+        // and no scroll hid it since it showed; otherwise none is up.
+        log.push('end: pointer leaves to outside, wait 1000')
+        moveTo(null, false)
+        advance(1000)
+        const option = activeOption()
+        const expected =
+          keyboard && lastScroll < lastKey + 500 && !!option?.querySelector('.oms-tooltip-trigger')
+        const tips = tooltips()
+        if (tips.length !== (expected ? 1 : 0)) {
+          fail(`end: ${tips.length} tooltips, expected ${expected ? 1 : 0}`)
+        }
+        if (expected) {
+          const name = option!.querySelector('.oms-item-name-text')?.textContent
+          if (tips[0]!.querySelector('h4')!.textContent !== name)
+            fail(`end: tooltip is not the active row's`)
+          if (option!.getAttribute('aria-describedby') !== tips[0]!.id)
+            fail('end: active row not described')
+        }
+      } catch (e) {
+        if (!(e instanceof SequenceFailure)) throw e
+        failures.push(e.message)
+      }
+    }
+    if (failures.length) {
+      throw new Error(`${failures.length} of 200 sequences failed:\n\n${failures.join('\n\n')}`)
+    }
+  }, 20_000)
+
   it('Escape closes the popover and the tooltip with it', async () => {
     await open()
     key('ArrowDown')

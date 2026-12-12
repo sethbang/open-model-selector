@@ -50,11 +50,10 @@ interface ModelItemProps {
   /** Whether the deprecation date is past by the selector's clock. Ignored without a date. */
   deprecatedPast: boolean
   /**
-   * Nonzero while this row is active and the keyboard drives the list: the
-   * tooltip's `keyboardOpen` (each new value restarts its delay). 0 or absent
-   * otherwise.
+   * Nonzero while this row is active and the keyboard drives the list, passed
+   * to its tooltip (each new value restarts the delay). 0 or absent otherwise.
    */
-  tooltipKeyboard?: number
+  keyboardOpen?: number
   onSelect: (value: string) => void
   /** Makes the row active on pointer move. */
   onActivate: (value: string) => void
@@ -70,7 +69,7 @@ interface ModelItemProps {
 export function areModelItemPropsEqual(prev: ModelItemProps, next: ModelItemProps): boolean {
   if (prev.isSelected !== next.isSelected) return false
   if (prev.isActive !== next.isActive) return false
-  if (prev.tooltipKeyboard !== next.tooltipKeyboard) return false
+  if (prev.keyboardOpen !== next.keyboardOpen) return false
   if (prev.optionId !== next.optionId) return false
   if (prev.posinset !== next.posinset || prev.setsize !== next.setsize) return false
   if (prev.onActivate !== next.onActivate) return false
@@ -207,7 +206,7 @@ export const ModelItem = React.memo(function ModelItem({
   isActive,
   isSelected,
   deprecatedPast: flaggedPast,
-  tooltipKeyboard,
+  keyboardOpen,
   onSelect,
   onActivate,
   onToggleFavorite,
@@ -236,11 +235,7 @@ export const ModelItem = React.memo(function ModelItem({
         <div id={optionId + '-l'} className="oms-item-left">
           <Check className="oms-icon" style={{ opacity: isSelected ? 1 : 0 }} />
 
-          <ModelTooltip
-            model={model}
-            deprecatedPast={deprecatedPast}
-            keyboardOpen={tooltipKeyboard}
-          >
+          <ModelTooltip model={model} deprecatedPast={deprecatedPast} keyboardOpen={keyboardOpen}>
             <span className="oms-item-name">
               {/* Wrap the model name so the text truncates with ellipsis
                   instead of clipping the badge next to it. */}

@@ -1119,6 +1119,37 @@ async function runKeyboardTooltipCase(browser, baseUrl, n) {
     }
     none(s, 'wheel while pending')
 
+    // A tooltip that appears under a parked pointer is still the keyboard's:
+    // the next key hides it at once.
+    await page.mouse.move(inputBox.x + inputBox.width / 2, inputBox.y + inputBox.height / 2)
+    await page.keyboard.press('Home')
+    await page.keyboard.press('ArrowDown')
+    await wait(TOOLTIP_WAIT_MS)
+    const box = await page.locator('[role="tooltip"].oms-hover-content').boundingBox()
+    if (!box) failures.setup.push('under the pointer: no tooltip to park on')
+    else {
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+      await page.keyboard.press('ArrowDown')
+      await wait(TOOLTIP_WAIT_MS)
+      s = await state()
+      const p = await page.evaluate(
+        ([x, y]) => !!document.elementFromPoint(x, y)?.closest('[role="tooltip"]'),
+        [box.x + box.width / 2, box.y + box.height / 2],
+      )
+      if (!p) failures.setup.push('under the pointer: the tooltip is not under the pointer')
+      one(s, 'under the pointer')
+      await page.keyboard.press('ArrowDown')
+      try {
+        await page.waitForFunction(
+          () => !document.querySelector('[role="tooltip"].oms-hover-content'),
+          undefined,
+          { timeout: 50, polling: 'raf' },
+        )
+      } catch {
+        fail('under the pointer, ArrowDown', 'tooltip still shown 50 ms after the key')
+      }
+    }
+
     // One Escape closes the popover and the tooltip.
     await page.mouse.move(inputBox.x + inputBox.width / 2, inputBox.y + inputBox.height / 2)
     await page.keyboard.press('ArrowDown')

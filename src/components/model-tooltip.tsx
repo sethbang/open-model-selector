@@ -586,17 +586,17 @@ export function ModelTooltip({ model, deprecatedPast, keyboardOpen, children }: 
 
   useEffect(() => {
     if (keyboardOpen) {
+      let fired = false
       const timer = setTimeout(() => {
+        fired = true
         shown?.(false)
         setVisible(true)
       }, 500)
       return () => {
         clearTimeout(timer)
-        // Only a shown tooltip: a no-op update can still cost a commit. Not
-        // while the pointer is on this row: hover keeps it. The ref is read at
-        // cleanup on purpose: it says whether the tooltip is shown now.
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-        if (contentRef.current && shown !== setVisible) setVisible(false)
+        // Only once shown (a no-op update can still cost a commit), and not
+        // while the pointer is on this row: hover keeps it.
+        if (fired && shown !== setVisible) setVisible(false)
       }
     }
   }, [keyboardOpen])
@@ -652,7 +652,9 @@ export function ModelTooltip({ model, deprecatedPast, keyboardOpen, children }: 
             id={tooltipId}
             role="tooltip"
             className="oms-hover-content"
-            onPointerEnter={show}
+            // Entering the tooltip only keeps it open: a keyboard tooltip that
+            // appears under a resting pointer stays the keyboard's.
+            onPointerEnter={() => clearTimeout(closeTimer.current)}
             onPointerLeave={hide}
           >
             <div className="oms-flex-col oms-gap-2">

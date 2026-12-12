@@ -580,6 +580,22 @@ describe('list keyboard, pointer and ARIA (0.5.0)', () => {
       expect(getInput()).toHaveAttribute('aria-activedescendant', next.id)
     })
 
+    it('pointer move over the clash model row activates that model, not the system row', async () => {
+      await openSelector({ models: clashModels })
+      const clash = options().find((o) => o.textContent?.includes('Aardvark'))!
+      fireEvent.pointerMove(clash)
+      expect(getInput()).toHaveAttribute('aria-activedescendant', clash.id)
+      expect(options()[0]).toHaveAttribute('aria-selected', 'false')
+    })
+
+    it('pointer move over the system row activates -o0', async () => {
+      await openSelector({ models: clashModels })
+      fireEvent.pointerMove(options()[2])
+      fireEvent.pointerMove(options()[0])
+      expect(getInput().getAttribute('aria-activedescendant')).toMatch(/-o0$/)
+      expect(options()[0]).toHaveAttribute('aria-selected', 'true')
+    })
+
     it('a refetch that reorders the models keeps the same model active', async () => {
       const { rerender, onChange } = await openSelector()
       activateIndex(4)

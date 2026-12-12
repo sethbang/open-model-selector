@@ -1129,6 +1129,45 @@ async function runKeyboardTooltipCase(browser, baseUrl, n) {
       s = await state()
       if (s.scrollTop !== before) failures.setup.push('resting on the tooltip: the list scrolled')
       one(s, 'resting on the hover tooltip, then keys')
+
+      // Keys back to the row whose hover tooltip a key hid, with the pointer
+      // waiting outside the panel: it shows for the keyboard and holds no
+      // hover claim, so the pointer's return hides it, and the next hover
+      // shows one tooltip.
+      const outside = await page.evaluate(() => {
+        const r = document.querySelector('[data-oms-root]').getBoundingClientRect()
+        const x = r.right + 20 < window.innerWidth ? r.right + 10 : Math.max(2, r.left - 10)
+        return { x, y: Math.max(2, r.top + 10) }
+      })
+      await page.mouse.move(outside.x, outside.y)
+      const outsideOk = await page.evaluate(
+        ([x, y]) => !document.elementFromPoint(x, y)?.closest('[data-oms-root], [role="tooltip"]'),
+        [outside.x, outside.y],
+      )
+      if (!outsideOk) failures.setup.push('keys back: no point outside the panel')
+      await page.keyboard.press('ArrowUp')
+      await page.keyboard.press('ArrowUp')
+      await wait(TOOLTIP_WAIT_MS)
+      s = await state()
+      if (s.activeName !== hoveredTitle) {
+        failures.setup.push(`keys back: active "${s.activeName}", expected "${hoveredTitle}"`)
+      }
+      one(s, 'keys back to the row a key hid')
+      await page.mouse.move(inputBox.x + inputBox.width / 2, inputBox.y + inputBox.height / 2)
+      await wait(KEY_GAP_MS)
+      none(await state(), 'keys back to the row a key hid, then the pointer')
+      const other = await page.evaluate(() => {
+        const r = document
+          .querySelectorAll(
+            '[role="listbox"][data-oms-list] [role="option"] .oms-tooltip-trigger',
+          )[4]
+          .getBoundingClientRect()
+        return { x: r.left + Math.min(20, r.width / 2), y: r.top + r.height / 2 }
+      })
+      await page.mouse.move(other.x, other.y)
+      await wait(TOOLTIP_WAIT_MS)
+      s = await state()
+      if (s.count !== 1) fail('then hover another row', `${s.count} tooltips, expected one`)
     }
 
     // Past the fold, with the pointer parked on the search input.

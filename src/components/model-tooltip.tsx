@@ -46,7 +46,9 @@ interface ModelTooltipProps {
 
 /**
  * The setter of the tooltip the pointer is on, if any. A keyboard show hides
- * it first, so hover and keyboard never show two tooltips.
+ * it first, so hover and keyboard never show two tooltips. Whatever hides a
+ * holder releases the slot (its close timer, a keyboard show, a scroll,
+ * unmount), so a hidden tooltip never keeps a claim.
  */
 let shown: ((v: boolean) => void) | undefined
 
@@ -526,7 +528,8 @@ export function ModelTooltip({ model, deprecatedPast, keyboardOpen, children }: 
   const show = () => {
     shown = setVisible
     clearTimeout(closeTimer.current)
-    openTimer.current = setTimeout(() => setVisible(true), 200)
+    // Opens only if still the holder: a keyboard show in the delay took it.
+    openTimer.current = setTimeout(() => shown === setVisible && setVisible(true), 200)
   }
 
   // The pointer slot is released only when the tooltip closes: moving from
@@ -585,7 +588,10 @@ export function ModelTooltip({ model, deprecatedPast, keyboardOpen, children }: 
       let fired = false
       const timer = setTimeout(() => {
         fired = true
-        shown?.(false)
+        if (shown !== setVisible) {
+          shown?.(false)
+          shown = undefined
+        }
         setVisible(true)
       }, 500)
       return () => {
@@ -606,6 +612,7 @@ export function ModelTooltip({ model, deprecatedPast, keyboardOpen, children }: 
 
     const handleScroll = () => {
       clearTimeout(openTimer.current)
+      if (shown === setVisible) shown = undefined
       setVisible(false)
     }
 
@@ -620,6 +627,7 @@ export function ModelTooltip({ model, deprecatedPast, keyboardOpen, children }: 
     return () => {
       clearTimeout(openTimer.current)
       clearTimeout(closeTimer.current)
+      if (shown === setVisible) shown = undefined
     }
   }, [])
 

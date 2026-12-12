@@ -1406,6 +1406,74 @@ describe('the highlighted row shows its tooltip for keyboard users (0.7.0)', () 
     expect(describedOptions()).toEqual(['m7'])
   })
 
+  it('a hover tooltip a key hid holds no claim: keys back to its row, then the pointer, hide it', async () => {
+    await open()
+    const hovered = row('m5')
+    const trigger = hovered.querySelector('.oms-tooltip-trigger')!
+    fireEvent.pointerOver(trigger)
+    fireEvent.pointerMove(hovered)
+    wait(200)
+    const tip = tooltips()[0]
+    fireEvent.pointerOut(trigger, { relatedTarget: tip })
+    fireEvent.pointerOver(tip, { relatedTarget: trigger })
+    fireEvent.pointerMove(tip)
+    wait(200)
+    // A key hides m5's hover tooltip; a key back shows it for the keyboard.
+    key('ArrowDown')
+    wait(500)
+    expect(tooltipName()).toBe(nameOf('m6'))
+    key('ArrowUp')
+    wait(500)
+    expect(tooltipName()).toBe(nameOf('m5'))
+    // The pointer takes over away from any row: the keyboard tooltip hides.
+    fireEvent.pointerMove(getInput())
+    wait(100)
+    expect(tooltips()).toHaveLength(0)
+    // Hovering another row then shows that row's tooltip alone.
+    fireEvent.pointerOver(row('m9').querySelector('.oms-tooltip-trigger')!)
+    fireEvent.pointerMove(row('m9'))
+    wait(200)
+    expect(tooltipName()).toBe(nameOf('m9'))
+  })
+
+  it('a hover tooltip a scroll hid holds no claim either', async () => {
+    await open()
+    const hovered = row('m5')
+    const trigger = hovered.querySelector('.oms-tooltip-trigger')!
+    fireEvent.pointerOver(trigger)
+    fireEvent.pointerMove(hovered)
+    wait(200)
+    const tip = tooltips()[0]
+    fireEvent.pointerOut(trigger, { relatedTarget: tip })
+    fireEvent.pointerOver(tip, { relatedTarget: trigger })
+    fireEvent.pointerMove(tip)
+    wait(200)
+    // A scroll hides it; the tooltip under the pointer is gone, with no leave.
+    fireEvent.scroll(screen.getByRole('listbox'))
+    expect(tooltips()).toHaveLength(0)
+    key('ArrowDown')
+    key('ArrowUp')
+    expect(activeValue()).toBe('m5')
+    wait(500)
+    expect(tooltipName()).toBe(nameOf('m5'))
+    fireEvent.pointerMove(getInput())
+    wait(100)
+    expect(tooltips()).toHaveLength(0)
+  })
+
+  it('a row that scrolls under a still pointer just before the keyboard tooltip does not open too', async () => {
+    await open()
+    key('ArrowDown')
+    wait(400)
+    // The pointer enters m5 with no pointer move (the row moved under it), so
+    // the keyboard keeps the list; its tooltip fires during m5's hover delay.
+    fireEvent.pointerOver(row('m5').querySelector('.oms-tooltip-trigger')!)
+    wait(100)
+    expect(tooltipName()).toBe(nameOf('m3'))
+    wait(200)
+    expect(tooltipName()).toBe(nameOf('m3'))
+  })
+
   it('Escape closes the popover and the tooltip with it', async () => {
     await open()
     key('ArrowDown')

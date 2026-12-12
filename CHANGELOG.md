@@ -10,7 +10,7 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ### Fixed
 
 - **A row updates when a refetch changes any field it shows.** A row and its tooltip now update when a refetch changes any field of their model, such as capabilities or constraints, not only prices.
-- **A `system_default` model id no longer traps the arrow keys.** A model whose id is `system_default` no longer stops ArrowDown on the Use System Default row.
+- **A `system_default` model id no longer traps the list.** A model whose id is `system_default` no longer sends the keyboard or the pointer back to the Use System Default row.
 
 ### Performance
 

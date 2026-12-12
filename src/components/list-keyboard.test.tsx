@@ -708,6 +708,31 @@ describe('windowed list (0.6.0)', () => {
     }
   }, 30_000)
 
+  it('opening with a value deep in the list activates, mounts and scrolls to its row', async () => {
+    mockLayout()
+    await openSelector({ models: manyModels(3000), value: 'w2500' })
+    // Windowed: a few rows and spacers, not 3000 rows.
+    expect(options().length).toBeLessThan(100)
+    expect(getListbox().querySelector('[data-oms-spacer]')).not.toBeNull()
+    expect(rowValues()).not.toContain('w0001')
+    // The value row is active, mounted and named by the input.
+    expectActive('w2500')
+    // The scroll request was honoured: the window moved to the row.
+    expect(getListbox().scrollTop).toBeGreaterThan(2400 * 31)
+    expect(rowValues()).toContain('w2499')
+    expect(rowValues()).toContain('w2501')
+    fireEvent.keyDown(getInput(), { key: 'ArrowDown' })
+    expectActive('w2501')
+  }, 30_000)
+
+  it('opening with no value activates the first row at the top', async () => {
+    mockLayout()
+    await openSelector({ models: manyModels(3000) })
+    expect(options().length).toBeLessThan(100)
+    expectActive(SYSTEM_DEFAULT_VALUE)
+    expect(getListbox().scrollTop).toBe(0)
+  }, 30_000)
+
   it('settles when a model id equals the system row value', async () => {
     // The system row and a model with id `system_default` have different heights.
     mockLayout((el) => (el.id.endsWith('-o0') ? 31 : 47))

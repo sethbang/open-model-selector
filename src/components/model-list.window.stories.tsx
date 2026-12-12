@@ -80,8 +80,8 @@ async function checkEndAndHome() {
   await expect(fullyVisible(activeOption()), describe(activeOption())).toBe(true)
 }
 
-function Selector() {
-  const [value, setValue] = useState('')
+function Selector({ initial = '' }: { initial?: string }) {
+  const [value, setValue] = useState(initial)
   return (
     <ModelSelector
       models={MODELS}
@@ -223,4 +223,31 @@ async function checkWidthChange(canvas: { getByRole: (role: string) => HTMLEleme
   await checkEndAndHome()
   await press('End')
   await expect(fullyVisible(activeOption()), describe(activeOption())).toBe(true)
+}
+
+/** A value mid-list (a long, wrapping name, placed by estimated offsets). */
+const MID_VALUE = MODELS[1501]!.id
+
+/** Opening with a value activates its row and scrolls it fully into view, without scrolling the page. */
+export const OpensOnValue: Story = {
+  name: 'Windowed list: opening with a value shows its row',
+  render: () => <Selector initial={MID_VALUE} />,
+  play: async ({ canvas }) => {
+    await expect(MODELS[1501]!.name).toContain('longer')
+    const pageY = window.scrollY
+    await openList(canvas)
+    await nextFrames(5)
+    const listbox = getListbox()
+    await expect(listbox.getAttribute('data-oms-count')).toBe(String(MODEL_COUNT))
+    await expect(options().length).toBeLessThan(400)
+    await expect(activeOption().dataset.value).toBe(MID_VALUE)
+    await expect(fullyVisible(activeOption()), describe(activeOption())).toBe(true)
+    const id = getInput().getAttribute('aria-activedescendant')!
+    await expect(document.getElementById(id)).toBe(activeOption())
+    await expect(window.scrollY).toBe(pageY)
+    // The next row is one ArrowDown away, and in view too.
+    await press('ArrowDown')
+    await expect(activeOption().dataset.value).toBe(MODELS[1502]!.id)
+    await expect(fullyVisible(activeOption()), describe(activeOption())).toBe(true)
+  },
 }

@@ -12,7 +12,10 @@
 //  - End, Home, End leave the expected option active and fully inside the
 //    listbox (0.5 px tolerance), and `aria-activedescendant` resolves to it;
 //  - ArrowUp x40 from End moves the active option up one row at a time, each
-//    fully visible.
+//    fully visible;
+//  - remounted with a `value` near the end (the 20th row from it), opening
+//    leaves that option active, fully inside the listbox and named by
+//    `aria-activedescendant`, before any key.
 // The expected option comes from the mounted catalog, never from the windowed
 // DOM: End is the last row, Home the system-default row.
 //
@@ -39,6 +42,8 @@ const BROWSERS = { chromium, webkit, firefox }
 const VARIANT = 'full'
 const TOLERANCE = 0.5
 const ARROW_UPS = 40
+/** Opening with `value` set to this many rows from the end. */
+const VALUE_FROM_END = 20
 const SETTLE_TIMEOUT_MS = 500
 const SYSTEM_VALUE = 'system_default'
 // Raised specificity, as in src/components/list-keyboard.stories.tsx: a bare
@@ -215,7 +220,7 @@ async function runCase(browser, baseUrl, n, scenario) {
   const page = await context.newPage()
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
-  const failures = { end: [], home: [], end2: [], up: [], setup: [] }
+  const failures = { end: [], home: [], end2: [], up: [], value: [], setup: [] }
   try {
     await page.goto(`${baseUrl}/${VARIANT}/`)
     await page.waitForFunction(() => window.__perf !== undefined)
@@ -285,6 +290,22 @@ async function runCase(browser, baseUrl, n, scenario) {
         break
       }
     }
+
+    // Close, remount with a value near the end and reopen: the list opens on it.
+    // The scenario's styles stay on the page.
+    const value = expected.at(-VALUE_FROM_END)
+    await page.keyboard.press('Escape')
+    await page.evaluate(
+      ([n, value]) => window.__perf.mount({ n, variant: 'full', props: { value } }),
+      [n, value],
+    )
+    await page.click('button[role="combobox"]')
+    await page.waitForSelector('[role="listbox"][data-oms-list] [role="option"]')
+    await settle(page)
+    failures.value = verdict(
+      await page.evaluate(pageSettledActive, [TOLERANCE, SETTLE_TIMEOUT_MS]),
+      value,
+    )
   } catch (e) {
     failures.setup.push(`threw: ${e.message}`)
   } finally {
@@ -305,6 +326,7 @@ const columns = [
   ['Home', (r) => cell(r.failures.home)],
   ['End again', (r) => cell(r.failures.end2)],
   [`ArrowUp x${ARROW_UPS}`, (r) => cell(r.failures.up)],
+  ['open on value', (r) => cell(r.failures.value)],
 ]
 
 function table(results) {

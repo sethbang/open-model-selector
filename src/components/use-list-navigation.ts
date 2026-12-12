@@ -10,6 +10,8 @@ export const groupOf = (row: ListRow): string => (row.kind === 'system' ? 'syste
 
 interface ListNavigationOptions {
   search: string
+  /** The row value to start on (the current selection); the first row when absent or not found. */
+  initialValue?: string
   valueOf(row: ListRow): string
   onSelect(row: ListRow): void
 }
@@ -21,13 +23,15 @@ interface ListNavigationOptions {
  * composes.
  *
  * The active row is tracked by value, so it stays active while it exists
- * (sort, refetch, a favourite moving it between groups). When it is gone, when
- * the search changes and on mount, the first row becomes active.
+ * (sort, refetch, a favourite moving it between groups). On mount the
+ * `initialValue` row is active. When the active row is gone (or the
+ * `initialValue` row is not among the rows) and when the search changes, the
+ * first row becomes active.
  */
 export function useListNavigation(rows: readonly ListRow[], opts: ListNavigationOptions) {
   const { search, valueOf } = opts
   const [state, setState] = React.useState<{ value: string | null; search: string }>({
-    value: null,
+    value: opts.initialValue ?? null,
     search,
   })
 

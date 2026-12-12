@@ -46,7 +46,9 @@ export interface ModelListProps {
   onKeyDown(e: React.KeyboardEvent<HTMLElement>): void
   /**
    * Changes when the active row should be scrolled into view: a navigation
-   * key or a search change. Other changes (sort, refetch, pointer) never scroll.
+   * key or a search change. Above 0 on mount, the active row is scrolled into
+   * view on mount (opening with a value). Other changes (sort, refetch,
+   * pointer) never scroll.
    */
   scrollRequest: number
   /** The current selection (check mark). */
@@ -117,7 +119,7 @@ export function ModelList({
   })
 
   // Scroll the active row into view when asked (a navigation key, a search
-  // change). Only scrollRequest triggers it, so a sort or a refetch leaves the
+  // change, a mount with a value). Only scrollRequest triggers it, so a sort or a refetch leaves the
   // scroll alone. Before paint, so the window and the scroll change in one frame.
   React.useLayoutEffect(() => {
     if (scrollRequest > 0 && activeIndex >= 0) win.scrollToIndex(activeIndex)

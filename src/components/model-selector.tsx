@@ -239,6 +239,8 @@ interface SearchPanelProps {
  * @internal The popover body: the search input, the announcer and the list.
  * It mounts with the popover content, so each open starts with an empty search
  * and the `value` row active (the first row when `value` is not in the list).
+ * Until the user moves, the `value` row becomes active and scrolled to when it
+ * arrives later or `value` changes.
  */
 function SearchPanel({
   optionIndexes,
@@ -274,19 +276,21 @@ function SearchPanel({
     [groups, search, filter],
   )
 
+  // Bumped by a handled navigation key, by a search change and when the `value`
+  // row becomes active later (it arrives, or `value` changes, before the user
+  // moves); ModelList scrolls the active row into view only then, and on mount
+  // when it starts above 0: opening with a value scrolls to its row.
+  const [scrollRequest, requestScroll] = React.useReducer((n: number) => n + 1, +!!value)
   const nav = useListNavigation(rows, {
     search,
     initialValue: valueKey(value, showSystemDefault),
     valueOf: rowKey,
     onSelect: (row) => onSelect(rowValue(row)),
+    onLand: requestScroll,
   })
   const activeId =
     nav.activeIndex < 0 ? undefined : rowOptionId(listId, optionIndexes, rows[nav.activeIndex])
 
-  // Bumped by a handled navigation key and by a search change; ModelList
-  // scrolls the active row into view only then, and on mount when it starts
-  // above 0: opening with a value scrolls to its row.
-  const [scrollRequest, requestScroll] = React.useReducer((n: number) => n + 1, +!!value)
   const navKeys = (e: React.KeyboardEvent<HTMLElement>) => {
     const handled = e.defaultPrevented
     nav.onKeyDown(e)

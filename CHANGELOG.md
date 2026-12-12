@@ -16,6 +16,10 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 - **Breaking (keyboard): one Tab stop in the list.** Only the highlighted row's star is in the Tab order, so Tab from the search input or the toolbar lands on it and scrolls its row into view. In 0.6.x Tab went to the first mounted star, which in a long list made the view jump. With `Use System Default` highlighted, Tab skips the list. An arrow key, `Home`, `End` or `Ctrl+N`/`J`/`P`/`K` on a focused star returns focus to the search input and moves the highlight from there. See [MIGRATION.md](MIGRATION.md#tab-stop).
 
+### Fixed
+
+- **Breaking (keyboard): the list lands on the current model when the models arrive after opening.** Opened before the models load, the list now makes the `value` row active and scrolls it into view when it arrives, instead of keeping `Use System Default` active at the top. A `value` the host changes while the popover is open re-targets the highlight the same way. Both apply only until the user moves the highlight (a navigation key, the pointer or a search). See [MIGRATION.md](MIGRATION.md#open-on-value).
+
 ## [0.6.1] — 2026-12-12
 
 ### Fixed

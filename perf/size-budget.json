@@ -1,17 +1,17 @@
 {
   "index.cjs": {
-    "gzip": 26497,
-    "brotli": 22757
+    "gzip": 27289,
+    "brotli": 23425
   },
   "index.js": {
-    "gzip": 24723,
-    "brotli": 21482,
+    "gzip": 25470,
+    "brotli": 22126,
     "minGzipCap": 17750,
     "minGzipCapNote": "0.7.0 hard cap in bytes, no slack (raised from 0.6.0's 17,444 B by the maintainer for the 0.7.0 keyboard and screen-reader work): dist/index.js minified by esbuild, then gzipped at level 9. A human raises it; --update keeps it."
   },
   "styles.css": {
-    "gzip": 3661,
-    "brotli": 3065
+    "gzip": 3624,
+    "brotli": 3049
   },
   "utils.cjs": {
     "gzip": 7264,

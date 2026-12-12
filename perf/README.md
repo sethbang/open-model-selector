@@ -53,6 +53,12 @@ asserts the row is out of view before Tab). `star-click` clips a row at the list
 hovers the visible top of its star and clicks it: the model must be favourited, with the popover
 open and nothing selected (a scroll on that focus would move the star from under the pointer).
 
+At n = 3000 `open-while-loading` (`MIGRATION.md#open-on-value`) mounts with `models=[]` and
+`value` on row 2000 (`window.__perf.mount({ …, delayMs: 500 })` passes the models 500 ms after
+the mount), opens at once and asserts that only the system row is there and active (a late click
+fails the setup). When the models arrive, the row of `value` must be active, named by
+`aria-activedescendant` and fully inside the listbox.
+
 CI runs Chromium after the perf guard (`.github/workflows/perf.yml`). WebKit and Firefox are run by
 hand before each release (`npx playwright install webkit firefox`, then the command with
 `--browser webkit` and `--browser firefox`); a failure there blocks the release.

@@ -6,7 +6,7 @@
  */
 import { createRequire } from 'node:module'
 
-import { createElement } from 'react'
+import { createElement, useState } from 'react'
 import { renderToString } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -1703,5 +1703,33 @@ describe('open-on-value', () => {
   it('with no value, or a value not in the list, the first row is active', () => {
     expect(activeOnOpen()).toBe('system_default')
     expect(activeOnOpen('acme/not-loaded')).toBe('system_default')
+  })
+
+  it('0.7.0: opened before the models arrive, the value row becomes active when they arrive', () => {
+    let first: string | null = null
+    let active: string | null = null
+    let landed = 0
+    function Probe() {
+      // Renders once with no rows (loading), then the rows arrive in a render-phase update.
+      const [rows, setRows] = useState<ListRow[]>([])
+      const nav = useListNavigation(rows, {
+        search: '',
+        initialValue: 'acme/model-1',
+        valueOf,
+        onSelect: () => {},
+        onLand: () => landed++,
+      })
+      if (rows.length) active = nav.activeValue
+      else {
+        first = nav.activeValue
+        setRows(ROWS)
+      }
+      return null
+    }
+    renderToString(createElement(Probe))
+    expect(first).toBeNull()
+    expect(active).toBe('acme/model-1')
+    expect(landed).toBeGreaterThan(0)
+    expect(sectionText('open-on-value')).toContain('even when it opens before the models arrive')
   })
 })

@@ -38,6 +38,21 @@ mounted catalog through `window.__perf.catalog()`, never from the windowed DOM),
 `aria-activedescendant`, and keep the option inside the listbox rect (0.5 px tolerance). It prints
 a table and exits non-zero on any failure.
 
+At n = 3000 four Tab cases check the list's one Tab stop (`MIGRATION.md#tab-stop`; `Alt+Tab` in
+WebKit, whose plain Tab skips buttons on macOS). `tab-entry` scrolls to the middle, hovers a row
+and tabs from the search input: focus must land on that row's star, with the star and its row inside the listbox, and
+`scrollTop` moved by less than one viewport. `tab-entry-wheel` rests the pointer in the listbox's
+padding, then tabs after ArrowDown x3 and a wheel scroll far down, and after End and a scroll back
+to the top: each time the active row's star must have focus with its row inside the listbox. With
+the system row active, Tab must leave the list. `star-keys` (mounted without `onToggleFavorite`, so
+a favourite moves its row) tabs to a highlighted row's star and presses Enter: focus follows the
+star into Favorites and it is the only `tabindex="0"` star; ArrowDown then returns focus to the
+search input and moves the highlight. `sort-tab` highlights the last row, changes the sort with the
+keyboard, then tabs: the active row's star must have focus with its row inside the listbox (setup
+asserts the row is out of view before Tab). `star-click` clips a row at the listbox's bottom edge,
+hovers the visible top of its star and clicks it: the model must be favourited, with the popover
+open and nothing selected (a scroll on that focus would move the star from under the pointer).
+
 CI runs Chromium after the perf guard (`.github/workflows/perf.yml`). WebKit and Firefox are run by
 hand before each release (`npx playwright install webkit firefox`, then the command with
 `--browser webkit` and `--browser firefox`); a failure there blocks the release.

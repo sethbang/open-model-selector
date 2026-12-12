@@ -260,6 +260,8 @@ export const ModelItem = React.memo(function ModelItem({
               : `Add ${model.name} to favorites`
           }
           className="oms-star-btn"
+          // One Tab stop in the list: the active row's star.
+          tabIndex={isActive ? 0 : -1}
           onKeyDown={(e) => {
             if (e.key === 'Enter' || e.key === ' ') {
               e.stopPropagation()

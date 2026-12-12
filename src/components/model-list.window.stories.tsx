@@ -108,7 +108,7 @@ export default meta
 
 type Story = StoryObj<typeof ModelSelector>
 
-/** 3000 rows: a window renders; keys, wheel, Tab and tooltips keep working. */
+/** 3000 rows: a window renders; keys, wheel, the list's one Tab stop and tooltips keep working. */
 export const Windowed3000: Story = {
   name: 'Windowed list: 3000 rows',
   render: () => <Selector />,
@@ -131,37 +131,44 @@ export const Windowed3000: Story = {
     await expect(document.getElementById(id)).toBe(activeOption())
     await expect(options().some((o) => o.dataset.omsValue === MODELS[0]!.id)).toBe(false)
 
-    // Tab from the input through 60 stars: focus is always on a star, the next
-    // row's each time, and never falls to the body.
+    // One Tab stop in the list (MIGRATION.md#tab-stop): Tab from the input
+    // lands on the active row's star, the only tabbable one.
     await press('Home')
+    for (let i = 0; i < 60; i++) await press('ArrowDown')
     getInput().focus()
     const star = () => document.activeElement?.closest('.oms-star-btn') ?? null
     for (let i = 0; i < 10 && !star(); i++) await userEvent.tab()
     await expect(star()).not.toBeNull()
     const rowOf = () => document.activeElement!.closest<HTMLElement>('[role="option"]')!
-    await expect(rowOf().dataset.omsValue).toBe(MODELS[0]!.id)
-    for (let i = 1; i <= 60; i++) {
-      await userEvent.tab()
-      await expect(document.activeElement).not.toBe(document.body)
-      await expect(star(), `Tab ${i}`).not.toBeNull()
-      await expect(rowOf().dataset.omsValue).toBe(MODELS[i]!.id)
-    }
+    await expect(rowOf().dataset.omsValue).toBe(MODELS[59]!.id)
+    await expect(listbox.querySelectorAll('.oms-star-btn[tabindex="0"]')).toHaveLength(1)
     await nextFrames()
-    // The focused star is in view (focus() scrolls it there) and the window followed it.
     await expect(fullyVisible(star() as HTMLElement)).toBe(true)
-    await expect(options().some((o) => o.dataset.omsValue === MODELS[0]!.id)).toBe(false)
 
-    // Wheel-scroll far from the focused star, then Tab: its row stays mounted,
-    // the next row is rendered before focus moves, and focus lands on its star.
+    // Wheel-scroll far from the active row, then Tab from the input again: focus
+    // lands on the same star, and its row is back in view.
+    getInput().focus()
     listbox.dispatchEvent(new WheelEvent('wheel', { deltaY: 5000, bubbles: true }))
     listbox.scrollTop += 5000
     await nextFrames()
-    await expect(rowOf().dataset.omsValue).toBe(MODELS[60]!.id)
-    await expect(options().some((o) => o.dataset.omsValue === MODELS[61]!.id)).toBe(false)
-    await userEvent.tab()
-    await expect(document.activeElement).not.toBe(document.body)
+    await expect(fullyVisible(activeOption())).toBe(false)
+    for (let i = 0; i < 10 && !star(); i++) await userEvent.tab()
     await expect(star()).not.toBeNull()
-    await expect(rowOf().dataset.omsValue).toBe(MODELS[61]!.id)
+    await expect(rowOf().dataset.omsValue).toBe(MODELS[59]!.id)
+    await nextFrames()
+    await expect(fullyVisible(rowOf()), describe(rowOf())).toBe(true)
+
+    // Wheel-scroll far away while the star has focus: its row stays mounted and
+    // focus stays on the star (never falls to the body).
+    const focused = star()
+    listbox.dispatchEvent(new WheelEvent('wheel', { deltaY: 5000, bubbles: true }))
+    listbox.scrollTop += 5000
+    await nextFrames()
+    await expect(listbox.scrollTop).toBeGreaterThan(4000)
+    await expect(document.activeElement).toBe(focused)
+    await expect(rowOf().dataset.omsValue).toBe(MODELS[59]!.id)
+    await expect(listbox.contains(rowOf())).toBe(true)
+    await expect(options().some((o) => o.dataset.omsValue === MODELS[0]!.id)).toBe(false)
 
     // A hovered row's tooltip closes when its row leaves the window.
     getInput().focus()

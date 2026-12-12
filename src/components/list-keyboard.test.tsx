@@ -451,21 +451,50 @@ describe('list keyboard, pointer and ARIA (0.5.0)', () => {
       expect(star).toHaveFocus()
       return { ...utils, star }
     }
+    /** The star of `value`'s row, after hovering the row (which makes it active). */
+    async function focusStarOf(value: string) {
+      fireEvent.pointerMove(row(value))
+      return within(row(value)).getByRole('button', { name: /favorites$/ })
+    }
 
-    it('ArrowDown moves the active row; focus stays on the star', async () => {
-      const { user, star } = await focusStar()
+    // 0.7.0 (MIGRATION.md#tab-stop): a navigation key on a star returns focus
+    // to the search input, so aria-activedescendant is live on a focused element.
+    it('ArrowDown on a focused star returns focus to the input and moves the active row', async () => {
+      const { user } = await focusStar()
       await user.keyboard('{ArrowDown}')
       expectActive('m2')
-      expect(star).toHaveFocus()
+      expect(getInput()).toHaveFocus()
     })
 
-    it('Home and End move the active row; focus stays on the star', async () => {
-      const { user, star } = await focusStar()
+    it('Home, End and Ctrl+N on a focused star return focus to the input and move the active row', async () => {
+      const { user } = await focusStar()
       await user.keyboard('{End}')
       expectActive('m12')
-      expect(star).toHaveFocus()
+      expect(getInput()).toHaveFocus()
+      within(row('m12')).getByRole('button', { name: ADD_STAR }).focus()
       await user.keyboard('{Home}')
       expectActive(SYSTEM_DEFAULT_VALUE)
+      expect(getInput()).toHaveFocus()
+      ;(await focusStarOf('m3')).focus()
+      await user.keyboard('{Control>}n{/Control}')
+      expectActive('m10')
+      expect(getInput()).toHaveFocus()
+    })
+
+    it('Escape on a focused star closes the popover and focus ends on the trigger', async () => {
+      const { user } = await focusStar()
+      const focusSpy = vi.spyOn(getInput(), 'focus')
+      await user.keyboard('{Escape}')
+      expect(screen.queryByRole('listbox')).toBeNull()
+      expect(screen.getByRole('combobox')).toHaveFocus()
+      // Escape is not a list key: it never sends focus to the search input first.
+      expect(focusSpy).not.toHaveBeenCalled()
+    })
+
+    it('other keys on a focused star leave focus on it', async () => {
+      const { user, star } = await focusStar()
+      await user.keyboard('{Shift}x')
+      expectActive('m1')
       expect(star).toHaveFocus()
     })
 
@@ -481,6 +510,80 @@ describe('list keyboard, pointer and ARIA (0.5.0)', () => {
       )
       // As in case (b): the row stays active and is named.
       expectActive('m1')
+    })
+  })
+
+  describe('one Tab stop in the list (0.7.0)', () => {
+    const stars = () => [...getListbox().querySelectorAll<HTMLElement>('.oms-star-btn')]
+    const tabbableStars = () => stars().filter((s) => s.tabIndex === 0)
+    const starOf = (value: string) => within(row(value)).getByRole('button', { name: /favorites$/ })
+
+    it("only the active row's star is tabbable", async () => {
+      await openSelector()
+      fireEvent.keyDown(getInput(), { key: 'ArrowDown' })
+      fireEvent.keyDown(getInput(), { key: 'ArrowDown' })
+      expectActive('m10')
+      expect(stars().length).toBeGreaterThan(1)
+      expect(tabbableStars()).toEqual([starOf('m10')])
+      for (const s of stars()) if (s !== starOf('m10')) expect(s).toHaveAttribute('tabindex', '-1')
+      // Hovering another row moves the stop with the active row.
+      fireEvent.pointerMove(row('m5'))
+      expect(tabbableStars()).toEqual([starOf('m5')])
+    })
+
+    it("Tab from the search input focuses the active row's star", async () => {
+      const { user } = await openSelector()
+      activateIndex(6)
+      expect(activeValue()).toBe('m5')
+      expect(getInput()).toHaveFocus()
+      await user.tab()
+      expect(screen.getByRole('button', { name: /^Sort:/ })).toHaveFocus()
+      await user.tab()
+      expect(screen.getByRole('button', { name: 'Filter: All types' })).toHaveFocus()
+      await user.tab()
+      expect(starOf('m5')).toHaveFocus()
+      // One stop: the next Tab leaves the list.
+      await user.tab()
+      expect(getListbox()).not.toContainElement(document.activeElement as HTMLElement)
+      // Shift+Tab comes back to the same star.
+      await user.tab({ shift: true })
+      expect(starOf('m5')).toHaveFocus()
+      expectActive('m5')
+    })
+
+    it('with the system row active, Tab skips the list', async () => {
+      const { user } = await openSelector()
+      expectActive(SYSTEM_DEFAULT_VALUE)
+      expect(tabbableStars()).toEqual([])
+      await user.tab()
+      await user.tab()
+      expect(screen.getByRole('button', { name: 'Filter: All types' })).toHaveFocus()
+      await user.tab()
+      expect(getListbox()).not.toContainElement(document.activeElement as HTMLElement)
+    })
+
+    it('favouriting from the focused star keeps the single tab stop on that star', async () => {
+      const { user, onChange } = await openSelector()
+      activateIndex(3)
+      expect(activeValue()).toBe('m1')
+      await user.tab()
+      await user.tab()
+      await user.tab()
+      expect(starOf('m1')).toHaveFocus()
+      await user.keyboard('{Enter}')
+      expect(onChange).not.toHaveBeenCalled()
+      // m1 moved to Favorites and remounted; focus followed to its new star.
+      expect(groupsOfRows()[1]).toEqual(['m1', 'm3', 'm10'])
+      expectActive('m1')
+      expect(document.activeElement).toBe(
+        within(row('m1')).getByRole('button', { name: REMOVE_STAR }),
+      )
+      expect(tabbableStars()).toEqual([document.activeElement])
+      // Out and back in lands on the same star.
+      await user.tab({ shift: true })
+      expect(screen.getByRole('button', { name: 'Filter: All types' })).toHaveFocus()
+      await user.tab()
+      expect(starOf('m1')).toHaveFocus()
     })
   })
 
@@ -952,6 +1055,49 @@ describe('windowed list (0.6.0)', () => {
       within(row('w0501')).getByRole('button', { name: REMOVE_STAR }),
     )
     expectActive('w0500')
+  }, 30_000)
+
+  it("3000 models: search, then Tab, focuses the far active row's star in view", async () => {
+    mockLayout()
+    const { user } = await openSelector({ models: manyModels(3000) })
+    setSearch('Window Model')
+    fireEvent.keyDown(getInput(), { key: 'End' })
+    expectActive('w3000')
+    // Scroll back to the top (scrollTop, as a wheel would): the active row is far below the window.
+    const listbox = getListbox()
+    listbox.scrollTop = 0
+    fireEvent.scroll(listbox)
+    expect(rowValues()).toContain('w0001')
+    await user.tab()
+    expect(screen.getByRole('button', { name: /^Sort:/ })).toHaveFocus()
+    await user.tab()
+    // The active row is pinned, so its star is mounted and takes the one stop.
+    const star = within(row('w3000')).getByRole('button', { name: ADD_STAR })
+    expect(star).toHaveFocus()
+    expect(getListbox().querySelectorAll('.oms-star-btn[tabindex="0"]')).toHaveLength(1)
+    expectActive('w3000')
+    // Its row is scrolled into view (31px rows in a 320px viewport): the list
+    // scrolls the focused star's row itself, and the window followed.
+    const top = 2999 * 31
+    expect(listbox.scrollTop).toBeGreaterThanOrEqual(top + 31 - 320)
+    expect(listbox.scrollTop).toBeLessThanOrEqual(top)
+    expect(rowValues()).not.toContain('w0001')
+  }, 30_000)
+
+  it('a pointer press released outside the list does not stop the next keyboard focus from scrolling', async () => {
+    mockLayout()
+    await openSelector({ models: manyModels(3000) })
+    fireEvent.keyDown(getInput(), { key: 'End' })
+    expectActive('w3000')
+    const listbox = getListbox()
+    listbox.scrollTop = 0
+    fireEvent.scroll(listbox)
+    // A press in the list (a scrollbar drag) whose release never reaches it.
+    fireEvent.pointerDown(listbox)
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+    // Keyboard focus on the active row's star scrolls its row into view.
+    act(() => within(row('w3000')).getByRole('button', { name: ADD_STAR }).focus())
+    expect(listbox.scrollTop).toBeGreaterThanOrEqual(2999 * 31 + 31 - 320)
   }, 30_000)
 
   it('windows without ResizeObserver', async () => {

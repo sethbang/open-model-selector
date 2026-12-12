@@ -1,7 +1,6 @@
 'use client'
 
 import * as React from 'react'
-import { flushSync } from 'react-dom'
 import { ModelItem, optionAttributes, renderInlineMeta } from './model-item'
 import { optionId } from './list-ids'
 import { groupOf, type ListRow } from './use-list-navigation'
@@ -75,8 +74,12 @@ export interface ModelListProps {
   optionIndexes: ReadonlyMap<string, number>
   activeIndex: number
   setActiveValue(v: string | null): void
-  /** Navigation keys from inside the list (a focused star). Enter is not passed on. */
+  /**
+   * Navigation keys from inside the list (a focused star). Enter is not passed
+   * on. A key it handles moves focus to `inputRef`, the search input.
+   */
   onKeyDown(e: React.KeyboardEvent<HTMLElement>): void
+  inputRef: React.RefObject<HTMLInputElement | null>
   /**
    * Changes when the active row should be scrolled into view: a navigation
    * key or a search change. Above 0 on mount, the active row is scrolled into
@@ -112,6 +115,7 @@ export function ModelList({
   activeIndex,
   setActiveValue,
   onKeyDown,
+  inputRef,
   scrollRequest,
   value,
   pastIds,
@@ -123,6 +127,8 @@ export function ModelList({
   children,
 }: ModelListProps) {
   const listRef = React.useRef<HTMLDivElement>(null)
+  /** A pointer press is in progress inside the list (its focus is not keyboard focus). */
+  const byPointer = React.useRef(false)
   const idOf = (row: ListRow) => rowOptionId(id, optionIndexes, row)
   // By option id: a model's id can equal the system row's value.
   const indexOf = (optionId?: string) => rows.findIndex((r) => idOf(r) === optionId)
@@ -192,16 +198,15 @@ export function ModelList({
   })
 
   const select = useStableCallback(onSelect)
+  // A navigation key on a star moves the active row and returns focus to the
+  // search input, so aria-activedescendant is always on a focused element.
   const listKeys = (e: React.KeyboardEvent<HTMLElement>) => {
-    if (e.key === 'Tab') {
-      // Tab from a star onto a row outside the window: render that row before
-      // the browser moves focus, so focus never runs out of mounted rows.
-      const from = (e.target as HTMLElement).closest('[role="option"]')
-      const i = indexOf(from?.id) + (e.shiftKey ? -1 : 1)
-      if (from && rows[i]?.kind === 'model' && !shown(i)) {
-        flushSync(() => win.scrollToIndex(i))
-      }
-    } else if (e.key !== 'Enter') onKeyDown(e)
+    // Radix prevents Escape before this runs: only a key handled here moves focus.
+    const was = e.defaultPrevented
+    if (e.key !== 'Enter') {
+      onKeyDown(e)
+      if (!was && e.defaultPrevented) inputRef.current?.focus()
+    }
   }
 
   /**
@@ -292,6 +297,30 @@ export function ModelList({
       data-oms-list=""
       data-oms-count={rows.length - +hasSystem}
       onKeyDown={listKeys}
+      // Keyboard focus on the active row's star (the Tab stop) scrolls its row
+      // into view through the window, which re-applies the scroll as rows are
+      // measured; the browser's own focus scroll alone can leave a far row out of
+      // view once the estimated heights above it change. Focus from a pointer
+      // press never scrolls: the press would end off the star, and its click
+      // would select the row.
+      // The press's own focus arrives in the same task as pointerdown; the timeout
+      // clears the flag when the release never reaches the list (a drag out, a
+      // scrollbar drag), so the next keyboard focus still scrolls.
+      onPointerDown={() => {
+        byPointer.current = true
+        setTimeout(() => (byPointer.current = false))
+      }}
+      onPointerUp={() => (byPointer.current = false)}
+      onPointerCancel={() => (byPointer.current = false)}
+      onFocus={(e) => {
+        if (
+          !byPointer.current &&
+          activeIndex >= 0 &&
+          indexOf(e.target.closest('[role="option"]')?.id) === activeIndex
+        )
+          win.scrollToIndex(activeIndex)
+        byPointer.current = false
+      }}
       onScroll={win.onScroll}
     >
       {children}

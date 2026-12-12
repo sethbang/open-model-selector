@@ -1286,13 +1286,15 @@ Use them as the `name` of a role query, for example `getByRole('button', { name:
 
 ### What changed
 
-The option of the current `value` now has visually hidden text after its name: `, current`, or `, current,` when the row shows a second line (provider, context length, price). With `value` set to `system_default`, the `Use System Default` option reads `Use System Default, current`. The text sits in a `<span class="oms-sr-only">`, so it is part of the option's text and accessible name, and sighted users see no change.
+The option of the current `value` now has visually hidden text after its name: `, current`, or `, current,` when the row shows a second line (provider, context length, price). With `value` set to `system_default`, the name of the `Use System Default` option starts with `Use System Default` and contains `current`. Browsers and Playwright compute `Use System Default , current`, with a space before the comma; jsdom computes `Use System Default, current`. The text sits in a `<span class="oms-sr-only">`, so it is part of the option's text and accessible name, and sighted users see no change.
 
 `aria-selected` still marks the active row, the one Enter selects, not the current value. Only the one row of the current value has the text.
 
+A model option's accessible name also no longer includes its star button's label. Each model option is named by its name, badges and details line through `aria-labelledby`. In 0.5.x a browser computed every model option's name from all of its content, so each one ended in `Add to favorites` or `Remove from favorites`, for example `GPT-4o openai 128K Add to favorites`. jsdom left the star out in both releases. The `Use System Default` option has no star and is still named by its content.
+
 ### Am I affected?
 
-You are affected when a test finds the option of the current `value` by its exact accessible name or its exact text, or snapshots the open list with `value` set. The most common case is `getByRole('option', { name: 'Use System Default' })` in a test that renders `value="system_default"`. Run this in your project:
+You are affected when a test finds the option of the current `value` by its exact accessible name or its exact text, or snapshots the open list with `value` set. Browser tests (Playwright, Cypress, Vitest browser mode) are also affected when they match a model option's name including `favorites`, or snapshot the accessibility tree of the open list. The most common case is `getByRole('option', { name: 'Use System Default' })` in a test that renders `value="system_default"`. Run this in your project:
 
 ```sh
 grep -rnE "ByRole\(['\"]option['\"], *\{ *name: *['\"]" src

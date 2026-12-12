@@ -21,6 +21,7 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - **The popover has a name.** Screen readers announce it as the dialog `Select a model` instead of an unnamed dialog.
 - **The list needs no `scrollIntoView` polyfill in jsdom.** Arrow keys, and opening with a `value`, no longer throw where `Element.prototype.scrollIntoView` is missing (plain jsdom). In 0.5.0 `cmdk` called it on every arrow key.
 - **The current model is identifiable inside the list.** The option of the current `value`, including `Use System Default`, adds a visually hidden `, current` to its name. `aria-selected` still marks the active row. See [MIGRATION.md](MIGRATION.md#current-option).
+- **Option names no longer repeat the star's label.** Each model option is named by its name, badges and details line (`aria-labelledby`), so browsers no longer end every option's name with `Add to favorites` or `Remove from favorites`. See [MIGRATION.md](MIGRATION.md#current-option).
 - **Starring the active row keeps it active and keeps focus on its star.** The row moves to Favorites and stays active, and a star that had focus (a click, or Enter on the focused star) keeps focus in the row's new place. In 0.5.0 the first row became active and focus fell to the page body.
 
 ### Changed

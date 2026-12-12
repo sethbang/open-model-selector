@@ -67,9 +67,12 @@ export function useRowWindow({
     /** The row whose scroll is still being applied, or -1. */
     target: -1,
     /**
-     * The row last scrolled to, kept until the user scrolls or the rows change,
-     * or -1. A width change re-applies its scroll: rows rewrap, and the popover
-     * takes its final width only after it opens.
+     * The row index last scrolled to by `scrollToIndex`, or -1. It is reset to
+     * -1 when the user scrolls (a scroll event whose `scrollTop` is not where
+     * the last apply left it) or when `rows` changes identity, and is otherwise
+     * kept, across any number of renders. Each width change makes it the scroll
+     * target again, re-applied at most 4 times (`tries`) like any other target:
+     * rows rewrap, and the popover takes its final width only after it opens.
      */
     held: -1,
     rows,

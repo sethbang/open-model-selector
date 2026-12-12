@@ -852,7 +852,7 @@ import { isDeprecated } from 'open-model-selector'
 
 From 1.0.0, an app that upgrades within 1.x never has to change its code, CSS or tests. A 1.x release does not break:
 
-- **Props, exports and types.** The names, signatures and shapes below, from `open-model-selector` and `open-model-selector/utils`.
+- **Props, exports and types.** The names, signatures and shapes below. The components, the hook, the `*SelectorProps` types, `UseModelsProps`, `UseModelsResult` and `FetchFn` come from `open-model-selector` only. Everything else comes from both `open-model-selector` and `open-model-selector/utils`.
   - Components: `ModelSelector`, `TextModelSelector`, `ImageModelSelector`, `VideoModelSelector` and the `SYSTEM_DEFAULT_VALUE` constant.
   - Hook: `useModels`.
   - Normalizers and extractors: `defaultModelNormalizer`, `defaultResponseExtractor`, `extractBaseFields`, `normalizeTextModel`, `normalizeImageModel`, `normalizeVideoModel`, `normalizeInpaintModel`, `normalizeEmbeddingModel`, `normalizeTtsModel`, `normalizeAsrModel`, `normalizeUpscaleModel`, `normalizeRerankModel`.
@@ -873,7 +873,7 @@ From 1.0.0, an app that upgrades within 1.x never has to change its code, CSS or
 
 ### The type-growth rule
 
-A minor release can add a member to `ModelType`, as 0.4.0 added `rerank`. A `switch` or a lookup over `ModelType` needs a default branch, so a new member does not break your build or your runtime.
+A minor release can add a member to `ModelType`, as 0.4.0 added `rerank`. Give every `switch` over `ModelType` a default branch. A `Record<ModelType, …>` also needs a fallback for a missing key. An exhaustive `never` check breaks the build when a member is added, so do not rely on one. See the 0.4.0 entry in [CHANGELOG.md](CHANGELOG.md).
 
 ```ts
 import type { ModelType } from 'open-model-selector'
@@ -892,7 +892,7 @@ function label(type: ModelType): string {
 
 ### Models are plain objects
 
-Pass models as plain objects and arrays of plain values, as the normalizers return them. A class instance with prototype getters, or a `Map` or `Set` field, is not supported.
+Pass models as plain objects and arrays of plain values, as the normalizers return them. A class instance with prototype getters, or a `Map` or `Set` field, can leave a row showing stale data when a field changes.
 
 ---
 

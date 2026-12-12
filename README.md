@@ -948,7 +948,8 @@ The component implements the [ARIA combobox pattern](https://www.w3.org/WAI/ARIA
 - Type-ahead filtering via the search input (auto-focused on open); each search change highlights the top result
 - Keys pressed while an IME is composing text are left to the IME
 - When the first row of a group is highlighted, the group heading scrolls into view with it
-- `Tab` moves through the favourite stars; pointer hover highlights a row, click selects it, and clicking a star toggles the favourite without selecting
+- `Tab` from the search input, past the sort and type-filter buttons, focuses the highlighted row's favourite star: the list is one Tab stop, and none while `Use System Default` is highlighted. An arrow key, `Home`, `End` or `Ctrl+N`/`J`/`P`/`K` on that star returns focus to the search input and moves the highlight
+- Pointer hover highlights a row, click selects it, and clicking a star toggles the favourite without selecting
 
 **Tooltips:**
 

@@ -38,6 +38,14 @@ mounted catalog through `window.__perf.catalog()`, never from the windowed DOM),
 `aria-activedescendant`, and keep the option inside the listbox rect (0.5 px tolerance). It prints
 a table and exits non-zero on any failure.
 
+At n = 3000 two Tab cases check the list's one Tab stop (`MIGRATION.md#tab-stop`; `Alt+Tab` in
+WebKit, whose plain Tab skips buttons on macOS). `tab-entry` scrolls to the middle, hovers a row
+and tabs from the search input: focus must land on that row's star, inside the listbox, with
+`scrollTop` moved by less than one viewport. `tab-entry-wheel` rests the pointer in the listbox's
+padding, then tabs after ArrowDown x3 and a wheel scroll far down, and after End and a scroll back
+to the top: each time the active row's star must have focus with its row inside the listbox. With
+the system row active, Tab must leave the list.
+
 CI runs Chromium after the perf guard (`.github/workflows/perf.yml`). WebKit and Firefox are run by
 hand before each release (`npx playwright install webkit firefox`, then the command with
 `--browser webkit` and `--browser firefox`); a failure there blocks the release.

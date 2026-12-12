@@ -12,6 +12,10 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - **Breaking (styling): the `cmdk-*` attributes and `data-value`.** The deprecated aliases 0.6.0 kept next to the `data-oms-*` hooks are gone from every element, so a selector or test that uses `[cmdk-item]`, `[data-value]` and the rest must move to the `data-oms-*` names. See [MIGRATION.md](MIGRATION.md#aliases-removed).
 - **Breaking (styling): `data-disabled` on rows.** The attribute was always `false` and the two CSS rules for `[data-disabled='true']` never applied. See [MIGRATION.md](MIGRATION.md#data-disabled).
 
+### Changed
+
+- **Breaking (keyboard): one Tab stop in the list.** Only the highlighted row's star is in the Tab order, so Tab from the search input or the toolbar lands on it and scrolls its row into view. In 0.6.x Tab went to the first mounted star, which in a long list made the view jump. With `Use System Default` highlighted, Tab skips the list. An arrow key, `Home`, `End` or `Ctrl+N`/`J`/`P`/`K` on a focused star returns focus to the search input and moves the highlight from there. See [MIGRATION.md](MIGRATION.md#tab-stop).
+
 ## [0.6.1] — 2026-12-12
 
 ### Fixed

@@ -1,7 +1,6 @@
 'use client'
 
 import * as React from 'react'
-import { flushSync } from 'react-dom'
 import { ModelItem, optionAttributes, renderInlineMeta } from './model-item'
 import { optionId } from './list-ids'
 import { groupOf, type ListRow } from './use-list-navigation'
@@ -75,8 +74,12 @@ export interface ModelListProps {
   optionIndexes: ReadonlyMap<string, number>
   activeIndex: number
   setActiveValue(v: string | null): void
-  /** Navigation keys from inside the list (a focused star). Enter is not passed on. */
+  /**
+   * Navigation keys from inside the list (a focused star). Enter is not passed
+   * on. A key it handles moves focus to `inputRef`, the search input.
+   */
   onKeyDown(e: React.KeyboardEvent<HTMLElement>): void
+  inputRef: React.RefObject<HTMLInputElement | null>
   /**
    * Changes when the active row should be scrolled into view: a navigation
    * key or a search change. Above 0 on mount, the active row is scrolled into
@@ -112,6 +115,7 @@ export function ModelList({
   activeIndex,
   setActiveValue,
   onKeyDown,
+  inputRef,
   scrollRequest,
   value,
   pastIds,
@@ -192,16 +196,13 @@ export function ModelList({
   })
 
   const select = useStableCallback(onSelect)
+  // A navigation key on a star moves the active row and returns focus to the
+  // search input, so aria-activedescendant is always on a focused element.
   const listKeys = (e: React.KeyboardEvent<HTMLElement>) => {
-    if (e.key === 'Tab') {
-      // Tab from a star onto a row outside the window: render that row before
-      // the browser moves focus, so focus never runs out of mounted rows.
-      const from = (e.target as HTMLElement).closest('[role="option"]')
-      const i = indexOf(from?.id) + (e.shiftKey ? -1 : 1)
-      if (from && rows[i]?.kind === 'model' && !shown(i)) {
-        flushSync(() => win.scrollToIndex(i))
-      }
-    } else if (e.key !== 'Enter') onKeyDown(e)
+    if (e.key !== 'Enter') {
+      onKeyDown(e)
+      if (e.defaultPrevented) inputRef.current?.focus()
+    }
   }
 
   /**

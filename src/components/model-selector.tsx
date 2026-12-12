@@ -256,6 +256,7 @@ function SearchPanel({
   children,
 }: SearchPanelProps) {
   const [search, setSearch] = React.useState('')
+  const inputRef = React.useRef<HTMLInputElement>(null)
   const listId = `oms-${safeDomId(React.useId())}-list`
 
   // The unsearched rows, by group.
@@ -299,6 +300,7 @@ function SearchPanel({
         {/* Combobox pattern focuses the search field when the popover
             opens so typing filters immediately. */}
         <input
+          ref={inputRef}
           data-oms-input=""
           type="text"
           role="combobox"
@@ -333,6 +335,7 @@ function SearchPanel({
           activeIndex={nav.activeIndex}
           setActiveValue={nav.setActiveValue}
           onKeyDown={navKeys}
+          inputRef={inputRef}
           scrollRequest={scrollRequest}
           value={value}
           pastIds={pastIds}

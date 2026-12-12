@@ -21,6 +21,17 @@
 // The expected option comes from the mounted catalog, never from the windowed
 // DOM: End is the last row, Home the system-default row.
 //
+// At n = 3000, two Tab cases (MIGRATION.md#tab-stop). Tab is Alt+Tab in WebKit,
+// whose plain Tab skips buttons on macOS:
+//  - tab-entry: `scrollTop` to the middle (about row 1500), hover a row there,
+//    then Tab from the search input past the toolbar. Focus is on the hovered
+//    (active) row's star, the star lies inside the listbox, and `scrollTop`
+//    moved by less than one viewport;
+//  - tab-entry-wheel: Home, ArrowDown x3, then wheel far down with the pointer
+//    resting in the listbox's padding, over no row, then Tab. Focus is on the active row's star, scrolled back into
+//    view. Then End, `scrollTop` 0, Tab: the last row's star, in view. Then
+//    Home (the system row, which has no star), wheel, Tab: focus leaves the list.
+//
 // Exits non-zero on any failure and prints a table. CI runs Chromium (perf.yml);
 // WebKit and Firefox are run by hand before each release (perf/README.md).
 import { existsSync, readFileSync } from 'node:fs'
@@ -346,9 +357,217 @@ async function runCase(browser, baseUrl, n, scenario) {
   return { n, scenario, failures }
 }
 
+// ---- Tab into the list (n = 3000) -----------------------------------------------
+
+const TAB_N = 3000
+/** Most Tab presses from the search input past the toolbar (Sort, type chip). */
+const MAX_TABS = 5
+
+/** The focused element: its star's row value, its box against the listbox's, and the scroll. */
+function pageFocusState() {
+  const list = document.querySelector('[role="listbox"][data-oms-list]')
+  const el = document.activeElement
+  const star = el?.classList.contains('oms-star-btn') ? el : null
+  const lr = list?.getBoundingClientRect()
+  const r = star?.getBoundingClientRect()
+  const top = lr ? lr.top + list.clientTop : 0
+  const option = star?.closest('[role="option"]')
+  const or = option?.getBoundingClientRect()
+  const inside = (b) => !!b && b.top >= top - 0.5 && b.bottom <= top + list.clientHeight + 0.5
+  return {
+    star: !!star,
+    inList: !!list && list.contains(el),
+    inToolbar: !!el?.closest('.oms-search-container'),
+    value: option?.getAttribute('data-oms-value') ?? null,
+    starInside: inside(r),
+    rowInside: inside(or),
+    scrollTop: list?.scrollTop ?? 0,
+    viewport: list?.clientHeight ?? 0,
+  }
+}
+
+/** The active option: its value and whether it lies inside the listbox. */
+function pageActiveState() {
+  const list = document.querySelector('[role="listbox"][data-oms-list]')
+  const input = document.querySelector('input[role="combobox"]')
+  const option = document.getElementById(input?.getAttribute('aria-activedescendant') ?? '')
+  const lr = list.getBoundingClientRect()
+  const r = option?.getBoundingClientRect()
+  const top = lr.top + list.clientTop
+  return {
+    value: option?.getAttribute('data-oms-value') ?? null,
+    inView: !!r && r.bottom > top && r.top < top + list.clientHeight,
+    scrollTop: list.scrollTop,
+  }
+}
+
+/** Tab from the search input until focus is on a star or leaves the toolbar. */
+async function tabIntoList(page, tabKey) {
+  await page.focus('input[role="combobox"]')
+  let state
+  for (let k = 0; k < MAX_TABS; k++) {
+    await page.keyboard.press(tabKey)
+    await settle(page)
+    state = await page.evaluate(pageFocusState)
+    if (state.star || !state.inToolbar) break
+  }
+  return state
+}
+
+/** The listbox's middle, in page coordinates. */
+const listCenter = (page) =>
+  page.evaluate(() => {
+    const r = document.querySelector('[role="listbox"][data-oms-list]').getBoundingClientRect()
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2, width: r.width }
+  })
+
+async function runTabCase(browser, baseUrl, scenario, tabKey) {
+  const context = await browser.newContext({
+    viewport: { width: 1280, height: 800 },
+    reducedMotion: 'reduce',
+  })
+  const page = await context.newPage()
+  const errors = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  const failures = { setup: [], tab: [] }
+  try {
+    await page.goto(`${baseUrl}/${VARIANT}/`)
+    await page.waitForFunction(() => window.__perf !== undefined)
+    await page.mouse.move(0, 0)
+    await page.evaluate((n) => window.__perf.mount({ n, variant: 'full' }), TAB_N)
+    await page.click('button[role="combobox"]')
+    await page.waitForSelector('[role="listbox"][data-oms-list] [role="option"]')
+    await settle(page)
+    const now = Date.now()
+    const pastIds = (await page.evaluate(() => window.__perf.catalog()))
+      .filter((m) => m.deprecationDate && isDeprecated(m.deprecationDate, now))
+      .map((m) => m.id)
+    const expected = await page.evaluate(pageExpectedOrder, [SYSTEM_VALUE, pastIds])
+
+    if (scenario === 'tab-entry') {
+      // Scroll to the middle, then hover the row under the listbox's middle.
+      await page.evaluate(() => {
+        const list = document.querySelector('[role="listbox"][data-oms-list]')
+        list.scrollTop = list.scrollHeight / 2
+      })
+      await settle(page)
+      const c = await listCenter(page)
+      await page.mouse.move(c.x, c.y - 5)
+      await page.mouse.move(c.x, c.y)
+      await settle(page)
+      const hovered = await page.evaluate(
+        ({ x, y }) =>
+          document
+            .elementFromPoint(x, y)
+            ?.closest('[role="option"]')
+            ?.getAttribute('data-oms-value'),
+        c,
+      )
+      const active = await page.evaluate(pageActiveState)
+      if (!hovered || active.value !== hovered) {
+        failures.setup.push(`hover: active ${active.value}, hovered ${hovered}`)
+      }
+      if (active.scrollTop < 1000)
+        failures.setup.push(`scrollTop ${active.scrollTop}: not scrolled`)
+      const state = await tabIntoList(page, tabKey)
+      if (!state.star) failures.tab.push(`Tab did not reach a star (in list: ${state.inList})`)
+      else {
+        if (state.value !== hovered)
+          failures.tab.push(`star of ${state.value}, expected ${hovered}`)
+        if (!state.starInside) failures.tab.push('focused star is outside the listbox')
+        const moved = Math.abs(state.scrollTop - active.scrollTop)
+        if (!(moved < state.viewport)) {
+          failures.tab.push(`scrollTop moved ${moved}px, one viewport is ${state.viewport}px`)
+        }
+      }
+    } else {
+      // The pointer rests in the listbox's left padding (8px), over the list but
+      // over no row, so the wheel scrolls the list and no row moves under the
+      // pointer (WebKit re-activates the row under a still pointer after a scroll).
+      const c = await listCenter(page)
+      await page.mouse.move(c.x - c.width / 2 + 3, c.y)
+      await page.focus('input[role="combobox"]')
+      await page.keyboard.press('Home')
+      for (let k = 0; k < 3; k++) await page.keyboard.press('ArrowDown')
+      await settle(page)
+      const wheelFar = async () => {
+        for (let k = 0; k < 12; k++) await page.mouse.wheel(0, 4000)
+        await settle(page)
+        return page.evaluate(pageActiveState)
+      }
+      let active = await wheelFar()
+      if (active.value !== expected[3]) {
+        failures.setup.push(`after the wheel: active ${active.value}, expected ${expected[3]}`)
+      }
+      if (active.inView || active.scrollTop < 5000) {
+        failures.setup.push(
+          `wheel did not move the active row out of view (scrollTop ${active.scrollTop})`,
+        )
+      }
+      let state = await tabIntoList(page, tabKey)
+      if (!state.star) failures.tab.push(`Tab did not reach a star (in list: ${state.inList})`)
+      else {
+        if (state.value !== expected[3]) {
+          failures.tab.push(`star of ${state.value}, expected ${expected[3]}`)
+        }
+        if (!state.rowInside) failures.tab.push("the active row's star is focused out of view")
+      }
+
+      // Far down: End, then back to the top, then Tab. The last row sits below
+      // thousands of unmeasured rows; its star still comes into view.
+      await page.focus('input[role="combobox"]')
+      await page.keyboard.press('End')
+      await settle(page)
+      await page.evaluate(() => {
+        document.querySelector('[role="listbox"][data-oms-list]').scrollTop = 0
+      })
+      await settle(page)
+      active = await page.evaluate(pageActiveState)
+      if (active.value !== expected.at(-1) || active.inView) {
+        failures.setup.push(
+          `after End and scrollTop 0: active ${active.value} (in view ${active.inView})`,
+        )
+      }
+      state = await tabIntoList(page, tabKey)
+      if (!state.star)
+        failures.tab.push(`far row: Tab did not reach a star (in list: ${state.inList})`)
+      else {
+        if (state.value !== expected.at(-1)) {
+          failures.tab.push(`far row: star of ${state.value}, expected ${expected.at(-1)}`)
+        }
+        if (!state.rowInside)
+          failures.tab.push("far row: the active row's star is focused out of view")
+      }
+
+      // The system row has no star: Tab leaves the list.
+      await page.focus('input[role="combobox"]')
+      await page.keyboard.press('Home')
+      await settle(page)
+      active = await wheelFar()
+      if (active.value !== SYSTEM_VALUE) {
+        failures.setup.push(
+          `after Home and the wheel: active ${active.value}, expected the system row`,
+        )
+      }
+      state = await tabIntoList(page, tabKey)
+      if (state.star || state.inList) {
+        failures.tab.push(
+          `system row active: Tab focused ${state.star ? `the star of ${state.value}` : 'the list'}`,
+        )
+      }
+    }
+  } catch (e) {
+    failures.setup.push(`threw: ${e.message}`)
+  } finally {
+    await context.close()
+  }
+  if (errors.length) failures.setup.push(`page error: ${errors[0]}`)
+  return { n: TAB_N, scenario, failures }
+}
+
 // ---- Report -----------------------------------------------------------------
 
-const cell = (problems) => (problems.length ? 'FAIL' : 'PASS')
+const cell = (problems) => (!problems ? '-' : problems.length ? 'FAIL' : 'PASS')
 const columns = [
   ['n', (r) => String(r.n)],
   ['case', (r) => r.scenario],
@@ -358,6 +577,7 @@ const columns = [
   ['End again', (r) => cell(r.failures.end2)],
   [`ArrowUp x${ARROW_UPS}`, (r) => cell(r.failures.up)],
   ['open on value', (r) => cell(r.failures.value)],
+  ['Tab', (r) => cell(r.failures.tab)],
 ]
 
 function table(results) {
@@ -383,6 +603,12 @@ try {
   for (const n of args.ns) {
     for (const scenario of ['plain', 'restyle', 'late-restyle', 'width']) {
       results.push(await runCase(browser, baseUrl, n, scenario))
+    }
+  }
+  if (args.ns.includes(TAB_N)) {
+    const tabKey = args.browser === 'webkit' ? 'Alt+Tab' : 'Tab'
+    for (const scenario of ['tab-entry', 'tab-entry-wheel']) {
+      results.push(await runTabCase(browser, baseUrl, scenario, tabKey))
     }
   }
 } finally {

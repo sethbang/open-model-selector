@@ -34,6 +34,7 @@ How to use this file: the Version column of the summary table names the release 
 | 0.6.0   | The list opens on the current model            | Tests that press keys right after opening with a `value`; keyboard users | small           | [#open-on-value](#open-on-value)                         |
 | 0.7.0   | The `cmdk-*` and `data-value` aliases are gone | Custom CSS and tests that use `cmdk-*` or `data-value`                   | small           | [#aliases-removed](#aliases-removed)                     |
 | 0.7.0   | `data-disabled` is gone                        | Custom CSS that selects `[data-disabled]` on rows                        | none            | [#data-disabled](#data-disabled)                         |
+| 0.7.0   | One Tab stop in the list                       | Tests that tab to or between stars; keyboard users                       | small           | [#tab-stop](#tab-stop)                                   |
 
 <a id="model-types"></a>
 
@@ -1428,3 +1429,59 @@ If it prints nothing, you are not affected.
 ### What to do
 
 Delete the selectors or assertions. A rule for `[data-disabled='true']` never matched a row, so deleting it changes nothing. A test that expects `data-disabled="false"` fails on `null`; delete the assertion, or assert `aria-disabled` instead.
+
+<a id="tab-stop"></a>
+
+## One Tab stop in the list
+
+### What changed
+
+In 0.6.x every row's star button was a Tab stop, and Tab from the search input or the toolbar went to the first star in DOM order. In a list of more than 100 matching rows, that star belongs to a row mounted above the visible area, so the list jumped up by about nine rows, or to the top.
+
+In 0.7.0 the list is one Tab stop:
+
+- Only the star of the highlighted row (the active option, which `aria-activedescendant` names) has `tabindex="0"`. Every other star has `tabindex="-1"`.
+- Tab from the toolbar focuses that star, and the browser scrolls its row into view. Shift+Tab out of the list and Tab back in returns to the same star.
+- When `Use System Default` is highlighted, no star is a Tab stop, so Tab skips the list.
+- Hovering a row highlights it, as in 0.6.x, so after a hover Tab goes to the star of the row under the pointer.
+- After a mouse-wheel scroll with no hover, the highlight stays where it was, so Tab scrolls the list back to the highlighted row.
+
+A navigation key pressed on a focused star (`↑`, `↓`, `Home`, `End`, `Alt` or `Meta` with an arrow, `Ctrl+N`, `Ctrl+J`, `Ctrl+P`, `Ctrl+K`) moves focus back to the search input and moves the highlight from there. In 0.6.x focus stayed on the star. `Enter` and `Space` on a star still toggle the favourite, and focus follows the star when its row moves between Favorites and All Models.
+
+### Am I affected?
+
+You are affected when tests or automation press Tab to reach a star, tab from one star to the next, or expect focus to stay on a star after an arrow key. Run this in your project. Add your browser test folders, such as `e2e`, after `src`:
+
+```sh
+grep -rnE "\.tab\(|Tab['\"}]|oms-star-btn|to favorites|from favorites" src
+```
+
+Check each match that moves focus onto a star, between stars, or away from a star with a key. Keyboard users reach another row's star by moving the highlight to that row first.
+
+### What to do
+
+1. To reach a row's star with the keyboard, highlight the row first, then press Tab from the search input until focus is in the list:
+
+   <!-- snippet: tab-stop-star -->
+
+   ```tsx
+   import { screen } from '@testing-library/react'
+   import userEvent from '@testing-library/user-event'
+
+   /** Highlights the option named `name` with ArrowDown, then tabs to its star. */
+   export async function focusStar(name: string): Promise<Element | null> {
+     const user = userEvent.setup()
+     const input = screen.getByRole('combobox', { name: 'Search models' })
+     const option = await screen.findByRole('option', { name: (n) => n.startsWith(name) })
+     await user.click(input)
+     await user.keyboard('{Home}')
+     for (let i = 0; i < 500 && input.getAttribute('aria-activedescendant') !== option.id; i++) {
+       await user.keyboard('{ArrowDown}')
+     }
+     for (let i = 0; i < 5 && !option.contains(document.activeElement); i++) await user.tab()
+     return document.activeElement
+   }
+   ```
+
+2. Replace a Tab from one star to the next with `↓` and Tab: `↓` returns focus to the search input and highlights the next row, and Tab past the toolbar reaches that row's star.
+3. Where a test expects focus to stay on a star after an arrow key, `Home`, `End` or `Ctrl+N`/`J`/`P`/`K`, expect focus on the search input instead, and read the highlighted row from its `aria-activedescendant`.

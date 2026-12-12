@@ -1363,6 +1363,7 @@ function renderList(
         activeIndex: 0,
         setActiveValue: () => {},
         onKeyDown: () => {},
+        inputRef: { current: null },
         scrollRequest: 0,
         value,
         pastIds: new Set<string>(),

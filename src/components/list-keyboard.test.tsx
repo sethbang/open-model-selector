@@ -4,8 +4,8 @@
  * Tests tagged `[known bug]` assert the current (buggy) behaviour; a fix flips
  * the assertion so the change is visible in review.
  *
- * Assertions go through roles, names, `aria-*` and `data-value` only, never
- * through `cmdk-*` attributes, so they survive the move off cmdk.
+ * Assertions go through roles, names, `aria-*` and `data-oms-value` only, never
+ * through styling-hook attributes other than that one.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, cleanup, within, act } from '@testing-library/react'

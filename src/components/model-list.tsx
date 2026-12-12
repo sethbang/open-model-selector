@@ -290,7 +290,6 @@ export function ModelList({
       aria-label="Suggestions"
       tabIndex={-1}
       data-oms-list=""
-
       data-oms-count={rows.length - +hasSystem}
       onKeyDown={listKeys}
       onScroll={win.onScroll}

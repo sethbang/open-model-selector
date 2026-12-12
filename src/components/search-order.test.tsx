@@ -322,7 +322,7 @@ describe('search order (0.5.0 golden)', { timeout: 60_000 }, () => {
   )
 
   // cmdk 1.1.1 tries to move the best-scoring group first, but it looks groups
-  // up by id in `data-value`, which holds the heading text, so it never does.
+  // up by id in a `data-value` attribute that held the heading text, so it never did.
   // This shows the pinned groupOrder is not vacuous: Favorites ranks lower here
   // and still comes first.
   it('keeps Favorites before All Models even when Favorites scores lower', async () => {

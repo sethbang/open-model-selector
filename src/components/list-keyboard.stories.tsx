@@ -39,12 +39,10 @@ const LAST_VALUE = MODELS[MODELS.length - 1]!.id
  * attribute selectors lose to the library's `.oms-popover-content [data-oms-item]`
  * (8px 12px), so they have no effect (pinned in the story).
  */
-const BARE_RESTYLE_CSS = ['[data-oms-item] { padding: 14px 12px; }'].join('\n')
+const BARE_RESTYLE_CSS = '[data-oms-item] { padding: 14px 12px; }'
 
 /** The same declarations with selectors raised so they apply; the story runs with these. */
-const RESTYLE_CSS = [
-  '.oms-popover-content [data-oms-item][data-oms-item] { padding: 14px 12px; }',
-].join('\n')
+const RESTYLE_CSS = '.oms-popover-content [data-oms-item][data-oms-item] { padding: 14px 12px; }'
 
 const TOLERANCE = 0.5
 

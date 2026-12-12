@@ -300,7 +300,6 @@ function SearchPanel({
             opens so typing filters immediately. */}
         <input
           data-oms-input=""
-
           type="text"
           role="combobox"
           aria-label="Search models"

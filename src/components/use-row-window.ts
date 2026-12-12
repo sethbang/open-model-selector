@@ -146,10 +146,11 @@ export function useRowWindow({
       const option = el.querySelectorAll(OPTION)[s.rendered.indexOf(i)]
       // The first row of a group brings its heading along.
       // (A group's rows wrapper follows its heading.)
+      // Optional calls: plain jsdom has no scrollIntoView.
       if (option && !option.previousElementSibling) {
-        option.parentElement!.previousElementSibling?.scrollIntoView({ block: 'nearest' })
+        option.parentElement!.previousElementSibling?.scrollIntoView?.({ block: 'nearest' })
       }
-      option?.scrollIntoView({ block: 'nearest' })
+      option?.scrollIntoView?.({ block: 'nearest' })
     }
     s.top = el.scrollTop
     return s.top !== before

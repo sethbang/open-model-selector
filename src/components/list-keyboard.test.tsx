@@ -519,6 +519,20 @@ describe('list keyboard, pointer and ARIA (0.5.0)', () => {
       expectActive('m3')
     })
 
+    it('opening with a value works without Element.scrollIntoView (plain jsdom)', async () => {
+      const saved = Element.prototype.scrollIntoView
+      // @ts-expect-error -- removed: jsdom has none, the component setup polyfills it
+      delete Element.prototype.scrollIntoView
+      try {
+        await openSelector({ value: 'm5' })
+        expectActive('m5')
+        fireEvent.keyDown(getInput(), { key: 'ArrowDown' })
+        expectActive('m6')
+      } finally {
+        Element.prototype.scrollIntoView = saved
+      }
+    })
+
     it('Enter right after opening selects the value again', async () => {
       const { onChange } = await openSelector({ value: 'm5' })
       fireEvent.keyDown(getInput(), { key: 'Enter' })

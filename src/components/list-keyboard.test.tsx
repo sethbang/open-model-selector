@@ -1247,3 +1247,196 @@ describe('opening before the models arrive (0.7.0)', () => {
     expectActive('m6')
   })
 })
+
+describe('the highlighted row shows its tooltip for keyboard users (0.7.0)', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    localStorage.setItem('open-model-selector-favorites', JSON.stringify(FAVORITE_IDS))
+  })
+  afterEach(() => {
+    cleanup()
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+    localStorage.clear()
+  })
+
+  const tooltips = () => [...document.querySelectorAll<HTMLElement>('[role="tooltip"]')]
+  /** The one tooltip on screen, by the model name in its title. */
+  const tooltipName = () => {
+    const t = tooltips()
+    expect(t).toHaveLength(1)
+    return t[0].querySelector('h4')!.textContent
+  }
+  const nameOf = (value: string) => MODELS.find((m) => m.id === value)!.name
+  const wait = (ms: number) => act(() => void vi.advanceTimersByTime(ms))
+  const key = (k: string) => fireEvent.keyDown(getInput(), { key: k })
+  /** Every option that has `aria-describedby`, by value. */
+  const describedOptions = () =>
+    options()
+      .filter((o) => o.hasAttribute('aria-describedby'))
+      .map((o) => o.getAttribute('data-oms-value'))
+  /** Opens with real timers, then switches to fake ones. */
+  async function open(props: Partial<React.ComponentProps<typeof ModelSelector>> = {}) {
+    const utils = await openSelector(props)
+    vi.useFakeTimers()
+    return utils
+  }
+
+  it('arrowing to a row shows its tooltip after 500 ms, and the active option is described by it', async () => {
+    await open()
+    key('ArrowDown')
+    key('ArrowDown')
+    const active = activeValue()
+    expect(active).toBe('m10')
+    wait(500)
+    expect(tooltipName()).toBe(nameOf(active))
+    const tip = tooltips()[0]
+    expect(tip.id).not.toBe('')
+    expect(row(active)).toHaveAttribute('aria-describedby', tip.id)
+    expect(describedOptions()).toEqual([active])
+  })
+
+  it('not before 500 ms', async () => {
+    await open()
+    key('ArrowDown')
+    wait(499)
+    expect(tooltips()).toHaveLength(0)
+    expect(describedOptions()).toEqual([])
+    wait(1)
+    expect(tooltipName()).toBe(nameOf(activeValue()))
+  })
+
+  it('moving to another row hides it at once and restarts the delay', async () => {
+    await open()
+    key('ArrowDown')
+    wait(500)
+    expect(tooltipName()).toBe(nameOf('m3'))
+    key('ArrowDown')
+    expect(activeValue()).toBe('m10')
+    expect(tooltips()).toHaveLength(0)
+    expect(describedOptions()).toEqual([])
+    wait(499)
+    expect(tooltips()).toHaveLength(0)
+    wait(1)
+    expect(tooltipName()).toBe(nameOf('m10'))
+    expect(describedOptions()).toEqual(['m10'])
+  })
+
+  it('typing in search never shows it between keystrokes; shows for the new active row after the pause', async () => {
+    await open()
+    key('ArrowDown')
+    wait(500)
+    expect(tooltipName()).toBe(nameOf('m3'))
+    // Each keystroke keeps the same new row active, so only a restart per
+    // keystroke keeps the tooltip away.
+    setSearch('Ki')
+    const target = activeValue()
+    expect(target).not.toBe('m3')
+    expect(tooltips()).toHaveLength(0)
+    for (const search of ['Kil', 'Kilo']) {
+      wait(400)
+      expect(tooltips()).toHaveLength(0)
+      setSearch(search)
+      expect(activeValue()).toBe(target)
+      expect(tooltips()).toHaveLength(0)
+    }
+    wait(499)
+    expect(tooltips()).toHaveLength(0)
+    wait(1)
+    expect(tooltipName()).toBe(nameOf(target))
+    expect(describedOptions()).toEqual([target])
+  })
+
+  it('a pointer move hides the keyboard tooltip and hover takes over', async () => {
+    await open()
+    key('ArrowDown')
+    wait(500)
+    expect(tooltipName()).toBe(nameOf('m3'))
+    const hovered = row('m5')
+    fireEvent.pointerOver(hovered.querySelector('.oms-tooltip-trigger')!)
+    fireEvent.pointerMove(hovered)
+    expect(activeValue()).toBe('m5')
+    expect(tooltips()).toHaveLength(0)
+    wait(200)
+    expect(tooltipName()).toBe(nameOf('m5'))
+    // The pointer path is unchanged: the option is not described by it.
+    expect(describedOptions()).toEqual([])
+    // Later pauses on the hovered row show nothing new from the keyboard.
+    wait(1000)
+    expect(tooltips()).toHaveLength(1)
+  })
+
+  it('hover and keyboard do not show two tooltips', async () => {
+    await open()
+    // The pointer rests on a row and its hover tooltip shows.
+    const hovered = row('m5')
+    fireEvent.pointerOver(hovered.querySelector('.oms-tooltip-trigger')!)
+    fireEvent.pointerMove(hovered)
+    wait(200)
+    expect(tooltipName()).toBe(nameOf('m5'))
+    // Arrowing away fires no pointer event on the rested row.
+    key('ArrowDown')
+    key('ArrowDown')
+    expect(activeValue()).toBe('m7')
+    wait(500)
+    expect(tooltipName()).toBe(nameOf('m7'))
+    expect(describedOptions()).toEqual(['m7'])
+  })
+
+  it('Escape closes the popover and the tooltip with it', async () => {
+    await open()
+    key('ArrowDown')
+    wait(500)
+    expect(tooltipName()).toBe(nameOf('m3'))
+    key('Escape')
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+    expect(tooltips()).toHaveLength(0)
+  })
+
+  it('list scroll hides it', async () => {
+    await open()
+    key('ArrowDown')
+    wait(500)
+    expect(tooltipName()).toBe(nameOf('m3'))
+    fireEvent.scroll(getListbox())
+    expect(tooltips()).toHaveLength(0)
+    expect(describedOptions()).toEqual([])
+  })
+
+  it('a pointer nudge on the row it rests on keeps the hover tooltip, without the description', async () => {
+    await open()
+    const hovered = row('m5')
+    fireEvent.pointerOver(hovered.querySelector('.oms-tooltip-trigger')!)
+    fireEvent.pointerMove(hovered)
+    wait(200)
+    expect(tooltipName()).toBe(nameOf('m5'))
+    // A search that keeps the hovered row active hands the list to the keyboard.
+    setSearch('Ech')
+    expect(activeValue()).toBe('m5')
+    wait(500)
+    expect(tooltipName()).toBe(nameOf('m5'))
+    expect(describedOptions()).toEqual(['m5'])
+    // The pointer takes over again; it is still on the row, so the tooltip stays.
+    fireEvent.pointerMove(hovered)
+    expect(tooltipName()).toBe(nameOf('m5'))
+    expect(describedOptions()).toEqual([])
+  })
+
+  it('a wheel in the list cancels a pending tooltip', async () => {
+    await open()
+    key('ArrowDown')
+    wait(300)
+    fireEvent.wheel(getListbox())
+    wait(1000)
+    expect(tooltips()).toHaveLength(0)
+    expect(describedOptions()).toEqual([])
+  })
+
+  it('opening, with or without a value, shows nothing until a key', async () => {
+    await open({ value: 'm5' })
+    expectActive('m5')
+    wait(1000)
+    expect(tooltips()).toHaveLength(0)
+    expect(describedOptions()).toEqual([])
+  })
+})

@@ -56,6 +56,11 @@
 // that row's star; Enter on the chip and Shift+Tab closes the menu and focuses
 // the chip. Exactly one item has tabIndex 0 at each step.
 //
+// keyboard-tooltip, at the smallest n (MIGRATION.md#keyboard-tooltip): see
+// runKeyboardTooltipCase. The active row shows its tooltip 500 ms after the last
+// key, beside it and named by its option's aria-describedby; never between keys,
+// one at a time with hover, past the fold, not after a wheel; Escape closes all.
+//
 // Exits non-zero on any failure and prints a table. CI runs Chromium (perf.yml);
 // WebKit and Firefox are run by hand before each release (perf/README.md).
 import { existsSync, readFileSync } from 'node:fs'
@@ -939,6 +944,200 @@ async function runFilterMenuCase(browser, baseUrl, n, tabKey) {
   return { n, scenario: 'filter-menu', failures }
 }
 
+// ---- Keyboard tooltip (MIGRATION.md#keyboard-tooltip) -----------------------------
+
+/** Past the 500 ms keyboard delay, with room for a slow engine. */
+const TOOLTIP_WAIT_MS = 700
+/** Well inside the 500 ms delay: a pause between keystrokes. */
+const KEY_GAP_MS = 300
+
+/**
+ * The tooltips on screen and the active option: whether there is exactly one,
+ * its title, whether it sits beside the active row's name (right or left of it,
+ * overlapping it vertically), and the option's `aria-describedby`.
+ */
+function pageTooltipState() {
+  const tips = [...document.querySelectorAll('[role="tooltip"].oms-hover-content')]
+  const input = document.querySelector('input[role="combobox"]')
+  const option = document.getElementById(input?.getAttribute('aria-activedescendant') ?? '')
+  const trigger = option?.querySelector('.oms-tooltip-trigger')
+  const list = document.querySelector('[role="listbox"][data-oms-list]')
+  const tip = tips[0]
+  const t = tip?.getBoundingClientRect()
+  const r = trigger?.getBoundingClientRect()
+  const lr = list?.getBoundingClientRect()
+  return {
+    open: !!list,
+    count: tips.length,
+    title: tip?.querySelector('h4')?.textContent ?? null,
+    active: option?.getAttribute('data-oms-value') ?? null,
+    activeName: option?.querySelector('.oms-item-name-text')?.textContent ?? null,
+    describedBy: option?.getAttribute('aria-describedby') ?? null,
+    tipId: tip?.id ?? null,
+    beside:
+      !!t &&
+      !!r &&
+      t.width > 0 &&
+      t.height > 0 &&
+      (t.left >= r.right - 0.5 || t.right <= r.left + 0.5) &&
+      t.top < r.bottom &&
+      t.bottom > r.top,
+    rowInList: !!r && !!lr && r.top >= lr.top - 0.5 && r.bottom <= lr.bottom + 0.5,
+    scrollTop: list?.scrollTop ?? 0,
+  }
+}
+
+/**
+ * keyboard-tooltip: ArrowDown x3 shows nothing at once, then (after 700 ms)
+ * one tooltip beside the active row, named by the option's `aria-describedby`.
+ * The next ArrowDown hides it within 50 ms. Fast arrowing (keys 300 ms apart)
+ * shows none until the pause, then one, for the row it stopped on. Typing in
+ * search while one is pending shows none between keystrokes, then one for the
+ * active row. With the pointer resting on a row (its hover tooltip shown),
+ * arrowing away shows exactly one tooltip, the active row's. With the pointer
+ * parked on the search input, End scrolls the list and the last row still gets
+ * its tooltip. A wheel over the list while one is pending cancels it. One
+ * Escape closes the popover and the tooltip.
+ */
+async function runKeyboardTooltipCase(browser, baseUrl, n) {
+  const failures = { setup: [], tooltip: [] }
+  let opened
+  try {
+    opened = await openList(browser, baseUrl, n)
+    const { page, expected } = opened
+    const state = () => page.evaluate(pageTooltipState)
+    const wait = (ms) => page.waitForTimeout(ms)
+    const fail = (step, msg) => failures.tooltip.push(`${step}: ${msg}`)
+    /** No tooltip on screen, and the active option is described by none. */
+    const none = (s, step) => {
+      if (s.count !== 0) fail(step, `${s.count} tooltip(s) ("${s.title}"), expected none`)
+      if (s.describedBy) fail(step, `active option has aria-describedby ${s.describedBy}`)
+    }
+    /** Exactly one tooltip, the active row's, beside it and describing it. */
+    const one = (s, step, value) => {
+      if (value && s.active !== value)
+        failures.setup.push(`${step}: active ${s.active}, expected ${value}`)
+      if (s.count !== 1) return fail(step, `${s.count} tooltips, expected one`)
+      if (s.title !== s.activeName)
+        fail(step, `tooltip for "${s.title}", active row "${s.activeName}"`)
+      if (!s.beside) fail(step, 'tooltip is not beside the active row')
+      if (!s.tipId || s.describedBy !== s.tipId) {
+        fail(step, `aria-describedby ${s.describedBy}, tooltip id ${s.tipId}`)
+      }
+    }
+    await page.focus('input[role="combobox"]')
+
+    // ArrowDown x3: nothing at once, one tooltip after the pause.
+    for (let k = 0; k < 3; k++) await page.keyboard.press('ArrowDown')
+    let s = await state()
+    if (s.active !== expected[3]) failures.setup.push(`ArrowDown x3: active ${s.active}`)
+    none(s, 'ArrowDown x3, at once')
+    await wait(TOOLTIP_WAIT_MS)
+    one(await state(), 'ArrowDown x3, after the pause', expected[3])
+
+    // The next key hides it at once.
+    await page.keyboard.press('ArrowDown')
+    try {
+      await page.waitForFunction(
+        () => !document.querySelector('[role="tooltip"].oms-hover-content'),
+        undefined,
+        { timeout: 50, polling: 'raf' },
+      )
+    } catch {
+      fail('ArrowDown', 'tooltip still shown 50 ms after the key')
+    }
+    none(await state(), 'ArrowDown')
+
+    // Fast arrowing: none between keys, one for the row it stopped on.
+    for (let k = 0; k < 5; k++) {
+      await wait(KEY_GAP_MS)
+      await page.keyboard.press('ArrowDown')
+      none(await state(), `fast ArrowDown ${k + 1}`)
+    }
+    await wait(TOOLTIP_WAIT_MS)
+    one(await state(), 'fast arrowing, after the pause', expected[9])
+
+    // Typing while one is pending: none between keystrokes.
+    await page.keyboard.press('ArrowUp')
+    const typed = (await state()).activeName.slice(0, 3)
+    for (const ch of typed) {
+      await wait(KEY_GAP_MS)
+      await page.keyboard.type(ch)
+      none(await state(), `typing "${ch}"`)
+    }
+    await wait(TOOLTIP_WAIT_MS)
+    one(await state(), `typing "${typed}", after the pause`)
+    // Clearing the search makes the system row (no tooltip) active.
+    await page.fill('input[role="combobox"]', '')
+    await page.keyboard.press('ArrowDown')
+    await wait(TOOLTIP_WAIT_MS)
+    one(await state(), 'cleared search, ArrowDown', expected[1])
+
+    // Hover, then a key: one tooltip, the keyboard's.
+    const rested = await page.evaluate(() => {
+      const r = document
+        .querySelectorAll('[role="listbox"][data-oms-list] [role="option"] .oms-tooltip-trigger')[1]
+        .getBoundingClientRect()
+      return { x: r.left + Math.min(20, r.width / 2), y: r.top + r.height / 2 }
+    })
+    await page.mouse.move(rested.x, rested.y)
+    await wait(TOOLTIP_WAIT_MS)
+    s = await state()
+    if (s.count !== 1) failures.setup.push(`hover: ${s.count} tooltips, expected one`)
+    const hoveredTitle = s.title
+    const top = s.scrollTop
+    await page.keyboard.press('ArrowDown')
+    await wait(TOOLTIP_WAIT_MS)
+    s = await state()
+    if (s.scrollTop !== top) failures.setup.push(`hover, then a key: the list scrolled`)
+    if (s.activeName === hoveredTitle) {
+      failures.setup.push('hover, then a key: still on the hovered row')
+    }
+    one(s, 'hover, then a key')
+
+    // Past the fold, with the pointer parked on the search input.
+    const inputBox = await page.locator('input[role="combobox"]').boundingBox()
+    await page.mouse.move(inputBox.x + inputBox.width / 2, inputBox.y + inputBox.height / 2)
+    await page.keyboard.press('End')
+    await wait(TOOLTIP_WAIT_MS)
+    s = await state()
+    if (!(s.scrollTop > top + 1000)) failures.setup.push(`End: scrollTop ${s.scrollTop}`)
+    if (!s.rowInList) failures.setup.push('End: the last row is not inside the listbox')
+    one(s, 'End (past the fold)', expected.at(-1))
+
+    // A wheel over the list cancels a pending tooltip (pointer in the
+    // listbox's left padding, over no row).
+    const c = await listCenter(page)
+    await page.mouse.move(c.x - c.width / 2 + 3, c.y)
+    await page.keyboard.press('ArrowUp')
+    const bottom = (await state()).scrollTop
+    for (let k = 0; k < 3; k++) await page.mouse.wheel(0, -2000)
+    await wait(TOOLTIP_WAIT_MS)
+    s = await state()
+    if (!(s.scrollTop < bottom - 1000)) {
+      failures.setup.push(`wheel: scrollTop ${bottom} -> ${s.scrollTop}`)
+    }
+    none(s, 'wheel while pending')
+
+    // One Escape closes the popover and the tooltip.
+    await page.mouse.move(inputBox.x + inputBox.width / 2, inputBox.y + inputBox.height / 2)
+    await page.keyboard.press('ArrowDown')
+    await wait(TOOLTIP_WAIT_MS)
+    one(await state(), 'before Escape')
+    await page.keyboard.press('Escape')
+    await settle(page)
+    s = await state()
+    if (s.open) fail('Escape', 'the popover is still open')
+    if (s.count !== 0) fail('Escape', `${s.count} tooltip(s) still shown`)
+  } catch (e) {
+    failures.setup.push(`threw: ${e.message}`)
+  } finally {
+    await opened?.context.close()
+  }
+  if (opened?.errors.length) failures.setup.push(`page error: ${opened.errors[0]}`)
+  return { n, scenario: 'keyboard-tooltip', failures }
+}
+
 // ---- Report -----------------------------------------------------------------
 
 const cell = (problems) => (!problems ? '-' : problems.length ? 'FAIL' : 'PASS')
@@ -953,6 +1152,7 @@ const columns = [
   ['open on value', (r) => cell(r.failures.value)],
   ['Tab', (r) => cell(r.failures.tab)],
   ['filter menu', (r) => cell(r.failures.menu)],
+  ['tooltip', (r) => cell(r.failures.tooltip)],
 ]
 
 function table(results) {
@@ -994,6 +1194,7 @@ try {
   }
   if (args.ns.includes(LOADING_N)) results.push(await runLoadingCase(browser, baseUrl))
   results.push(await runFilterMenuCase(browser, baseUrl, Math.min(...args.ns), tabKey))
+  results.push(await runKeyboardTooltipCase(browser, baseUrl, Math.min(...args.ns)))
 } finally {
   await browser?.close()
   server.close()

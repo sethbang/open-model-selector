@@ -42,8 +42,21 @@ interface ModelTooltipProps {
   model: AnyModel
   /** Whether the deprecation date is past by the selector's clock. */
   deprecatedPast: boolean
+  /**
+   * Nonzero while keyboard navigation rests on this row (its option is
+   * active): the tooltip shows after 500 ms, and describes the option while
+   * shown. Each new value restarts the delay; 0 hides it at once unless the
+   * pointer is on the row.
+   */
+  keyboardOpen?: number
   children: React.ReactNode
 }
+
+/**
+ * The setter of the tooltip the pointer is on, if any. A keyboard show hides
+ * it first, so hover and keyboard never show two tooltips.
+ */
+let shown: ((v: boolean) => void) | undefined
 
 function renderDeprecationWarning(model: AnyModel, past: boolean) {
   if (!model.deprecation) return null
@@ -509,7 +522,7 @@ function clippingBounds(container: HTMLElement | null) {
   return bounds
 }
 
-export function ModelTooltip({ model, deprecatedPast, children }: ModelTooltipProps) {
+export function ModelTooltip({ model, deprecatedPast, keyboardOpen, children }: ModelTooltipProps) {
   const [visible, setVisible] = useState(false)
   const tooltipId = useId()
   const openTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
@@ -519,11 +532,13 @@ export function ModelTooltip({ model, deprecatedPast, children }: ModelTooltipPr
   const portalContainer = useContext(PortalContainerContext)
 
   const show = useCallback(() => {
+    shown = setVisible
     clearTimeout(closeTimer.current)
     openTimer.current = setTimeout(() => setVisible(true), 200)
   }, [])
 
   const hide = useCallback(() => {
+    shown = undefined
     clearTimeout(openTimer.current)
     closeTimer.current = setTimeout(() => setVisible(false), 100)
   }, [])
@@ -561,8 +576,30 @@ export function ModelTooltip({ model, deprecatedPast, children }: ModelTooltipPr
       y = Math.max(y, bounds.top)
       content.style.left = `${x - offsetX}px`
       content.style.top = `${y - offsetY}px`
+      // Shown for the keyboard, it describes the option, which is what the
+      // input's aria-activedescendant names.
+      const option = triggerRef.current.closest('[role="option"]')
+      if (keyboardOpen) option?.setAttribute('aria-describedby', tooltipId)
+      return () => option?.removeAttribute('aria-describedby')
     }
-  }, [visible, portalContainer])
+  }, [visible, portalContainer, keyboardOpen, tooltipId])
+
+  useEffect(() => {
+    if (keyboardOpen) {
+      const timer = setTimeout(() => {
+        shown?.(false)
+        setVisible(true)
+      }, 500)
+      return () => {
+        clearTimeout(timer)
+        // Only a shown tooltip: a no-op update can still cost a commit. Not
+        // while the pointer is on this row: hover keeps it. The ref is read at
+        // cleanup on purpose: it says whether the tooltip is shown now.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+        if (contentRef.current && shown !== setVisible) setVisible(false)
+      }
+    }
+  }, [keyboardOpen])
 
   // Hide tooltip when any ancestor scrolls (W-8 fix)
   // The tooltip uses position:fixed and is portalled out of the list, so
@@ -596,8 +633,8 @@ export function ModelTooltip({ model, deprecatedPast, children }: ModelTooltipPr
     <>
       {/*
         Tooltip trigger wrapper. The events are passive hover reveal/dismiss
-        handlers with no activation semantics. Nothing inside it takes focus
-        in the selector (focus stays on the search input).
+        handlers with no activation semantics. Nothing inside it takes focus:
+        the keyboard path is `keyboardOpen` (focus stays on the search input).
       */}
       <div
         ref={triggerRef}

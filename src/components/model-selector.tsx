@@ -314,6 +314,15 @@ function SearchPanel({
   // moves); ModelList scrolls the active row into view only then, and on mount
   // when it starts above 0: opening with a value scrolls to its row.
   const [scrollRequest, requestScroll] = React.useReducer((n: number) => n + 1, +!!value)
+  // A handled key or a search change hands the list to the keyboard (the
+  // active row's tooltip); a pointer move or a wheel in the panel takes it
+  // back. The key's own scroll does not.
+  const [keyboardNav, setKeyboardNav] = React.useState(false)
+  const pointerTakeover = () => setKeyboardNav(false)
+  const keyboardMove = () => {
+    requestScroll()
+    setKeyboardNav(true)
+  }
   const nav = useListNavigation(rows, {
     search,
     initialValue: valueKey(value, showSystemDefault),
@@ -327,11 +336,16 @@ function SearchPanel({
   const navKeys = (e: React.KeyboardEvent<HTMLElement>) => {
     const handled = e.defaultPrevented
     nav.onKeyDown(e)
-    if (!handled && e.defaultPrevented) requestScroll()
+    if (!handled && e.defaultPrevented) keyboardMove()
   }
 
   return (
-    <div className="oms-command" data-oms-root="">
+    <div
+      className="oms-command"
+      data-oms-root=""
+      onPointerMove={pointerTakeover}
+      onWheel={pointerTakeover}
+    >
       <div className="oms-search-container">
         <Search className="oms-icon oms-muted oms-search-icon" />
         {/* Combobox pattern focuses the search field when the popover
@@ -354,7 +368,7 @@ function SearchPanel({
           value={search}
           onChange={(e) => {
             setSearch(e.target.value)
-            requestScroll()
+            keyboardMove()
           }}
           onKeyDown={navKeys}
         />
@@ -374,6 +388,7 @@ function SearchPanel({
           onKeyDown={navKeys}
           inputRef={inputRef}
           scrollRequest={scrollRequest}
+          keyboardRequest={keyboardNav ? scrollRequest : 0}
           value={value}
           pastIds={pastIds}
           onSelect={onSelect}

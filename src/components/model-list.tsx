@@ -87,6 +87,12 @@ export interface ModelListProps {
    * pointer) never scroll.
    */
   scrollRequest: number
+  /**
+   * Nonzero while the keyboard drives the list (a handled navigation key or a
+   * search change, until the pointer moves): the active row shows its tooltip
+   * after a pause. Each keyboard move changes it, which restarts the pause.
+   */
+  keyboardRequest: number
   /** The current selection (check mark). */
   value?: string
   pastIds: Set<string>
@@ -117,6 +123,7 @@ export function ModelList({
   onKeyDown,
   inputRef,
   scrollRequest,
+  keyboardRequest,
   value,
   pastIds,
   onSelect,
@@ -273,6 +280,7 @@ export function ModelList({
                 posinset={pos}
                 setsize={to - from}
                 isActive={row === active}
+                tooltipKeyboard={row === active ? keyboardRequest : 0}
                 isSelected={value === model.id}
                 deprecatedPast={pastIds.has(model.id)}
                 onSelect={select}

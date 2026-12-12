@@ -46,6 +46,13 @@
 // there, and it is active), then the models arrive 500 ms after the mount. That
 // row is active, fully inside the listbox and named by `aria-activedescendant`.
 //
+// filter-menu, at the smallest n (MIGRATION.md#filter-menu): on the type filter
+// chip, Enter opens the menu on the checked item, ArrowDown moves to the next
+// item, Escape closes only the menu (the popover stays open, focus on the chip).
+// Enter, End, Enter then selects the last type. With a model row highlighted,
+// Enter on the chip and Tab closes the menu and focuses that row's star; Enter
+// on the chip and Shift+Tab closes the menu and focuses the chip. Exactly one item has tabIndex 0 at each step.
+//
 // Exits non-zero on any failure and prints a table. CI runs Chromium (perf.yml);
 // WebKit and Firefox are run by hand before each release (perf/README.md).
 import { existsSync, readFileSync } from 'node:fs'
@@ -798,6 +805,118 @@ async function runLoadingCase(browser, baseUrl) {
   return { n: LOADING_N, scenario: 'open-while-loading', failures }
 }
 
+// ---- Type filter menu (MIGRATION.md#filter-menu) ----------------------------------
+
+/** The type filter chip and its menu: focus, the checked item and the Tab stops. */
+function pageMenuState() {
+  const chip = document.querySelector('.oms-typefilter-btn')
+  const items = [...document.querySelectorAll('[role="menu"] [role="menuitemradio"]')]
+  const el = document.activeElement
+  return {
+    chip: !!chip,
+    label: chip?.getAttribute('aria-label') ?? null,
+    expanded: chip?.getAttribute('aria-expanded') ?? null,
+    menu: !!document.querySelector('[role="menu"]'),
+    open: !!document.querySelector('[role="listbox"][data-oms-list]'),
+    onChip: !!chip && el === chip,
+    onStar: !!el?.classList.contains('oms-star-btn') && !!el.closest('[role="listbox"]'),
+    active: document
+      .getElementById(
+        document.querySelector('input[role="combobox"]')?.getAttribute('aria-activedescendant') ??
+          '',
+      )
+      ?.getAttribute('data-oms-value'),
+    focus: items.indexOf(el),
+    checked: items.findIndex((i) => i.getAttribute('aria-checked') === 'true'),
+    count: items.length,
+    lastText: items.at(-1)?.textContent ?? null,
+    stops: items.filter((i) => i.tabIndex === 0).length,
+  }
+}
+
+/**
+ * filter-menu: focus the chip, Enter opens the menu on the checked item,
+ * ArrowDown moves to the next item, Escape closes only the menu (the popover
+ * stays open, focus on the chip). Then Enter, End, Enter selects the last type.
+ * Then Enter, Tab closes the menu and focuses the active row's star; Enter,
+ * Shift+Tab closes it and focuses the chip.
+ */
+async function runFilterMenuCase(browser, baseUrl, n, tabKey) {
+  const failures = { setup: [], menu: [] }
+  let opened
+  try {
+    opened = await openList(browser, baseUrl, n)
+    const { page } = opened
+    const state = () => page.evaluate(pageMenuState)
+    const press = async (key) => {
+      await page.keyboard.press(key)
+      await settle(page)
+      return state()
+    }
+    const menuOn = (s, focus, step) => {
+      if (!s.menu || s.expanded !== 'true') {
+        failures.menu.push(`${step}: menu not open (aria-expanded ${s.expanded})`)
+      } else if (s.focus !== focus) {
+        failures.menu.push(`${step}: focus on item ${s.focus}, expected ${focus}`)
+      }
+      if (s.menu && s.stops !== 1) failures.menu.push(`${step}: ${s.stops} items with tabIndex 0`)
+    }
+    const menuClosed = (s, step, onChip = true) => {
+      if (!s.open) failures.menu.push(`${step}: the popover closed`)
+      if (s.menu || s.expanded !== 'false') failures.menu.push(`${step}: menu still open`)
+      if (onChip && !s.onChip) failures.menu.push(`${step}: focus is not on the chip`)
+    }
+
+    let s = await state()
+    if (!s.chip || s.menu || s.label !== 'Filter: All types') {
+      failures.setup.push(`chip ${s.chip}, menu ${s.menu}, label ${s.label}`)
+    }
+    await page.focus('.oms-typefilter-btn')
+    s = await press('Enter')
+    if (s.count < 3 || s.checked !== 0) {
+      failures.setup.push(`${s.count} items, checked ${s.checked}: expected 3+, the first checked`)
+    }
+    const lastText = s.lastText
+    const lastItem = s.count - 1
+    menuOn(s, 0, 'Enter')
+    menuOn(await press('ArrowDown'), 1, 'ArrowDown')
+    menuClosed(await press('Escape'), 'Escape')
+
+    s = await press('Enter')
+    menuOn(s, 0, 'Enter again')
+    menuOn(await press('End'), lastItem, 'End')
+    s = await press('Enter')
+    menuClosed(s, 'Enter on the last item')
+    if (s.label !== `Filter: ${lastText}`) {
+      failures.menu.push(
+        `Enter on the last item: chip label ${s.label}, expected Filter: ${lastText}`,
+      )
+    }
+
+    // A model row active (the filter change made the system row active; it
+    // has no star), so Tab from the chip has a stop inside the popover.
+    await page.focus('input[role="combobox"]')
+    s = await press('ArrowDown')
+    if (!s.active || s.active === SYSTEM_VALUE) failures.setup.push(`active row ${s.active}`)
+    await page.focus('.oms-typefilter-btn')
+    s = await press('Enter')
+    menuOn(s, lastItem, 'Enter on the chip (last type checked)')
+    s = await press(tabKey)
+    menuClosed(s, tabKey, false)
+    if (!s.onStar) failures.menu.push(`${tabKey}: focus is not on the active row's star`)
+
+    await page.focus('.oms-typefilter-btn')
+    menuOn(await press('Enter'), lastItem, 'Enter on the chip again')
+    menuClosed(await press(`Shift+${tabKey}`), `Shift+${tabKey}`)
+  } catch (e) {
+    failures.setup.push(`threw: ${e.message}`)
+  } finally {
+    await opened?.context.close()
+  }
+  if (opened?.errors.length) failures.setup.push(`page error: ${opened.errors[0]}`)
+  return { n, scenario: 'filter-menu', failures }
+}
+
 // ---- Report -----------------------------------------------------------------
 
 const cell = (problems) => (!problems ? '-' : problems.length ? 'FAIL' : 'PASS')
@@ -811,6 +930,7 @@ const columns = [
   [`ArrowUp x${ARROW_UPS}`, (r) => cell(r.failures.up)],
   ['open on value', (r) => cell(r.failures.value)],
   ['Tab', (r) => cell(r.failures.tab)],
+  ['filter menu', (r) => cell(r.failures.menu)],
 ]
 
 function table(results) {
@@ -838,8 +958,8 @@ try {
       results.push(await runCase(browser, baseUrl, n, scenario))
     }
   }
+  const tabKey = args.browser === 'webkit' ? 'Alt+Tab' : 'Tab'
   if (args.ns.includes(TAB_N)) {
-    const tabKey = args.browser === 'webkit' ? 'Alt+Tab' : 'Tab'
     for (const scenario of [
       'tab-entry',
       'tab-entry-wheel',
@@ -851,6 +971,7 @@ try {
     }
   }
   if (args.ns.includes(LOADING_N)) results.push(await runLoadingCase(browser, baseUrl))
+  results.push(await runFilterMenuCase(browser, baseUrl, Math.min(...args.ns), tabKey))
 } finally {
   await browser?.close()
   server.close()

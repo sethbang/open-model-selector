@@ -6,36 +6,37 @@ How to use this file: the Version column of the summary table names the release 
 
 ## Summary
 
-| Version | Change                                         | Who is affected                                                          | Effort          | Section                                                  |
-| ------- | ---------------------------------------------- | ------------------------------------------------------------------------ | --------------- | -------------------------------------------------------- |
-| 0.5.0   | Model types                                    | Apps that filter by model type                                           | none / one line | [#model-types](#model-types)                             |
-| 0.5.0   | Provider names                                 | Apps that read `provider`                                                | small           | [#provider](#provider)                                   |
-| 0.5.0   | Display names and context length               | Apps that sort or search names                                           | none            | [#display-names-and-context](#display-names-and-context) |
-| 0.5.0   | Created dates and "Newest" sorting             | Apps that read `created`                                                 | one line        | [#created-dates](#created-dates)                         |
-| 0.5.0   | Deprecation dates                              | Apps that hide deprecated rows                                           | none / one line | [#deprecation-dates](#deprecation-dates)                 |
-| 0.5.0   | Prices for Vercel AI Gateway and Together AI   | Apps that read `pricing`                                                 | none            | [#prices](#prices)                                       |
-| 0.5.0   | Responses whose items can't be normalized      | Custom extractors, missing ids                                           | small           | [#malformed-responses](#malformed-responses)             |
-| 0.5.0   | Keyboard keys on the sort and filter controls  | Tests only                                                               | none            | [#toolbar-keyboard](#toolbar-keyboard)                   |
-| 0.5.0   | Text alternatives in model rows                | Tests only                                                               | one line        | [#row-text-alternatives](#row-text-alternatives)         |
-| 0.5.0   | Theming the popover and tooltip                | Custom themes                                                            | small           | [#portal-theming](#portal-theming)                       |
-| 0.5.0   | Colours and Windows high-contrast mode         | Everyone                                                                 | none            | [#colors](#colors)                                       |
-| 0.6.0   | `toNum` and the number fields                  | Apps that call `toNum`                                                   | none            | [#to-num](#to-num)                                       |
-| 0.6.0   | Epoch deprecation dates                        | Apps that read `deprecation`                                             | none            | [#epoch-dates](#epoch-dates)                             |
-| 0.6.0   | Unknown context length, `created` and names    | Apps that read these fields                                              | none / one line | [#unknown-values](#unknown-values)                       |
-| 0.6.0   | Embedding prices and free model ids            | Apps that read `pricing`                                                 | none            | [#embedding-prices](#embedding-prices)                   |
-| 0.6.0   | Flux image-to-video IDs                        | Apps that infer types from IDs                                           | none            | [#flux-image-to-video](#flux-image-to-video)             |
-| 0.6.0   | `formatPrice` no longer pads sub-cent prices   | Apps that show or parse prices                                           | none / one line | [#price-padding](#price-padding)                         |
-| 0.6.0   | `cmdk` is no longer a peer dependency          | Everyone                                                                 | one line        | [#cmdk-peer](#cmdk-peer)                                 |
-| 0.6.0   | Styling hooks moved to `data-oms-*`            | Custom CSS and tests that use `cmdk-*`                                   | small           | [#style-hooks](#style-hooks)                             |
-| 0.6.0   | Hooks and structure that no longer exist       | Custom CSS and tests that use cmdk's DOM                                 | small           | [#removed-hooks](#removed-hooks)                         |
-| 0.6.0   | Large lists render a window of rows            | Browser tests with 100 or more models (over 100 without the system row)  | small           | [#windowed-list](#windowed-list)                         |
-| 0.6.0   | Star buttons name their model                  | Tests and automation that find a star by name                            | one line        | [#star-labels](#star-labels)                             |
-| 0.6.0   | The current model's option says "current"      | Tests that find the current option by exact name                         | one line        | [#current-option](#current-option)                       |
-| 0.6.0   | The list opens on the current model            | Tests that press keys right after opening with a `value`; keyboard users | small           | [#open-on-value](#open-on-value)                         |
-| 0.7.0   | The `cmdk-*` and `data-value` aliases are gone | Custom CSS and tests that use `cmdk-*` or `data-value`                   | small           | [#aliases-removed](#aliases-removed)                     |
-| 0.7.0   | `data-disabled` is gone                        | Custom CSS that selects `[data-disabled]` on rows                        | none            | [#data-disabled](#data-disabled)                         |
-| 0.7.0   | One Tab stop in the list                       | Tests that tab to or between stars; keyboard users                       | small           | [#tab-stop](#tab-stop)                                   |
-| 0.7.0   | Opening while loading lands on the value row   | Tests that open before the models arrive, or change `value` while open   | small           | [#open-on-value](#open-on-value)                         |
+| Version | Change                                                            | Who is affected                                                          | Effort          | Section                                                  |
+| ------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------ | --------------- | -------------------------------------------------------- |
+| 0.5.0   | Model types                                                       | Apps that filter by model type                                           | none / one line | [#model-types](#model-types)                             |
+| 0.5.0   | Provider names                                                    | Apps that read `provider`                                                | small           | [#provider](#provider)                                   |
+| 0.5.0   | Display names and context length                                  | Apps that sort or search names                                           | none            | [#display-names-and-context](#display-names-and-context) |
+| 0.5.0   | Created dates and "Newest" sorting                                | Apps that read `created`                                                 | one line        | [#created-dates](#created-dates)                         |
+| 0.5.0   | Deprecation dates                                                 | Apps that hide deprecated rows                                           | none / one line | [#deprecation-dates](#deprecation-dates)                 |
+| 0.5.0   | Prices for Vercel AI Gateway and Together AI                      | Apps that read `pricing`                                                 | none            | [#prices](#prices)                                       |
+| 0.5.0   | Responses whose items can't be normalized                         | Custom extractors, missing ids                                           | small           | [#malformed-responses](#malformed-responses)             |
+| 0.5.0   | Keyboard keys on the sort and filter controls                     | Tests only                                                               | none            | [#toolbar-keyboard](#toolbar-keyboard)                   |
+| 0.5.0   | Text alternatives in model rows                                   | Tests only                                                               | one line        | [#row-text-alternatives](#row-text-alternatives)         |
+| 0.5.0   | Theming the popover and tooltip                                   | Custom themes                                                            | small           | [#portal-theming](#portal-theming)                       |
+| 0.5.0   | Colours and Windows high-contrast mode                            | Everyone                                                                 | none            | [#colors](#colors)                                       |
+| 0.6.0   | `toNum` and the number fields                                     | Apps that call `toNum`                                                   | none            | [#to-num](#to-num)                                       |
+| 0.6.0   | Epoch deprecation dates                                           | Apps that read `deprecation`                                             | none            | [#epoch-dates](#epoch-dates)                             |
+| 0.6.0   | Unknown context length, `created` and names                       | Apps that read these fields                                              | none / one line | [#unknown-values](#unknown-values)                       |
+| 0.6.0   | Embedding prices and free model ids                               | Apps that read `pricing`                                                 | none            | [#embedding-prices](#embedding-prices)                   |
+| 0.6.0   | Flux image-to-video IDs                                           | Apps that infer types from IDs                                           | none            | [#flux-image-to-video](#flux-image-to-video)             |
+| 0.6.0   | `formatPrice` no longer pads sub-cent prices                      | Apps that show or parse prices                                           | none / one line | [#price-padding](#price-padding)                         |
+| 0.6.0   | `cmdk` is no longer a peer dependency                             | Everyone                                                                 | one line        | [#cmdk-peer](#cmdk-peer)                                 |
+| 0.6.0   | Styling hooks moved to `data-oms-*`                               | Custom CSS and tests that use `cmdk-*`                                   | small           | [#style-hooks](#style-hooks)                             |
+| 0.6.0   | Hooks and structure that no longer exist                          | Custom CSS and tests that use cmdk's DOM                                 | small           | [#removed-hooks](#removed-hooks)                         |
+| 0.6.0   | Large lists render a window of rows                               | Browser tests with 100 or more models (over 100 without the system row)  | small           | [#windowed-list](#windowed-list)                         |
+| 0.6.0   | Star buttons name their model                                     | Tests and automation that find a star by name                            | one line        | [#star-labels](#star-labels)                             |
+| 0.6.0   | The current model's option says "current"                         | Tests that find the current option by exact name                         | one line        | [#current-option](#current-option)                       |
+| 0.6.0   | The list opens on the current model                               | Tests that press keys right after opening with a `value`; keyboard users | small           | [#open-on-value](#open-on-value)                         |
+| 0.7.0   | The `cmdk-*` and `data-value` aliases are gone                    | Custom CSS and tests that use `cmdk-*` or `data-value`                   | small           | [#aliases-removed](#aliases-removed)                     |
+| 0.7.0   | `data-disabled` is gone                                           | Custom CSS that selects `[data-disabled]` on rows                        | none            | [#data-disabled](#data-disabled)                         |
+| 0.7.0   | One Tab stop in the list                                          | Tests that tab to or between stars; keyboard users                       | small           | [#tab-stop](#tab-stop)                                   |
+| 0.7.0   | Opening while loading lands on the value row                      | Tests that open before the models arrive, or change `value` while open   | small           | [#open-on-value](#open-on-value)                         |
+| 0.7.0   | The type filter menu uses arrow keys; Escape closes only the menu | Tests that drive the filter menu by keyboard; keyboard users             | small           | [#filter-menu](#filter-menu)                             |
 
 <a id="model-types"></a>
 
@@ -1496,3 +1497,35 @@ Check each match that moves focus onto a star, between stars, or away from a sta
 
 2. Replace a Tab from one star to the next with `↓` and Tab: `↓` returns focus to the search input and highlights the next row, and Tab past the toolbar reaches that row's star.
 3. Where a test expects focus to stay on a star after an arrow key, `Home`, `End` or `Ctrl+N`/`J`/`P`/`K`, expect focus on the search input instead, and read the highlighted row from its `aria-activedescendant`.
+
+<a id="filter-menu"></a>
+
+## The type filter menu uses arrow keys; Escape closes only the menu
+
+### What changed
+
+The type filter chip and its menu follow the WAI-ARIA menu button pattern:
+
+- Enter, Space or a click on the chip opens the menu and focuses the checked item, or the first item when none is checked. `↓` on the chip does the same, and `↑` opens the menu on the last item. In 0.6.x focus stayed on the chip and the arrow keys did nothing.
+- In the menu, `↓` and `↑` move between the items and wrap at the ends, and `Home` and `End` go to the first and last item.
+- The items are one Tab stop: only the focused item has `tabindex="0"`, the others have `tabindex="-1"`. In 0.6.x every item was its own Tab stop.
+- Tab or Shift+Tab from the menu closes it. Tab moves on past the menu, and Shift+Tab returns to the chip.
+- Escape with the menu open closes only the menu and focuses the chip. The popover stays open, and a second Escape closes it. In 0.6.x one Escape closed the menu and the popover together.
+- Enter on an item applies that filter, closes the menu and focuses the chip, as in 0.6.x.
+- The chip has `aria-controls`, which names the menu's `id`.
+
+### Am I affected?
+
+You are affected when tests or automation open the filter menu with the keyboard, tab between its items, press Escape in it, or expect focus to stay on the chip after it opens. Run this in your project. Add your browser test folders, such as `e2e`, after `src`:
+
+```sh
+grep -rnE "menuitemradio|Filter:|oms-typefilter" src
+```
+
+Check each match that presses a key or expects focus on the chip or on an item.
+
+### What to do
+
+1. Where a test opens the menu and then focuses an item, or tabs to it, press `↓` or `↑` from the opened menu instead. Focus is already on the checked item after the menu opens.
+2. Where a test expects focus on the chip after the menu opens, expect focus on the checked item instead.
+3. Where a test presses Escape in the menu and expects the popover to close, expect only the menu to close and focus on the chip. Press Escape a second time to close the popover.

@@ -316,16 +316,21 @@ describe('list keyboard, pointer and ARIA (0.5.0)', () => {
       activateIndex(1)
       const before = activeValue()
 
-      for (const name of [/^Sort:/, /^Filter:/]) {
+      for (const [name, last] of [
+        [/^Sort:/, '{Enter}'],
+        [/^Filter:/, '{Escape}'],
+      ] as const) {
         const button = screen.getByRole('button', { name })
         button.focus()
         await user.keyboard('{ArrowDown}{ArrowUp}{Home}{End}')
         expect(activeValue()).toBe(before)
-        // Enter clicks the focused control (sort toggles, the filter menu opens),
-        // but never selects or moves the row.
-        await user.keyboard('{Enter}')
+        // Enter clicks the sort button (the sort toggles). On the filter chip the
+        // keys open and move through the type menu, and Escape closes only the
+        // menu (MIGRATION.md#filter-menu). Neither selects or moves the row.
+        await user.keyboard(last)
         expect(activeValue()).toBe(before)
         expect(onChange).not.toHaveBeenCalled()
+        expect(getListbox()).toBeInTheDocument()
       }
       expectActive(before)
     })

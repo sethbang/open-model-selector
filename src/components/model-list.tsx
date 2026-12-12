@@ -23,6 +23,17 @@ export const rowValue = (row: ListRow): string =>
   row.kind === 'system' ? SYSTEM_DEFAULT_VALUE : row.model.id
 
 /**
+ * The key a row is tracked by while active. A model's key has a `#` prefix, so
+ * a model whose id is `system_default` never matches the system row.
+ */
+export const rowKey = (row: ListRow): string =>
+  row.kind === 'system' ? SYSTEM_DEFAULT_VALUE : '#' + row.model.id
+
+/** The key of the row a selector `value` names, or `undefined` for no value. */
+export const valueKey = (value: string | undefined, systemShown: boolean): string | undefined =>
+  value === SYSTEM_DEFAULT_VALUE && systemShown ? value : value === undefined ? value : '#' + value
+
+/**
  * A row's option id. The system row is position 0; a model is its catalog
  * position plus one, so a model whose id is `system_default` still gets its own.
  */
@@ -94,7 +105,7 @@ export function ModelList({
   // By option id: a model's id can equal the system row's value.
   const indexOf = (optionId?: string) => rows.findIndex((r) => idOf(r) === optionId)
   const active = activeIndex >= 0 ? rows[activeIndex] : null
-  const activeValue = active && rowValue(active)
+  const activeValue = active && rowKey(active)
 
   // The row whose star has focus stays mounted. It only matters when the window
   // moves, which always comes with a render. While a toggled star's row moves
@@ -117,6 +128,8 @@ export function ModelList({
   const activate = useStableCallback((v: string) => {
     if (v !== activeValue) setActiveValue(v)
   })
+  // A model row reports its id; the active row is tracked by key.
+  const activateModel = useStableCallback((id: string) => activate('#' + id))
 
   // Scroll the active row into view when asked (a navigation key, a search
   // change, a mount with a value). Only scrollRequest triggers it, so a sort or a refetch leaves the
@@ -249,7 +262,7 @@ export function ModelList({
                 isSelected={value === model.id}
                 deprecatedPast={pastIds.has(model.id)}
                 onSelect={select}
-                onActivate={activate}
+                onActivate={activateModel}
                 onToggleFavorite={toggleFavorite}
               />
             )

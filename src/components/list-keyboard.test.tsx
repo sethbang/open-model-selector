@@ -541,6 +541,54 @@ describe('list keyboard, pointer and ARIA (0.5.0)', () => {
     })
   })
 
+  describe('rows are tracked by row key (0.6.1)', () => {
+    const CLASH = { ...makeModel(0), id: SYSTEM_DEFAULT_VALUE, name: 'Aardvark' } as AnyModel
+    const clashModels = [MODELS[1], CLASH, MODELS[2]]
+
+    it('a model whose id is system_default does not trap ArrowDown', async () => {
+      const { onChange } = await openSelector({ models: clashModels })
+      const ids = options().map((o) => o.id)
+      expect(ids).toHaveLength(4)
+      expect(ids[0]).toMatch(/-o0$/)
+      expect(getInput()).toHaveAttribute('aria-activedescendant', ids[0])
+      const visited = [ids[0]]
+      for (let i = 1; i < 4; i++) {
+        fireEvent.keyDown(getInput(), { key: 'ArrowDown' })
+        visited.push(getInput().getAttribute('aria-activedescendant')!)
+      }
+      expect(visited).toEqual(ids)
+      expect(new Set(visited).size).toBe(4)
+      // Enter on the clash row still reports the model.
+      const clashIndex = options().findIndex((o) => o.textContent?.includes('Aardvark'))
+      fireEvent.keyDown(getInput(), { key: 'Home' })
+      for (let i = 0; i < clashIndex; i++) fireEvent.keyDown(getInput(), { key: 'ArrowDown' })
+      fireEvent.keyDown(getInput(), { key: 'Enter' })
+      expect(onChange).toHaveBeenCalledWith(SYSTEM_DEFAULT_VALUE, CLASH)
+    })
+
+    it('with showSystemDefault false, a system_default model is an ordinary row and opens active', async () => {
+      await openSelector({
+        models: clashModels,
+        value: SYSTEM_DEFAULT_VALUE,
+        showSystemDefault: false,
+      })
+      const aardvark = options().find((o) => o.textContent?.includes('Aardvark'))!
+      expect(getInput()).toHaveAttribute('aria-activedescendant', aardvark.id)
+      expect(aardvark).toHaveAttribute('aria-selected', 'true')
+      fireEvent.keyDown(getInput(), { key: 'ArrowDown' })
+      const next = options()[options().indexOf(aardvark) + 1]
+      expect(getInput()).toHaveAttribute('aria-activedescendant', next.id)
+    })
+
+    it('a refetch that reorders the models keeps the same model active', async () => {
+      const { rerender, onChange } = await openSelector()
+      activateIndex(4)
+      const before = activeValue()
+      rerender(<ModelSelector models={[...MODELS].reverse()} onChange={onChange} />)
+      expectActive(before)
+    })
+  })
+
   describe('the current value in the list (0.6.0)', () => {
     it('the value row says ", current" in its name; aria-selected stays on the active row', async () => {
       await openSelector({ value: 'm5' })

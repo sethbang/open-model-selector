@@ -1,14 +1,6 @@
 'use client'
 
-import React, {
-  useState,
-  useRef,
-  useCallback,
-  useContext,
-  useEffect,
-  useLayoutEffect,
-  useId,
-} from 'react'
+import React, { useState, useRef, useContext, useEffect, useLayoutEffect, useId } from 'react'
 import { createPortal } from 'react-dom'
 import type { AnyModel, ImagePricing, TextPricing } from '../types'
 import {
@@ -531,17 +523,21 @@ export function ModelTooltip({ model, deprecatedPast, keyboardOpen, children }: 
   const contentRef = useRef<HTMLDivElement>(null)
   const portalContainer = useContext(PortalContainerContext)
 
-  const show = useCallback(() => {
+  const show = () => {
     shown = setVisible
     clearTimeout(closeTimer.current)
     openTimer.current = setTimeout(() => setVisible(true), 200)
-  }, [])
+  }
 
-  const hide = useCallback(() => {
-    shown = undefined
+  // The pointer slot is released only when the tooltip closes: moving from
+  // the row onto its tooltip keeps it, so a keyboard show still hides it.
+  const hide = () => {
     clearTimeout(openTimer.current)
-    closeTimer.current = setTimeout(() => setVisible(false), 100)
-  }, [])
+    closeTimer.current = setTimeout(() => {
+      if (shown === setVisible) shown = undefined
+      setVisible(false)
+    }, 100)
+  }
 
   // Position the tooltip to the right of the trigger, inside `clippingBounds`.
   // Everything is computed in viewport coordinates. Inside an ancestor with a

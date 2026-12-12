@@ -1383,6 +1383,29 @@ describe('the highlighted row shows its tooltip for keyboard users (0.7.0)', () 
     expect(describedOptions()).toEqual(['m7'])
   })
 
+  it('a pointer resting on the hover tooltip, then keys: one tooltip, the keyboard row', async () => {
+    await open()
+    const hovered = row('m5')
+    const trigger = hovered.querySelector('.oms-tooltip-trigger')!
+    fireEvent.pointerOver(trigger)
+    fireEvent.pointerMove(hovered)
+    wait(200)
+    expect(tooltipName()).toBe(nameOf('m5'))
+    // The pointer moves from the row onto its tooltip, which stays open.
+    const tip = tooltips()[0]
+    fireEvent.pointerOut(trigger, { relatedTarget: tip })
+    fireEvent.pointerOver(tip, { relatedTarget: trigger })
+    fireEvent.pointerMove(tip)
+    wait(200)
+    expect(tooltipName()).toBe(nameOf('m5'))
+    key('ArrowDown')
+    key('ArrowDown')
+    expect(activeValue()).toBe('m7')
+    wait(500)
+    expect(tooltipName()).toBe(nameOf('m7'))
+    expect(describedOptions()).toEqual(['m7'])
+  })
+
   it('Escape closes the popover and the tooltip with it', async () => {
     await open()
     key('ArrowDown')

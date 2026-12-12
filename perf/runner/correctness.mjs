@@ -987,6 +987,13 @@ function pageTooltipState() {
   }
 }
 
+/** The boxes of the tooltips on screen. */
+const tooltipBoxes = () =>
+  [...document.querySelectorAll('[role="tooltip"].oms-hover-content')].map((t) => {
+    const r = t.getBoundingClientRect()
+    return { x: r.left, y: r.top, width: r.width, height: r.height }
+  })
+
 /**
  * keyboard-tooltip: ArrowDown x3 shows nothing at once, then (after 700 ms)
  * one tooltip beside the active row, named by the option's `aria-describedby`.
@@ -1095,8 +1102,36 @@ async function runKeyboardTooltipCase(browser, baseUrl, n) {
     }
     one(s, 'hover, then a key')
 
-    // Past the fold, with the pointer parked on the search input.
+    // Pointer resting on the hover tooltip itself, then keys: one tooltip,
+    // the keyboard's. The pointer leaves the row first, so it enters it again.
     const inputBox = await page.locator('input[role="combobox"]').boundingBox()
+    await page.mouse.move(inputBox.x + inputBox.width / 2, inputBox.y + inputBox.height / 2)
+    await page.mouse.move(rested.x, rested.y)
+    await wait(TOOLTIP_WAIT_MS)
+    const boxes = await page.evaluate(tooltipBoxes)
+    const tipBox = boxes.length === 1 ? boxes[0] : null
+    if (!tipBox) failures.setup.push(`resting on the tooltip: ${boxes.length} hover tooltips`)
+    else {
+      await page.mouse.move(tipBox.x + 10, tipBox.y + 10)
+      await wait(KEY_GAP_MS)
+      s = await state()
+      const onTip = await page.evaluate(
+        ([x, y]) => !!document.elementFromPoint(x, y)?.closest('[role="tooltip"]'),
+        [tipBox.x + 10, tipBox.y + 10],
+      )
+      if (s.count !== 1 || !onTip) {
+        failures.setup.push(`resting on the tooltip: ${s.count} tooltips, pointer on it ${onTip}`)
+      }
+      const before = s.scrollTop
+      await page.keyboard.press('ArrowDown')
+      await page.keyboard.press('ArrowDown')
+      await wait(TOOLTIP_WAIT_MS)
+      s = await state()
+      if (s.scrollTop !== before) failures.setup.push('resting on the tooltip: the list scrolled')
+      one(s, 'resting on the hover tooltip, then keys')
+    }
+
+    // Past the fold, with the pointer parked on the search input.
     await page.mouse.move(inputBox.x + inputBox.width / 2, inputBox.y + inputBox.height / 2)
     await page.keyboard.press('End')
     await wait(TOOLTIP_WAIT_MS)
@@ -1125,8 +1160,9 @@ async function runKeyboardTooltipCase(browser, baseUrl, n) {
     await page.keyboard.press('Home')
     await page.keyboard.press('ArrowDown')
     await wait(TOOLTIP_WAIT_MS)
-    const box = await page.locator('[role="tooltip"].oms-hover-content').boundingBox()
-    if (!box) failures.setup.push('under the pointer: no tooltip to park on')
+    const parked = await page.evaluate(tooltipBoxes)
+    const box = parked.length === 1 ? parked[0] : null
+    if (!box) failures.setup.push(`under the pointer: ${parked.length} tooltips to park on`)
     else {
       await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
       await page.keyboard.press('ArrowDown')

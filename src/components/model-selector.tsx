@@ -315,13 +315,14 @@ function SearchPanel({
   // when it starts above 0: opening with a value scrolls to its row.
   const [scrollRequest, requestScroll] = React.useReducer((n: number) => n + 1, +!!value)
   // A handled key or a search change hands the list to the keyboard (the
-  // active row's tooltip); a pointer move or a wheel in the panel takes it
-  // back. The key's own scroll does not.
-  const [keyboardNav, setKeyboardNav] = React.useState(false)
-  const pointerTakeover = () => setKeyboardNav(false)
+  // active row's tooltip): nonzero, and each move changes it, which restarts
+  // the tooltip delay. A pointer move or a wheel in the panel takes it back
+  // (0). The key's own scroll does not.
+  const [keyboardRequest, setKeyboardRequest] = React.useState(0)
+  const pointerTakeover = () => setKeyboardRequest(0)
   const keyboardMove = () => {
     requestScroll()
-    setKeyboardNav(true)
+    setKeyboardRequest((n) => n + 1)
   }
   const nav = useListNavigation(rows, {
     search,
@@ -388,7 +389,7 @@ function SearchPanel({
           onKeyDown={navKeys}
           inputRef={inputRef}
           scrollRequest={scrollRequest}
-          keyboardRequest={keyboardNav ? scrollRequest : 0}
+          keyboardRequest={keyboardRequest}
           value={value}
           pastIds={pastIds}
           onSelect={onSelect}

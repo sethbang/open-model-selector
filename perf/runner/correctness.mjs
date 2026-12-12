@@ -49,9 +49,12 @@
 // filter-menu, at the smallest n (MIGRATION.md#filter-menu): on the type filter
 // chip, Enter opens the menu on the checked item, ArrowDown moves to the next
 // item, Escape closes only the menu (the popover stays open, focus on the chip).
-// Enter, End, Enter then selects the last type. With a model row highlighted,
-// Enter on the chip and Tab closes the menu and focuses that row's star; Enter
-// on the chip and Shift+Tab closes the menu and focuses the chip. Exactly one item has tabIndex 0 at each step.
+// Space opens on the checked item and ArrowUp on the last; the arrows wrap at
+// both ends and Home jumps to the first item; Space on an item selects it.
+// Enter (on the checked item), End, Enter then selects the last type. With a
+// model row highlighted, Enter on the chip and Tab closes the menu and focuses
+// that row's star; Enter on the chip and Shift+Tab closes the menu and focuses
+// the chip. Exactly one item has tabIndex 0 at each step.
 //
 // Exits non-zero on any failure and prints a table. CI runs Chromium (perf.yml);
 // WebKit and Firefox are run by hand before each release (perf/README.md).
@@ -830,6 +833,7 @@ function pageMenuState() {
     checked: items.findIndex((i) => i.getAttribute('aria-checked') === 'true'),
     count: items.length,
     lastText: items.at(-1)?.textContent ?? null,
+    secondText: items[1]?.textContent ?? null,
     stops: items.filter((i) => i.tabIndex === 0).length,
   }
 }
@@ -837,7 +841,9 @@ function pageMenuState() {
 /**
  * filter-menu: focus the chip, Enter opens the menu on the checked item,
  * ArrowDown moves to the next item, Escape closes only the menu (the popover
- * stays open, focus on the chip). Then Enter, End, Enter selects the last type.
+ * stays open, focus on the chip). Space opens on the checked item, ArrowUp on
+ * the last; the arrows wrap, Home jumps to item 0, Space on an item selects it.
+ * Then Enter, End, Enter selects the last type.
  * Then Enter, Tab closes the menu and focuses the active row's star; Enter,
  * Shift+Tab closes it and focuses the chip.
  */
@@ -882,8 +888,24 @@ async function runFilterMenuCase(browser, baseUrl, n, tabKey) {
     menuOn(await press('ArrowDown'), 1, 'ArrowDown')
     menuClosed(await press('Escape'), 'Escape')
 
+    // Space opens on the checked item; ArrowUp on the chip opens on the last.
+    menuOn(await press('Space'), 0, 'Space on the chip')
+    menuClosed(await press('Escape'), 'Escape after Space')
+    menuOn(await press('ArrowUp'), lastItem, 'ArrowUp on the chip')
+    // Arrows wrap at both ends; Home jumps to the first item.
+    menuOn(await press('ArrowDown'), 0, 'ArrowDown on the last item')
+    menuOn(await press('ArrowUp'), lastItem, 'ArrowUp on the first item')
+    menuOn(await press('Home'), 0, 'Home')
+    // Space on an item selects it, closes the menu and focuses the chip.
+    const secondText = (await press('ArrowDown')).secondText
+    s = await press('Space')
+    menuClosed(s, 'Space on item 1')
+    if (s.label !== `Filter: ${secondText}`) {
+      failures.menu.push(`Space on item 1: chip label ${s.label}, expected Filter: ${secondText}`)
+    }
+
     s = await press('Enter')
-    menuOn(s, 0, 'Enter again')
+    menuOn(s, 1, 'Enter again (item 1 checked)')
     menuOn(await press('End'), lastItem, 'End')
     s = await press('Enter')
     menuClosed(s, 'Enter on the last item')

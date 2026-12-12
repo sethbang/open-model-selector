@@ -322,7 +322,8 @@ describe('list keyboard, pointer and ARIA (0.5.0)', () => {
       ] as const) {
         const button = screen.getByRole('button', { name })
         button.focus()
-        await user.keyboard('{ArrowDown}{ArrowUp}{Home}{End}')
+        // Home and End on the closed chip, then the keys that open and move the menu.
+        await user.keyboard('{Home}{End}{ArrowDown}{ArrowUp}{Home}{End}')
         expect(activeValue()).toBe(before)
         // Enter clicks the sort button (the sort toggles). On the filter chip the
         // keys open and move through the type menu, and Escape closes only the

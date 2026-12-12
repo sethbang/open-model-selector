@@ -1221,6 +1221,12 @@ describe('ModelSelector', () => {
       it('arrows wrap, Home/End jump', async () => {
         const user = userEvent.setup()
         await openPopover(user)
+        const activeRow = () =>
+          screen
+            .getByRole('combobox', { name: 'Search models' })
+            .getAttribute('aria-activedescendant')
+        const before = activeRow()
+        expect(before).toBeTruthy()
         await user.keyboard('{Enter}')
         const [all, text, image] = items()
         expect(all).toHaveFocus()
@@ -1237,6 +1243,7 @@ describe('ModelSelector', () => {
         await user.keyboard('{End}')
         expect(image).toHaveFocus()
         // The keys stay in the menu: the highlighted row does not move.
+        expect(activeRow()).toBe(before)
         expect(screen.getByRole('listbox')).toBeInTheDocument()
       })
 
@@ -1328,6 +1335,28 @@ describe('ModelSelector', () => {
         expect(chip()).toHaveAttribute('aria-expanded', 'false')
         expect(screen.getByRole('combobox', { name: 'Search models' })).toHaveFocus()
         // One Escape now closes the popover.
+        await user.keyboard('{Escape}')
+        expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+      })
+
+      it('popover unmounted while the menu is open (disabled, then enabled): no menu, and one Escape closes the popover', async () => {
+        const user = userEvent.setup()
+        const { rerender } = render(<ModelSelector models={multiTypeModels} onChange={vi.fn()} />)
+        await user.click(screen.getByRole('combobox'))
+        chip().focus()
+        await user.keyboard('{Enter}')
+        expect(screen.getByRole('menu')).toBeInTheDocument()
+
+        // Disabling unmounts the popover content with the menu still open, so
+        // only the chip's unmount cleanup clears the popover's Escape hook.
+        rerender(<ModelSelector models={multiTypeModels} onChange={vi.fn()} disabled />)
+        expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+        rerender(<ModelSelector models={multiTypeModels} onChange={vi.fn()} />)
+
+        // The popover comes back open (its open state was kept), the menu closed.
+        expect(screen.getByRole('listbox')).toBeInTheDocument()
+        expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+        expect(chip()).toHaveAttribute('aria-expanded', 'false')
         await user.keyboard('{Escape}')
         expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
       })

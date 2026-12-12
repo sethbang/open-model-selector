@@ -132,6 +132,8 @@ function TypeFilterChip({
   // The checked item, or the first when none is.
   const checked = Math.max(0, options.indexOf(value))
 
+  // While the menu is open: focus the active item, expose the close function
+  // and close on an outside mousedown.
   React.useEffect(() => {
     if (active < 0) return
     ;(menuRef.current?.children[active] as HTMLElement | undefined)?.focus()
@@ -139,14 +141,6 @@ function TypeFilterChip({
       chipRef.current?.focus()
       setActive(-1)
     }
-    return () => {
-      closeRef.current = null
-    }
-  }, [active, closeRef])
-
-  // Close on outside click.
-  React.useEffect(() => {
-    if (!menuOpen) return
     const onDocClick = (e: MouseEvent) => {
       const t = e.target as Node
       if (chipRef.current?.contains(t) === false && menuRef.current?.contains(t) === false) {
@@ -154,8 +148,11 @@ function TypeFilterChip({
       }
     }
     document.addEventListener('mousedown', onDocClick)
-    return () => document.removeEventListener('mousedown', onDocClick)
-  }, [menuOpen])
+    return () => {
+      closeRef.current = null
+      document.removeEventListener('mousedown', onDocClick)
+    }
+  }, [active, closeRef])
 
   const handleSelect = (next: ModelTypeFilter | null) => {
     onChange(next)
@@ -221,7 +218,7 @@ function TypeFilterChip({
         >
           {options.map((t, i) => (
             <button
-              key={t ?? ''}
+              key={i}
               type="button"
               role="menuitemradio"
               aria-checked={value === t}

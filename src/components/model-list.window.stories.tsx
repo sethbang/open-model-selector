@@ -55,7 +55,7 @@ const fullyVisible = (el: HTMLElement) => {
 }
 const describe = (el: HTMLElement) => {
   const r = el.getBoundingClientRect()
-  return `${el.dataset.value} [${r.top.toFixed(1)}, ${r.bottom.toFixed(1)}] scrollTop ${getListbox().scrollTop}`
+  return `${el.dataset.omsValue} [${r.top.toFixed(1)}, ${r.bottom.toFixed(1)}] scrollTop ${getListbox().scrollTop}`
 }
 
 async function press(key: string) {
@@ -73,10 +73,10 @@ async function openList(canvas: { getByRole: (role: string) => HTMLElement }) {
 /** End leaves the last row fully in view, Home the first. */
 async function checkEndAndHome() {
   await press('End')
-  await expect(activeOption().dataset.value).toBe(LAST_VALUE)
+  await expect(activeOption().dataset.omsValue).toBe(LAST_VALUE)
   await expect(fullyVisible(activeOption()), describe(activeOption())).toBe(true)
   await press('Home')
-  await expect(activeOption().dataset.value).toBe(SYSTEM_DEFAULT_VALUE)
+  await expect(activeOption().dataset.omsValue).toBe(SYSTEM_DEFAULT_VALUE)
   await expect(fullyVisible(activeOption()), describe(activeOption())).toBe(true)
 }
 
@@ -126,10 +126,10 @@ export const Windowed3000: Story = {
     listbox.scrollTop += 5000
     await nextFrames()
     await expect(listbox.scrollTop).toBeGreaterThan(4000)
-    await expect(activeOption().dataset.value).toBe(SYSTEM_DEFAULT_VALUE)
+    await expect(activeOption().dataset.omsValue).toBe(SYSTEM_DEFAULT_VALUE)
     const id = getInput().getAttribute('aria-activedescendant')!
     await expect(document.getElementById(id)).toBe(activeOption())
-    await expect(options().some((o) => o.dataset.value === MODELS[0]!.id)).toBe(false)
+    await expect(options().some((o) => o.dataset.omsValue === MODELS[0]!.id)).toBe(false)
 
     // Tab from the input through 60 stars: focus is always on a star, the next
     // row's each time, and never falls to the body.
@@ -139,40 +139,40 @@ export const Windowed3000: Story = {
     for (let i = 0; i < 10 && !star(); i++) await userEvent.tab()
     await expect(star()).not.toBeNull()
     const rowOf = () => document.activeElement!.closest<HTMLElement>('[role="option"]')!
-    await expect(rowOf().dataset.value).toBe(MODELS[0]!.id)
+    await expect(rowOf().dataset.omsValue).toBe(MODELS[0]!.id)
     for (let i = 1; i <= 60; i++) {
       await userEvent.tab()
       await expect(document.activeElement).not.toBe(document.body)
       await expect(star(), `Tab ${i}`).not.toBeNull()
-      await expect(rowOf().dataset.value).toBe(MODELS[i]!.id)
+      await expect(rowOf().dataset.omsValue).toBe(MODELS[i]!.id)
     }
     await nextFrames()
     // The focused star is in view (focus() scrolls it there) and the window followed it.
     await expect(fullyVisible(star() as HTMLElement)).toBe(true)
-    await expect(options().some((o) => o.dataset.value === MODELS[0]!.id)).toBe(false)
+    await expect(options().some((o) => o.dataset.omsValue === MODELS[0]!.id)).toBe(false)
 
     // Wheel-scroll far from the focused star, then Tab: its row stays mounted,
     // the next row is rendered before focus moves, and focus lands on its star.
     listbox.dispatchEvent(new WheelEvent('wheel', { deltaY: 5000, bubbles: true }))
     listbox.scrollTop += 5000
     await nextFrames()
-    await expect(rowOf().dataset.value).toBe(MODELS[60]!.id)
-    await expect(options().some((o) => o.dataset.value === MODELS[61]!.id)).toBe(false)
+    await expect(rowOf().dataset.omsValue).toBe(MODELS[60]!.id)
+    await expect(options().some((o) => o.dataset.omsValue === MODELS[61]!.id)).toBe(false)
     await userEvent.tab()
     await expect(document.activeElement).not.toBe(document.body)
     await expect(star()).not.toBeNull()
-    await expect(rowOf().dataset.value).toBe(MODELS[61]!.id)
+    await expect(rowOf().dataset.omsValue).toBe(MODELS[61]!.id)
 
     // A hovered row's tooltip closes when its row leaves the window.
     getInput().focus()
     await press('Home')
-    const hovered = options().find((o) => o.dataset.value === MODELS[2]!.id)!
+    const hovered = options().find((o) => o.dataset.omsValue === MODELS[2]!.id)!
     // React derives pointerenter from pointerover.
     fireEvent.pointerOver(hovered.querySelector('.oms-tooltip-trigger')!)
     await waitFor(() => expect(screen.getByRole('tooltip')).toBeVisible())
     listbox.scrollTop += 5000
     await nextFrames()
-    await expect(options().some((o) => o.dataset.value === MODELS[2]!.id)).toBe(false)
+    await expect(options().some((o) => o.dataset.omsValue === MODELS[2]!.id)).toBe(false)
     await expect(screen.queryByRole('tooltip')).toBeNull()
   },
 }
@@ -205,7 +205,7 @@ async function checkWidthChange(canvas: { getByRole: (role: string) => HTMLEleme
   await expect(fullyVisible(activeOption()), describe(activeOption())).toBe(true)
   const rowHeight = (value: string) =>
     options()
-      .find((o) => o.dataset.value === value)
+      .find((o) => o.dataset.omsValue === value)
       ?.getBoundingClientRect().height
   // The last row has a long name, which wraps at 320px.
   const longValue = LAST_VALUE
@@ -239,13 +239,13 @@ export const OpensOnValue: Story = {
     const listbox = getListbox()
     await expect(listbox.getAttribute('data-oms-count')).toBe(String(MODEL_COUNT))
     await expect(options().length).toBeLessThan(400)
-    await expect(activeOption().dataset.value).toBe(MID_VALUE)
+    await expect(activeOption().dataset.omsValue).toBe(MID_VALUE)
     await expect(fullyVisible(activeOption()), describe(activeOption())).toBe(true)
     const id = getInput().getAttribute('aria-activedescendant')!
     await expect(document.getElementById(id)).toBe(activeOption())
     // The next row is one ArrowDown away, and in view too.
     await press('ArrowDown')
-    await expect(activeOption().dataset.value).toBe(MODELS[1502]!.id)
+    await expect(activeOption().dataset.omsValue).toBe(MODELS[1502]!.id)
     await expect(fullyVisible(activeOption()), describe(activeOption())).toBe(true)
 
     // After the user scrolls, a width change leaves the scroll alone: only a

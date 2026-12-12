@@ -59,7 +59,7 @@ describe('windowed list under StrictMode', () => {
     const active = screen
       .getByRole('listbox')
       .querySelector('[role="option"][aria-selected="true"]')
-    expect(active?.getAttribute('data-value')).toBe('w3000')
+    expect(active?.getAttribute('data-oms-value')).toBe('w3000')
     expect(listRenders.count).toBeGreaterThan(0)
     expect(listRenders.count).toBeLessThan(20)
   }, 30_000)

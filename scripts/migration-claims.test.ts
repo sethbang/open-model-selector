@@ -1425,39 +1425,44 @@ describe('style-hooks', () => {
   )
   const pairs = hookPairs(section, true)
 
-  it('the table maps the ten 0.5.0 hooks, as the README does', () => {
+  it('the table maps the ten 0.5.0 hooks, and the aliases-removed table maps the same ten', () => {
     expect(pairs).toHaveLength(10)
-    const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8')
-    const styling = readme.slice(readme.indexOf('#### Styling hooks'))
-    expect(hookPairs(styling.slice(0, styling.indexOf('\n#', 5)), false)).toEqual(pairs)
+    const removed = MIGRATION.slice(MIGRATION.indexOf('<a id="aliases-removed">'))
+    expect(hookPairs(removed.slice(0, removed.indexOf('\n### Am I affected?')), true)).toEqual(
+      pairs,
+    )
   })
 
-  it('each 0.5.0 hook sits on the same list elements as its new name', () => {
-    // The root and the input are outside the list; model-selector.test.tsx checks all ten.
+  it('the README lists every new hook and no alias', () => {
+    const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8')
+    const styling = readme.slice(readme.indexOf('#### Styling hooks'))
+    const table = styling.slice(0, styling.indexOf('\n#', 5))
+    const hooks = [...table.matchAll(/^\| .*? \| `\[(data-oms-[a-z-]+)\]`\s*\|$/gm)].map(
+      (m) => m[1],
+    )
+    expect(hooks.sort()).toEqual(
+      [...pairs.map(([, hook]) => hook), 'data-oms-spacer', 'data-oms-count'].sort(),
+    )
+    expect(table).not.toMatch(/cmdk-|data-value|data-disabled/)
+  })
+
+  it('each new hook is on list elements and no 0.5.0 alias matches any element', () => {
+    // The root and the input are outside the list; model-selector.test.tsx checks them.
     const docs = [renderList(2, 3), renderList(0, 0, true)]
     for (const [oldHook, newHook] of pairs) {
-      if (newHook === 'data-oms-root' || newHook === 'data-oms-input') continue
-      const found = docs.flatMap((doc) => [...doc.querySelectorAll(`[${newHook}]`)])
-      expect(found.length, newHook).toBeGreaterThan(0)
-      // Groups also carry data-value (their heading text); see the test below.
-      const oldSelector =
-        oldHook === 'data-value' ? '[data-value]:not([data-oms-group])' : `[${oldHook}]`
-      for (const doc of docs) {
-        expect([...doc.querySelectorAll(oldSelector)], oldHook).toEqual([
-          ...doc.querySelectorAll(`[${newHook}]`),
-        ])
+      if (newHook !== 'data-oms-root' && newHook !== 'data-oms-input') {
+        const found = docs.flatMap((doc) => [...doc.querySelectorAll(`[${newHook}]`)])
+        expect(found.length, newHook).toBeGreaterThan(0)
       }
+      for (const doc of docs) expect(doc.querySelectorAll(`[${oldHook}]`), oldHook).toHaveLength(0)
     }
   })
 
-  it('headed groups keep data-value with their heading text; the system group has none', () => {
+  it('no group carries data-value any more', () => {
     const doc = renderList(2, 3)
     const groups = [...doc.querySelectorAll('[data-oms-group]')]
-    expect(groups.map((g) => g.getAttribute('data-value'))).toEqual([
-      null,
-      'Favorites',
-      'All Models',
-    ])
+    expect(groups).toHaveLength(3)
+    for (const group of groups) expect(group.hasAttribute('data-value')).toBe(false)
   })
 })
 
@@ -1497,7 +1502,7 @@ describe('removed-hooks', () => {
   it('a row value is the model id untrimmed', () => {
     const doc = renderList(0, 1, false, true, [' padded/id '])
     const row = doc.querySelector('[data-oms-item]:not([data-oms-value="system_default"])')!
-    expect(row.getAttribute('data-value')).toBe(' padded/id ')
+    expect(row.hasAttribute('data-value')).toBe(false)
     expect(row.getAttribute('data-oms-value')).toBe(' padded/id ')
   })
 

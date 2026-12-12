@@ -645,24 +645,24 @@ function ThemedPicker({ models }: { models: AnyModel[] }) {
 
 #### Styling hooks
 
-Every element of the list carries a `data-oms-*` hook. Target these in your own CSS. Until 0.7.0, the elements that existed when the list was built on cmdk also carry the `cmdk-*` attribute they had then. Those are deprecated aliases and are removed in 0.7.0. The spacer and count hooks are new in 0.6.0 and have no alias.
+Every element of the list carries a `data-oms-*` hook. Target these in your own CSS. The spacer and count hooks are new in 0.6.0.
 
-| Element                                                                                                   | Use                        | Deprecated alias (removed in 0.7.0) |
-| --------------------------------------------------------------------------------------------------------- | -------------------------- | ----------------------------------- |
-| Root                                                                                                      | `[data-oms-root]`          | `[cmdk-root]`                       |
-| Search input                                                                                              | `[data-oms-input]`         | `[cmdk-input]`                      |
-| Scroll list                                                                                               | `[data-oms-list]`          | `[cmdk-list]`                       |
-| Group                                                                                                     | `[data-oms-group]`         | `[cmdk-group]`                      |
-| Group heading                                                                                             | `[data-oms-group-heading]` | `[cmdk-group-heading]`              |
-| Group items                                                                                               | `[data-oms-group-items]`   | `[cmdk-group-items]`                |
-| Separator                                                                                                 | `[data-oms-separator]`     | `[cmdk-separator]`                  |
-| Empty state                                                                                               | `[data-oms-empty]`         | `[cmdk-empty]`                      |
-| Row                                                                                                       | `[data-oms-item]`          | `[cmdk-item]`                       |
-| Row value (model id)                                                                                      | `[data-oms-value]`         | `[data-value]`                      |
-| Spacer (stands in for rows outside the window)                                                            | `[data-oms-spacer]`        | none (new in 0.6.0)                 |
-| Row count (attribute on the list: the number of matching model rows, not counting the system-default row) | `[data-oms-count]`         | none (new in 0.6.0)                 |
+| Element                                                                                                   | Hook                       |
+| --------------------------------------------------------------------------------------------------------- | -------------------------- |
+| Root                                                                                                      | `[data-oms-root]`          |
+| Search input                                                                                              | `[data-oms-input]`         |
+| Scroll list                                                                                               | `[data-oms-list]`          |
+| Group                                                                                                     | `[data-oms-group]`         |
+| Group heading                                                                                             | `[data-oms-group-heading]` |
+| Group items                                                                                               | `[data-oms-group-items]`   |
+| Separator                                                                                                 | `[data-oms-separator]`     |
+| Empty state                                                                                               | `[data-oms-empty]`         |
+| Row                                                                                                       | `[data-oms-item]`          |
+| Row value (model id)                                                                                      | `[data-oms-value]`         |
+| Spacer (stands in for rows outside the window)                                                            | `[data-oms-spacer]`        |
+| Row count (attribute on the list: the number of matching model rows, not counting the system-default row) | `[data-oms-count]`         |
 
-`data-selected` (`"true"` or `"false"`) and `data-disabled` are not deprecated. Both hook sets match the same elements, so existing selectors keep working until 0.7.0. Move them to the `data-oms-*` names before then; [MIGRATION.md](MIGRATION.md#style-hooks) has the steps, and lists the cmdk hooks that no longer exist.
+`data-selected` (`"true"` or `"false"`) on rows marks the active row. Upgrading from 0.6.x? See [MIGRATION.md](MIGRATION.md#aliases-removed) for the selectors that moved.
 
 ### Format Utilities
 

@@ -7,6 +7,11 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Removed
+
+- **Breaking (styling): the `cmdk-*` attributes and `data-value`.** The deprecated aliases 0.6.0 kept next to the `data-oms-*` hooks are gone from every element, so a selector or test that uses `[cmdk-item]`, `[data-value]` and the rest must move to the `data-oms-*` names. See [MIGRATION.md](MIGRATION.md#aliases-removed).
+- **Breaking (styling): `data-disabled` on rows.** The attribute was always `false` and the two CSS rules for `[data-disabled='true']` never applied. See [MIGRATION.md](MIGRATION.md#data-disabled).
+
 ## [0.6.1] — 2026-12-12
 
 ### Fixed

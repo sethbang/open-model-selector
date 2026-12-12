@@ -14,7 +14,7 @@ import { Check, Star, Eye, Brain, Code, Volume2, AlertTriangle } from './icons'
 
 /**
  * The attributes every option carries: role, id and state for assistive tech,
- * the `data-oms-*` styling hooks and, until 0.7.0, the hooks cmdk 1.1.1 set.
+ * the `data-oms-*` styling hooks.
  */
 export function optionAttributes(
   id: string,
@@ -31,11 +31,8 @@ export function optionAttributes(
     'aria-setsize': setsize,
     'aria-disabled': false,
     'data-oms-item': '',
-    'cmdk-item': '',
     'data-oms-value': value,
-    'data-value': value,
     'data-selected': active,
-    'data-disabled': false,
   } as const
 }
 

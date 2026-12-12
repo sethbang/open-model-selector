@@ -398,10 +398,6 @@
   background-color: hsl(var(--oms-accent, var(--oms-d-accent)));
   color: hsl(var(--oms-accent-foreground, var(--oms-d-accent-foreground)));
 }
-.oms-popover-content [data-oms-item][data-disabled='true'] {
-  opacity: 0.5;
-  pointer-events: none;
-}
 
 .oms-item-content {
   display: flex;
@@ -997,9 +993,6 @@
   .oms-popover-content [data-oms-item][data-selected='true'] {
     outline: 2px solid Highlight;
     outline-offset: -2px;
-  }
-  .oms-popover-content [data-oms-item][data-disabled='true'] {
-    color: GrayText;
   }
   .oms-search-container:focus-within {
     outline: 2px solid Highlight;

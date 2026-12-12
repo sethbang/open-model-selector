@@ -1187,7 +1187,7 @@ export const LargeList: Story = {
     await expect(isInside(active())).toBe(true)
     await expect(active().getBoundingClientRect().height).toBeGreaterThan(40)
     await userEvent.keyboard('{Home}')
-    await waitFor(() => expect(active().dataset.value).toBe(SYSTEM_DEFAULT_VALUE))
+    await waitFor(() => expect(active().dataset.omsValue).toBe(SYSTEM_DEFAULT_VALUE))
     await nextFrames()
     await expect(isInside(active())).toBe(true)
 

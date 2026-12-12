@@ -33,6 +33,9 @@ export const kindOf = (row: ListRow): RowKind => {
 /** Sentinel value representing system default model selection */
 export const SYSTEM_DEFAULT_VALUE = 'system_default' as const
 
+/** The key a model row is tracked by: its id behind a `#`, so no id can equal the system-default sentinel. */
+export const modelKey = (id: string): string => '#' + id
+
 /** The value a row is tracked and selected by: the model id, or the system-default sentinel. */
 export const rowValue = (row: ListRow): string =>
   row.kind === 'system' ? SYSTEM_DEFAULT_VALUE : row.model.id
@@ -42,11 +45,15 @@ export const rowValue = (row: ListRow): string =>
  * a model whose id is `system_default` never matches the system row.
  */
 export const rowKey = (row: ListRow): string =>
-  row.kind === 'system' ? SYSTEM_DEFAULT_VALUE : '#' + row.model.id
+  row.kind === 'system' ? SYSTEM_DEFAULT_VALUE : modelKey(row.model.id)
 
 /** The key of the row a selector `value` names; `undefined` (no value) passes through. */
 export const valueKey = (value: string | undefined, systemShown: boolean): string | undefined =>
-  value === SYSTEM_DEFAULT_VALUE && systemShown ? value : value === undefined ? value : '#' + value
+  value === SYSTEM_DEFAULT_VALUE && systemShown
+    ? value
+    : value === undefined
+      ? value
+      : modelKey(value)
 
 /**
  * A row's option id. The system row is position 0; a model is its catalog
@@ -144,7 +151,7 @@ export function ModelList({
     if (v !== activeKey) setActiveValue(v)
   })
   // A model row reports its id; the active row is tracked by key.
-  const activateModel = useStableCallback((id: string) => activateKey('#' + id))
+  const activateModel = useStableCallback((id: string) => activateKey(modelKey(id)))
 
   // Scroll the active row into view when asked (a navigation key, a search
   // change, a mount with a value). Only scrollRequest triggers it, so a sort or a refetch leaves the
@@ -244,24 +251,11 @@ export function ModelList({
     const label = GROUP_LABELS[group]
     const headingId = `${id}-${group}`
     return (
-      <div
-        data-oms-group=""
-        cmdk-group=""
-        // cmdk 1.1.1 set the heading text as the group's value; kept until 0.7.0.
-        data-value={label}
-        role="presentation"
-        hidden={from === to || undefined}
-      >
-        <div aria-hidden id={headingId} data-oms-group-heading="" cmdk-group-heading="">
+      <div data-oms-group="" role="presentation" hidden={from === to || undefined}>
+        <div aria-hidden id={headingId} data-oms-group-heading="">
           {label}
         </div>
-        <div
-          role="group"
-          aria-label={label}
-          aria-labelledby={headingId}
-          data-oms-group-items=""
-          cmdk-group-items=""
-        >
+        <div role="group" aria-label={label} aria-labelledby={headingId} data-oms-group-items="">
           {renderRows(from, to, (i, pos) => {
             const row = rows[i]
             if (row.kind !== 'model') return null
@@ -296,20 +290,20 @@ export function ModelList({
       aria-label="Suggestions"
       tabIndex={-1}
       data-oms-list=""
-      cmdk-list=""
+
       data-oms-count={rows.length - +hasSystem}
       onKeyDown={listKeys}
       onScroll={win.onScroll}
     >
       {children}
       {showEmpty && (
-        <div data-oms-empty="" cmdk-empty="" role="presentation" className="oms-empty-state">
+        <div data-oms-empty="" role="presentation" className="oms-empty-state">
           {emptyText}
         </div>
       )}
       {hasSystem && (
-        <div data-oms-group="" cmdk-group="" role="presentation">
-          <div role="group" data-oms-group-items="" cmdk-group-items="">
+        <div data-oms-group="" role="presentation">
+          <div role="group" data-oms-group-items="">
             {renderRows(0, 1, () => (
               // Keys are handled on the search input, as for the model rows.
               // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
@@ -336,7 +330,7 @@ export function ModelList({
           </div>
         </div>
       )}
-      {showSeparator && <div role="separator" data-oms-separator="" cmdk-separator="" />}
+      {showSeparator && <div role="separator" data-oms-separator="" />}
       {renderGroup('favorites', +hasSystem, allFrom)}
       {renderGroup('all', allFrom, rows.length)}
     </div>

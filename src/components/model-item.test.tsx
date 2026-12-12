@@ -410,6 +410,69 @@ describe('ModelItem', () => {
       expect(areModelItemPropsEqual(baseProps, { ...baseProps, onActivate: vi.fn() })).toBe(false)
     })
 
+    const propsWith = (extra: Record<string, unknown>) => ({
+      ...baseProps,
+      model: { ...textModel, ...extra } as unknown as TextModel,
+    })
+
+    it.each([
+      ['capabilities', { supports_vision: false }, { supports_vision: true }],
+      ['constraints', { temperature: { default: 1 } }, { temperature: { default: 2 } }],
+      ['voices', ['a'], ['a', 'b']],
+      ['privacy', 'private', 'anonymized'],
+      ['betaModel', false, true],
+      ['offline', false, true],
+    ])('re-renders when a displayed field other than price changes: %s', (field, a, b) => {
+      expect(areModelItemPropsEqual(propsWith({ [field]: a }), propsWith({ [field]: b }))).toBe(
+        false,
+      )
+    })
+
+    it('an identical spread copy is equal', () => {
+      const extra = { capabilities: { supports_vision: true }, voices: ['a'], offline: false }
+      expect(areModelItemPropsEqual(propsWith(extra), propsWith(extra))).toBe(true)
+    })
+
+    it('a model with a cyclic or function-valued extra field does not throw', () => {
+      const cyclic: Record<string, unknown> = { a: 1 }
+      cyclic.self = cyclic
+      const extra = { raw: cyclic, hook: () => 1, missing: undefined }
+      const a = propsWith(extra)
+      const b = { ...a, model: { ...a.model } }
+      expect(() => areModelItemPropsEqual(a, b)).not.toThrow()
+      expect(areModelItemPropsEqual(a, b)).toBe(true)
+    })
+
+    it('models with the same number of keys but different keys are not equal', () => {
+      const a = propsWith({ k: undefined })
+      const b = {
+        ...baseProps,
+        model: { ...baseProps.model, id: undefined, j: 5 } as unknown as TextModel,
+      }
+      const x = { ...a, model: { x: 1, k: undefined } as unknown as TextModel }
+      const y = { ...a, model: { x: 1, j: 5 } as unknown as TextModel }
+      expect(areModelItemPropsEqual(x, y)).toBe(false)
+      expect(areModelItemPropsEqual(a, b)).toBe(false)
+    })
+
+    it('a deep copy with new nested references is equal', () => {
+      const a = propsWith({ capabilities: { supports_vision: true }, voices: ['a'] })
+      const b = { ...a, model: structuredClone(a.model) }
+      expect(areModelItemPropsEqual(a, b)).toBe(true)
+    })
+
+    it('two separate cyclic objects compare unequal without throwing', () => {
+      const make = () => {
+        const c: Record<string, unknown> = { a: 1 }
+        c.self = c
+        return c
+      }
+      const a = propsWith({ raw: make() })
+      const b = propsWith({ raw: make() })
+      expect(() => areModelItemPropsEqual(a, b)).not.toThrow()
+      expect(areModelItemPropsEqual(a, b)).toBe(false)
+    })
+
     it('renders an option with its id, state and styling hooks', () => {
       renderModelItem({ ...defaultProps, model: textModel, isActive: true })
       const option = screen.getByRole('option')

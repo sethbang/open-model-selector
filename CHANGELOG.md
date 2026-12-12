@@ -7,6 +7,10 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **A row updates when a refetch changes any field it shows.** A row and its tooltip now update when a refetch changes any field of their model, such as capabilities or constraints, not only prices.
+
 ## [0.6.0] — 2026-12-12
 
 ### Fixed

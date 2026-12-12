@@ -58,15 +58,10 @@ interface ModelItemProps {
   onToggleFavorite: (id: string) => void
 }
 
-/** The context length of a model whose type has one (text, rerank, image, tts). */
-function contextLength(model: AnyModel): number | undefined {
-  return (model as { context_length?: number }).context_length
-}
-
 /**
  * Custom comparator for React.memo. Avoids unnecessary re-renders when model
  * objects are recreated via spread (e.g. `{ ...m, is_favorite: true }`) during
- * favorite toggles. Compares only the fields that affect visual output.
+ * favorite toggles. Compares every field of the model by value.
  * @internal Exported for unit testing only.
  */
 export function areModelItemPropsEqual(prev: ModelItemProps, next: ModelItemProps): boolean {
@@ -82,21 +77,25 @@ export function areModelItemPropsEqual(prev: ModelItemProps, next: ModelItemProp
   // Fast path: same object reference means all model fields match
   if (prev.model === next.model) return true
 
-  // Model reference changed — compare fields that affect rendering
-  return (
-    prev.model.id === next.model.id &&
-    prev.model.is_favorite === next.model.is_favorite &&
-    prev.model.name === next.model.name &&
-    prev.model.provider === next.model.provider &&
-    prev.model.type === next.model.type &&
-    prev.model.description === next.model.description &&
-    contextLength(prev.model) === contextLength(next.model) &&
-    prev.model.deprecation?.date === next.model.deprecation?.date &&
-    // The row and its tooltip show prices. Pricing objects are small (image
-    // `resolutions` nests one level), so compare them by value; video models have none.
-    JSON.stringify((prev.model as { pricing?: unknown }).pricing) ===
-      JSON.stringify((next.model as { pricing?: unknown }).pricing)
-  )
+  // Model reference changed. The row and its tooltip read many fields (prices,
+  // capabilities, constraints, voices, flags), so every own key counts: a
+  // refetch that changes any of them must update the row. Spread copies of an
+  // unchanged model still compare equal.
+  const a = prev.model as unknown as Record<string, unknown>
+  const b = next.model as unknown as Record<string, unknown>
+  const keys = Object.keys(a)
+  if (keys.length !== Object.keys(b).length) return false
+  return keys.every((key) => {
+    const x = a[key]
+    const y = b[key]
+    if (x === y) return true
+    if (typeof x !== 'object' || typeof y !== 'object' || !x || !y) return false
+    try {
+      return JSON.stringify(x) === JSON.stringify(y)
+    } catch {
+      return false // cyclic: only the same reference counts, and that was true above
+    }
+  })
 }
 
 /** @internal The row's second line, or null when it has none. */

@@ -410,6 +410,39 @@ describe('ModelItem', () => {
       expect(areModelItemPropsEqual(baseProps, { ...baseProps, onActivate: vi.fn() })).toBe(false)
     })
 
+    const propsWith = (extra: Record<string, unknown>) => ({
+      ...baseProps,
+      model: { ...textModel, ...extra } as unknown as TextModel,
+    })
+
+    it.each([
+      ['capabilities', { supports_vision: false }, { supports_vision: true }],
+      ['constraints', { temperature: { default: 1 } }, { temperature: { default: 2 } }],
+      ['voices', ['a'], ['a', 'b']],
+      ['privacy', 'private', 'anonymized'],
+      ['betaModel', false, true],
+      ['offline', false, true],
+    ])('re-renders when a displayed field other than price changes: %s', (field, a, b) => {
+      expect(areModelItemPropsEqual(propsWith({ [field]: a }), propsWith({ [field]: b }))).toBe(
+        false,
+      )
+    })
+
+    it('an identical spread copy is equal', () => {
+      const extra = { capabilities: { supports_vision: true }, voices: ['a'], offline: false }
+      expect(areModelItemPropsEqual(propsWith(extra), propsWith(extra))).toBe(true)
+    })
+
+    it('a model with a cyclic or function-valued extra field does not throw', () => {
+      const cyclic: Record<string, unknown> = { a: 1 }
+      cyclic.self = cyclic
+      const extra = { raw: cyclic, hook: () => 1, missing: undefined }
+      const a = propsWith(extra)
+      const b = { ...a, model: { ...a.model } }
+      expect(() => areModelItemPropsEqual(a, b)).not.toThrow()
+      expect(areModelItemPropsEqual(a, b)).toBe(true)
+    })
+
     it('renders an option with its id, state and styling hooks', () => {
       renderModelItem({ ...defaultProps, model: textModel, isActive: true })
       const option = screen.getByRole('option')

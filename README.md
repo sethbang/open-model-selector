@@ -19,6 +19,7 @@
 - [API Reference](#api-reference)
 - [TypeScript](#typescript)
 - [Customization](#customization)
+- [Stability](#stability)
 - [Framework Integration](#framework-integration)
 - [Development](#development)
 - [License](#license)
@@ -842,6 +843,56 @@ import { isDeprecated } from 'open-model-selector'
 | Function       | Signature                                   | Description                                                                                                                                                                                                                                                                                                  |
 | -------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `isDeprecated` | `(dateStr: string, now?: number) → boolean` | Returns `true` if the given ISO 8601 date string is before `now` (milliseconds since the epoch, default `Date.now()`). Handles date-only strings (`"2025-01-15"`) as 00:00 UTC. Returns `false` for invalid dates. When you check many models, read the clock once and pass it as `now` so every row agrees. |
+
+---
+
+## Stability
+
+**This section takes effect at 1.0.0.** Until then, 0.x releases follow the usual 0.x rule: a minor release can break, and [MIGRATION.md](MIGRATION.md) lists each break.
+
+From 1.0.0, an app that upgrades within 1.x never has to change its code, CSS or tests. A 1.x release does not break:
+
+- **Props, exports and types.** The names, signatures and shapes below, from `open-model-selector` and `open-model-selector/utils`.
+  - Components: `ModelSelector`, `TextModelSelector`, `ImageModelSelector`, `VideoModelSelector` and the `SYSTEM_DEFAULT_VALUE` constant.
+  - Hook: `useModels`.
+  - Normalizers and extractors: `defaultModelNormalizer`, `defaultResponseExtractor`, `extractBaseFields`, `normalizeTextModel`, `normalizeImageModel`, `normalizeVideoModel`, `normalizeInpaintModel`, `normalizeEmbeddingModel`, `normalizeTtsModel`, `normalizeAsrModel`, `normalizeUpscaleModel`, `normalizeRerankModel`.
+  - Helpers: `toNum`, `toBool`, `toStr`, `toStrArray`, `inferTypeFromId`, `clearSharedCreated`, `isDeprecated`.
+  - Tables: `MODEL_ID_TYPE_PATTERNS`, `PROVIDER_FAMILIES` and `TYPE_ALIASES` keep their names and shapes. Their contents are excluded, see below.
+  - Formatters: `formatPrice`, `formatContextLength`, `formatFlatPrice`, `formatAudioPrice`, `formatDuration`, `formatResolutions`, `formatAspectRatios`.
+  - Types: `ModelSelectorProps`, `TextModelSelectorProps`, `ImageModelSelectorProps`, `VideoModelSelectorProps`, `UseModelsProps`, `UseModelsResult`, `FetchFn`, `ModelNormalizer`, `ResponseExtractor`, `ModelType`, `ModelTypeFilter`, `BaseModel`, `Deprecation`, `AnyModel`, `TextModel`, `TextPricing`, `TextCapabilities`, `TextConstraints`, `ImageModel`, `ImagePricing`, `ImageConstraints`, `VideoModel`, `VideoConstraints`, `InpaintModel`, `InpaintPricing`, `InpaintConstraints`, `EmbeddingModel`, `EmbeddingPricing`, `TtsModel`, `TtsPricing`, `AsrModel`, `AsrPricing`, `UpscaleModel`, `UpscalePricing`, `RerankModel`.
+- **`onChange` arguments.** The values passed to `onChange` keep their order and meaning.
+- **Normalized model fields.** The fields the normalizers produce keep their names, types and meaning.
+- **Styling hooks.** The `data-oms-*` attributes in the [styling hooks](#styling-hooks) table, `data-selected` on rows, and the `--oms-*` variables.
+- **The `.oms-*` classes this README and MIGRATION.md teach.** These are `.oms-reset`, `.oms-popover-content`, `.oms-hover-content`, `.oms-star-btn`, `.oms-star-filled`, `.oms-muted` and `.oms-loading-state`.
+- **Keyboard behaviour and accessible names.** The keys, the Tab order, the Escape order and the name a screen reader reads for each option.
+
+### What 1.x can change
+
+- **Which provider or type a model id resolves to.** The contents of `PROVIDER_FAMILIES`, `MODEL_ID_TYPE_PATTERNS` and `TYPE_ALIASES` can change in any patch release, because a new model or provider needs a new row. If your app depends on one id resolving to one provider or type, pass your own `normalizer`.
+- **Every other `.oms-*` class.** A class that this README and MIGRATION.md do not list is internal. Style with the `data-oms-*` hooks and the `--oms-*` variables instead.
+
+### The type-growth rule
+
+A minor release can add a member to `ModelType`, as 0.4.0 added `rerank`. A `switch` or a lookup over `ModelType` needs a default branch, so a new member does not break your build or your runtime.
+
+```ts
+import type { ModelType } from 'open-model-selector'
+
+function label(type: ModelType): string {
+  switch (type) {
+    case 'text':
+      return 'Text'
+    case 'image':
+      return 'Image'
+    default:
+      return type
+  }
+}
+```
+
+### Models are plain objects
+
+Pass models as plain objects and arrays of plain values, as the normalizers return them. A class instance with prototype getters, or a `Map` or `Set` field, is not supported.
 
 ---
 

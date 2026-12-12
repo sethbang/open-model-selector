@@ -15,7 +15,9 @@
 //    fully visible;
 //  - remounted with a `value` near the end (the 20th row from it), opening
 //    leaves that option active, fully inside the listbox and named by
-//    `aria-activedescendant`, before any key.
+//    `aria-activedescendant`, before any key; in the accessibility tree
+//    (Playwright's `ariaSnapshot`), no option's name contains "favorites" (a
+//    star's label) and the value's option is named "<name> …current…".
 // The expected option comes from the mounted catalog, never from the windowed
 // DOM: End is the last row, Home the system-default row.
 //
@@ -212,6 +214,30 @@ async function pressAndCheck(page, key, expected, quick = false) {
   return verdict(await page.evaluate(pageSettledActive, [TOLERANCE, SETTLE_TIMEOUT_MS]), expected)
 }
 
+/**
+ * Option names as the browser's accessibility tree gives them (Playwright's
+ * `ariaSnapshot` of the listbox): none may hold a star's label, and the
+ * option of `value` must start with its model name and say "current".
+ */
+async function optionNameProblems(page, value) {
+  const problems = []
+  const name = (await page.evaluate(() => window.__perf.catalog())).find(
+    (m) => m.id === value,
+  )?.name
+  const snapshot = await page.locator('[role="listbox"][data-oms-list]').ariaSnapshot()
+  const names = [...snapshot.matchAll(/^\s*- option "((?:[^"\\]|\\.)*)"/gm)].map((m) => m[1])
+  if (!names.length) problems.push('no option in the aria snapshot')
+  const starred = names.filter((n) => n.includes('favorites'))
+  if (starred.length) problems.push(`option name holds a star label: "${starred[0]}"`)
+  const current = names.filter((n) => n.includes('current'))
+  if (current.length !== 1 || !name || !current[0].startsWith(name)) {
+    problems.push(
+      `current option names ${JSON.stringify(current)}, expected one starting "${name}"`,
+    )
+  }
+  return problems
+}
+
 async function runCase(browser, baseUrl, n, scenario) {
   const context = await browser.newContext({
     viewport: { width: 1280, height: 800 },
@@ -306,6 +332,7 @@ async function runCase(browser, baseUrl, n, scenario) {
       await page.evaluate(pageSettledActive, [TOLERANCE, SETTLE_TIMEOUT_MS]),
       value,
     )
+    failures.value.push(...(await optionNameProblems(page, value)))
   } catch (e) {
     failures.setup.push(`threw: ${e.message}`)
   } finally {

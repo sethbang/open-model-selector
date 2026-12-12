@@ -1633,13 +1633,36 @@ describe('current-option', () => {
     expect(marker(renderList(1, 3))).toEqual([])
   })
 
-  it('the system row reads "Use System Default, current" for the system value, and the snippet pattern matches it', () => {
+  it('the system row says "current" for the system value (jsdom text: no space before the comma), and the snippet pattern matches it', () => {
     const doc = renderList(1, 3, false, true, [], 'system_default')
     expect(marker(doc)).toEqual(['system_default'])
     const system = doc.querySelector('[data-oms-value="system_default"]')!
     expect(system.textContent).toBe('Use System Default, current')
     expect(system.textContent).toMatch(/^Use System Default/)
     expect(sectionText('current-option')).toContain('/^Use System Default/')
+  })
+})
+
+describe('current-option: option names', () => {
+  it('each model option is named by its left part (aria-labelledby), which holds no star; the system row has no aria-labelledby', () => {
+    const doc = renderList(2, 3, false, true, [], 'acme/model-3')
+    for (const option of doc.querySelectorAll('[role="option"]')) {
+      const by = option.getAttribute('aria-labelledby')
+      if (option.getAttribute('data-oms-value') === 'system_default') {
+        expect(by).toBeNull()
+        continue
+      }
+      const label = doc.getElementById(by!)!
+      expect(option.contains(label)).toBe(true)
+      expect(label.querySelector('.oms-star-btn')).toBeNull()
+      expect(label.textContent).not.toContain('favorites')
+      expect(option.querySelector('.oms-star-btn')!.getAttribute('aria-label')).toMatch(
+        /favorites$/,
+      )
+    }
+    const section = sectionText('current-option')
+    expect(section).toContain('`aria-labelledby`')
+    expect(section).toContain('`Use System Default , current`')
   })
 })
 

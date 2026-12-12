@@ -219,12 +219,15 @@ export const ModelItem = React.memo(function ModelItem({
     // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
     <div
       {...optionAttributes(optionId, model.id, isActive, posinset, setsize)}
+      // Named by the row's left part only: from content, browsers would add the
+      // star's label ("Add <name> to favorites") to every option's name.
+      aria-labelledby={optionId + '-l'}
       onPointerMove={() => onActivate(model.id)}
       onClick={() => onSelect(model.id)}
       className={itemClass || undefined}
     >
       <div className="oms-item-content">
-        <div className="oms-item-left">
+        <div id={optionId + '-l'} className="oms-item-left">
           <Check className="oms-icon" style={{ opacity: isSelected ? 1 : 0 }} />
 
           <ModelTooltip model={model} deprecatedPast={deprecatedPast}>

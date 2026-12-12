@@ -557,8 +557,27 @@ describe('list keyboard, pointer and ARIA (0.5.0)', () => {
       expect(row('m5')).toHaveAccessibleName(expect.stringMatching(/^Echo, current\b/))
     })
 
+    it('a model option is named by its left part, never by its star', async () => {
+      await openSelector({ value: 'm5' })
+      for (const o of options()) {
+        if (o.getAttribute('data-value') === SYSTEM_DEFAULT_VALUE) {
+          expect(o).not.toHaveAttribute('aria-labelledby')
+          continue
+        }
+        const label = document.getElementById(o.getAttribute('aria-labelledby')!)!
+        expect(o).toContainElement(label)
+        expect(label).toHaveClass('oms-item-left')
+        expect(label.querySelector('.oms-star-btn')).toBeNull()
+        expect(o).toHaveAccessibleName(expect.not.stringContaining('favorites'))
+      }
+      const ids = options().map((o) => o.getAttribute('aria-labelledby'))
+      expect(new Set(ids).size).toBe(ids.length)
+    })
+
     it('the system row says ", current" when the value is the system default', async () => {
       await openSelector({ value: SYSTEM_DEFAULT_VALUE })
+      // jsdom's name; browsers insert a space before the comma (the sr-only span
+      // is absolutely positioned, so it counts as a block): "Use System Default , current".
       expect(row(SYSTEM_DEFAULT_VALUE)).toHaveAccessibleName('Use System Default, current')
       cleanup()
       await openSelector({ value: 'm5' })

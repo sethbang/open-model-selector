@@ -416,7 +416,7 @@ describe('ModelItem', () => {
     })
 
     it.each([
-      ['capabilities', { supports_vision: false }, { supports_vision: true }],
+      ['capabilities', { supportsVision: false }, { supportsVision: true }],
       ['constraints', { temperature: { default: 1 } }, { temperature: { default: 2 } }],
       ['voices', ['a'], ['a', 'b']],
       ['privacy', 'private', 'anonymized'],
@@ -429,7 +429,7 @@ describe('ModelItem', () => {
     })
 
     it('an identical spread copy is equal', () => {
-      const extra = { capabilities: { supports_vision: true }, voices: ['a'], offline: false }
+      const extra = { capabilities: { supportsVision: true }, voices: ['a'], offline: false }
       expect(areModelItemPropsEqual(propsWith(extra), propsWith(extra))).toBe(true)
     })
 
@@ -456,7 +456,7 @@ describe('ModelItem', () => {
     })
 
     it('a deep copy with new nested references is equal', () => {
-      const a = propsWith({ capabilities: { supports_vision: true }, voices: ['a'] })
+      const a = propsWith({ capabilities: { supportsVision: true }, voices: ['a'] })
       const b = { ...a, model: structuredClone(a.model) }
       expect(areModelItemPropsEqual(a, b)).toBe(true)
     })

@@ -8,12 +8,27 @@ import { groupOf, type ListRow } from './use-list-navigation'
 import { useRowWindow, type RowKind } from './use-row-window'
 import { useStableCallback } from '../hooks/use-stable-callback'
 import { Check } from './icons'
+import type { AnyModel } from '../types'
 
-/** A row's shape for height estimates. A provider always shows in the inline meta. */
-const kindOf = (row: ListRow) =>
-  (row.kind === 'system'
-    ? 'oneLine'
-    : `${row.model.provider || renderInlineMeta(row.model) ? 'two' : 'one'}Line${row.model.deprecation ? 'Badge' : ''}`) as RowKind
+const kinds = new WeakMap<AnyModel, RowKind>()
+
+/**
+ * @internal A row's shape for height estimates, kept per model object. A
+ * provider always shows in the inline meta.
+ * Keyed by object identity: a model object mutated in place keeps its first kind.
+ */
+export const kindOf = (row: ListRow): RowKind => {
+  if (row.kind === 'system') return 'oneLine'
+  const m = row.model
+  let k = kinds.get(m)
+  if (!k)
+    kinds.set(
+      m,
+      (k =
+        `${m.provider || renderInlineMeta(m) ? 'two' : 'one'}Line${m.deprecation ? 'Badge' : ''}` as RowKind),
+    )
+  return k
+}
 
 /** Sentinel value representing system default model selection */
 export const SYSTEM_DEFAULT_VALUE = 'system_default' as const

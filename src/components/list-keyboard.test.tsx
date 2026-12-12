@@ -1076,9 +1076,12 @@ describe('windowed list (0.6.0)', () => {
     expect(star).toHaveFocus()
     expect(getListbox().querySelectorAll('.oms-star-btn[tabindex="0"]')).toHaveLength(1)
     expectActive('w3000')
-    // jsdom's focus() never scrolls: that the browser scrolls the focused star's
-    // row into view is checked in Chromium, WebKit and Firefox by perf:correctness
-    // (tab-entry-wheel: End, scroll to the top, Tab).
+    // Its row is scrolled into view (31px rows in a 320px viewport): the list
+    // scrolls the focused star's row itself, and the window followed.
+    const top = 2999 * 31
+    expect(listbox.scrollTop).toBeGreaterThanOrEqual(top + 31 - 320)
+    expect(listbox.scrollTop).toBeLessThanOrEqual(top)
+    expect(rowValues()).not.toContain('w0001')
   }, 30_000)
 
   it('windows without ResizeObserver', async () => {

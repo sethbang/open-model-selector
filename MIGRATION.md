@@ -1441,7 +1441,7 @@ In 0.6.x every row's star button was a Tab stop, and Tab from the search input o
 In 0.7.0 the list is one Tab stop:
 
 - Only the star of the highlighted row (the active option, which `aria-activedescendant` names) has `tabindex="0"`. Every other star has `tabindex="-1"`.
-- Tab from the toolbar focuses that star, and the browser scrolls its row into view. Shift+Tab out of the list and Tab back in returns to the same star.
+- Tab from the toolbar focuses that star, and the list scrolls its row fully into view, also in a long list. Shift+Tab out of the list and Tab back in returns to the same star.
 - When `Use System Default` is highlighted, no star is a Tab stop, so Tab skips the list.
 - Hovering a row highlights it, as in 0.6.x, so after a hover Tab goes to the star of the row under the pointer.
 - After a mouse-wheel scroll with no hover, the highlight stays where it was, so Tab scrolls the list back to the highlighted row.

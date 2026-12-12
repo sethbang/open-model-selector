@@ -34,8 +34,9 @@
 //  - star-keys: Home, ArrowDown x4, Tab to the row's star, Enter favourites it:
 //    focus follows the star into Favorites and it is the only tabbable star.
 //    ArrowDown then returns focus to the search input and moves the active row;
-//  - sort-tab: End, then Enter on the sort button (the active row stays, the
-//    list does not scroll), then Tab: the active row's star, its row in view.
+//  - sort-tab: sort newest first, Home, ArrowDown x3, sort back to name order
+//    (the active row stays and moves far below; the list does not scroll; the
+//    row must be out of view), then Tab: the active row's star, its row in view.
 //
 // Exits non-zero on any failure and prints a table. CI runs Chromium (perf.yml);
 // WebKit and Firefox are run by hand before each release (perf/README.md).
@@ -517,28 +518,38 @@ async function runTabCase(browser, baseUrl, scenario, tabKey) {
         }
       }
     } else if (scenario === 'sort-tab') {
-      // A far row active, then a sort change by keyboard (the active row stays,
-      // the list does not scroll), then Tab.
-      await page.focus('input[role="combobox"]')
-      await page.keyboard.press('End')
-      await settle(page)
-      await page.focus('.oms-sort-btn')
-      await page.keyboard.press('Enter')
-      await settle(page)
-      const active = await page.evaluate(pageActiveState)
-      if (active.value !== expected.at(-1)) {
-        failures.setup.push(`after the sort: active ${active.value}, expected ${expected.at(-1)}`)
+      // Sort newest first, highlight a row near the top there, then sort back
+      // to name order by keyboard: the active row stays active and moves to its
+      // name position, far below, while the list does not scroll. Then Tab.
+      const sortBy = async () => {
+        await page.focus('.oms-sort-btn')
+        await page.keyboard.press('Enter')
+        await settle(page)
       }
-      const sorted = await page.evaluate(
-        () => document.querySelector('.oms-sort-btn')?.getAttribute('aria-pressed') === 'true',
+      await sortBy()
+      await page.focus('input[role="combobox"]')
+      await page.keyboard.press('Home')
+      for (let k = 0; k < 3; k++) await page.keyboard.press('ArrowDown')
+      await settle(page)
+      const target = (await page.evaluate(pageActiveState)).value
+      await sortBy()
+      const active = await page.evaluate(pageActiveState)
+      if (!target || active.value !== target) {
+        failures.setup.push(`after the sort: active ${active.value}, expected ${target}`)
+      }
+      const byName = await page.evaluate(
+        () => document.querySelector('.oms-sort-btn')?.getAttribute('aria-pressed') === 'false',
       )
-      if (!sorted) failures.setup.push('the sort did not change')
+      if (!byName) failures.setup.push('the sort did not return to name order')
+      if (active.inView) {
+        failures.setup.push(
+          'active row still in view after the sort: the case cannot prove the focus scroll',
+        )
+      }
       const state = await tabIntoList(page, tabKey)
       if (!state.star) failures.tab.push(`Tab did not reach a star (in list: ${state.inList})`)
       else {
-        if (state.value !== expected.at(-1)) {
-          failures.tab.push(`star of ${state.value}, expected ${expected.at(-1)}`)
-        }
+        if (state.value !== target) failures.tab.push(`star of ${state.value}, expected ${target}`)
         if (!state.rowInside) failures.tab.push("the active row's star is focused out of view")
       }
     } else if (scenario === 'tab-entry') {

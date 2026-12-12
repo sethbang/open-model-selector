@@ -295,6 +295,14 @@ export function ModelList({
       data-oms-list=""
       data-oms-count={rows.length - +hasSystem}
       onKeyDown={listKeys}
+      // Focus on the active row's star (the Tab stop) scrolls its row into view
+      // through the window, which re-applies the scroll as rows are measured; the
+      // browser's own focus scroll alone can leave a far row out of view once the
+      // estimated heights above it change.
+      onFocus={(e) => {
+        if (activeIndex >= 0 && indexOf(e.target.closest('[role="option"]')?.id) === activeIndex)
+          win.scrollToIndex(activeIndex)
+      }}
       onScroll={win.onScroll}
     >
       {children}

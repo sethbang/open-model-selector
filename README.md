@@ -915,8 +915,11 @@ The component implements the [ARIA combobox pattern](https://www.w3.org/WAI/ARIA
 
 - Trigger button has `role="combobox"` with `aria-expanded`, `aria-haspopup="listbox"`, and `aria-controls` linking to the listbox
 - Dynamic `aria-label` reflects the current selection state
+- The popover is a `role="dialog"` named `Select a model`
 - Search input has `aria-label="Search models"`, and it names the active row with `aria-activedescendant`
 - The listbox has `aria-label="Suggestions"`; the Favorites and All Models rows sit in `role="group"` elements named after their headings, and every option carries `aria-setsize` and `aria-posinset`, counted per group
+- `aria-selected` marks the active row (the one `Enter` selects). The row of the current `value`, including `Use System Default`, adds a visually hidden `, current` to its name, so a screen reader hears which model is chosen
+- Each row's star button names its model: `Add <name> to favorites` or `Remove <name> from favorites`
 - Loading state uses `role="status"` with `aria-live="polite"`; errors use `role="alert"`
 - The search result count is announced in a polite, debounced live region
 
@@ -934,6 +937,7 @@ The component implements the [ARIA combobox pattern](https://www.w3.org/WAI/ARIA
 
 **Keyboard Navigation** (list keys handled on the search input, which keeps focus; `Escape` from [Radix Popover](https://www.radix-ui.com/primitives/docs/components/popover)):
 
+- On open, the row of the current `value` is highlighted and scrolled into view, also in a long list; with no `value`, or one that is not in the list, the first row is
 - `↑` / `↓` — move the highlight one row up or down (no wrap at either end)
 - `Ctrl+N` / `Ctrl+J` — next row; `Ctrl+P` / `Ctrl+K` — previous row
 - `Home` / `End` — first or last row
@@ -941,7 +945,7 @@ The component implements the [ARIA combobox pattern](https://www.w3.org/WAI/ARIA
 - `Meta+↓` / `Meta+↑` (`Cmd` on macOS) — last or first row
 - `Enter` — select the highlighted model
 - `Escape` — close the popover and return focus to the trigger
-- Type-ahead filtering via the search input (auto-focused on open)
+- Type-ahead filtering via the search input (auto-focused on open); each search change highlights the top result
 - Keys pressed while an IME is composing text are left to the IME
 - When the first row of a group is highlighted, the group heading scrolls into view with it
 - `Tab` moves through the favourite stars; pointer hover highlights a row, click selects it, and clicking a star toggles the favourite without selecting

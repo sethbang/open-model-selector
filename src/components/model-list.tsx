@@ -15,6 +15,7 @@ const kinds = new WeakMap<AnyModel, RowKind>()
 /**
  * @internal A row's shape for height estimates, kept per model object. A
  * provider always shows in the inline meta.
+ * Keyed by object identity: a model object mutated in place keeps its first kind.
  */
 export const kindOf = (row: ListRow): RowKind => {
   if (row.kind === 'system') return 'oneLine'

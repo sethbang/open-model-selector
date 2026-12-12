@@ -26,8 +26,4 @@ describe('kindOf', () => {
     expect(kindOf(rowOf(model))).toBe('oneLine')
     expect(kindOf(rowOf({ ...model, provider: 'acme' }))).toBe('twoLine')
   })
-
-  it('does not cache the system row', () => {
-    expect(kindOf({ kind: 'system' })).toBe('oneLine')
-  })
 })

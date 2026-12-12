@@ -14,7 +14,7 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Performance
 
-- **Scrolling a long list re-estimates only rows it has not seen.** The list used to re-estimate every row's height on each scroll step; it now keeps the estimate per model object.
+- **Less work while a long list scrolls.** Each row's height-estimate kind is computed once per model object instead of on every re-estimate of the list's row offsets.
 
 ## [0.6.0] — 2026-12-12
 

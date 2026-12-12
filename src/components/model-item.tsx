@@ -48,7 +48,7 @@ interface ModelItemProps {
   setsize: number
   /** Whether this is the list's active row (`aria-selected`). */
   isActive: boolean
-  /** Whether this model is the current `value` (check mark). */
+  /** Whether this model is the current `value` (check mark, and ", current" in its name). */
   isSelected: boolean
   /** Whether the deprecation date is past by the selector's clock. Ignored without a date. */
   deprecatedPast: boolean
@@ -211,6 +211,7 @@ export const ModelItem = React.memo(function ModelItem({
   const deprecatingFuture = !!model.deprecation && !deprecatedPast
 
   const itemClass = cn(deprecatedPast && 'oms-deprecated', deprecatingFuture && 'oms-deprecating')
+  const meta = renderInlineMeta(model)
 
   return (
     // The role is in optionAttributes. Keys are handled on the search input
@@ -218,12 +219,15 @@ export const ModelItem = React.memo(function ModelItem({
     // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
     <div
       {...optionAttributes(optionId, model.id, isActive, posinset, setsize)}
+      // Named by the row's left part only: from content, browsers would add the
+      // star's label ("Add <name> to favorites") to every option's name.
+      aria-labelledby={optionId + '-l'}
       onPointerMove={() => onActivate(model.id)}
       onClick={() => onSelect(model.id)}
       className={itemClass || undefined}
     >
       <div className="oms-item-content">
-        <div className="oms-item-left">
+        <div id={optionId + '-l'} className="oms-item-left">
           <Check className="oms-icon" style={{ opacity: isSelected ? 1 : 0 }} />
 
           <ModelTooltip model={model} deprecatedPast={deprecatedPast}>
@@ -243,13 +247,20 @@ export const ModelItem = React.memo(function ModelItem({
                 </span>
               )}
             </span>
-            {renderInlineMeta(model)}
+            {/* The current value, for screen readers (aria-selected is the active row).
+                The trailing comma keeps it apart from the meta that follows. */}
+            {isSelected && <span className="oms-sr-only">, current{meta && ','}</span>}
+            {meta}
           </ModelTooltip>
         </div>
 
         <button
           type="button"
-          aria-label={model.is_favorite ? 'Remove from favorites' : 'Add to favorites'}
+          aria-label={
+            model.is_favorite
+              ? `Remove ${model.name} from favorites`
+              : `Add ${model.name} to favorites`
+          }
           className="oms-star-btn"
           onKeyDown={(e) => {
             if (e.key === 'Enter' || e.key === ' ') {

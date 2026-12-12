@@ -26,6 +26,9 @@ vi.mock('./model-tooltip', async (importOriginal) => {
   }
 })
 
+/** A favourite row's star, by its label (it names the model). */
+const REMOVE_STAR = /^Remove .+ from favorites$/
+
 // --- Fixtures ---
 
 function textModel(id: string, name: string, extra: Partial<TextModel> = {}): TextModel {
@@ -93,14 +96,14 @@ describe('ModelSelector characterization', () => {
       const sorted = [...FIVE_MODELS].sort((a, b) => a.name.localeCompare(b.name))
       expect(optionValues()).toEqual(sorted.map((m) => m.id))
 
-      // Same cmdk pre-highlight behaviour as the `[known bug] opening with value set` test below.
+      // With no value, the first row is active on open (see `opening with value set` below).
       expect(screen.getAllByRole('option')[0]).toHaveAttribute('aria-selected', 'true')
 
       await user.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}{Enter}')
 
       expect(onChange).toHaveBeenCalledTimes(1)
       // cmdk pre-highlights the FIRST item on open, so three ArrowDowns land on the
-      // 4th row (index 3), not the 3rd. Pinned as-is; see the `[known bug] opening with value set` test below.
+      // 4th row (index 3), not the 3rd. Pinned as-is; with a value set the list opens on its row instead.
       expect(onChange.mock.calls[0][0]).toBe(sorted[3].id)
     })
   })
@@ -168,7 +171,7 @@ describe('ModelSelector characterization', () => {
       const alphaRow = screen
         .getAllByRole('option')
         .find((o) => o.getAttribute('data-value') === 'm-alpha')!
-      await user.click(within(alphaRow).getByRole('button', { name: 'Remove from favorites' }))
+      await user.click(within(alphaRow).getByRole('button', { name: REMOVE_STAR }))
 
       expect(JSON.parse(localStorage.getItem('open-model-selector-favorites')!)).toEqual([
         'm-bravo',
@@ -183,17 +186,15 @@ describe('ModelSelector characterization', () => {
         <ModelSelector models={FIVE_MODELS} storageKey="fav-a" onChange={vi.fn()} />,
       )
       await open(user)
-      expect(screen.getAllByRole('button', { name: 'Remove from favorites' })).toHaveLength(1)
+      expect(screen.getAllByRole('button', { name: REMOVE_STAR })).toHaveLength(1)
       const favRow = () =>
-        screen
-          .getAllByRole('option')
-          .find((o) => within(o).queryByLabelText('Remove from favorites'))
+        screen.getAllByRole('option').find((o) => within(o).queryByLabelText(REMOVE_STAR))
       expect(favRow()?.getAttribute('data-value')).toBe('m-alpha')
 
       rerender(<ModelSelector models={FIVE_MODELS} storageKey="fav-b" onChange={vi.fn()} />)
 
       await waitFor(() => expect(favRow()?.getAttribute('data-value')).toBe('m-echo'))
-      expect(screen.getAllByRole('button', { name: 'Remove from favorites' })).toHaveLength(1)
+      expect(screen.getAllByRole('button', { name: REMOVE_STAR })).toHaveLength(1)
     })
   })
 
@@ -292,7 +293,7 @@ describe('ModelSelector characterization', () => {
       expect(screen.getByRole('button', { name: 'Sort: newest first' })).toBeInTheDocument()
     })
 
-    it('[known bug] opening with value set does not mark that option aria-selected', async () => {
+    it('opening with value set makes that option active (aria-selected)', async () => {
       const user = userEvent.setup()
       render(
         <ModelSelector
@@ -306,9 +307,10 @@ describe('ModelSelector characterization', () => {
 
       const byValue = (v: string) =>
         screen.getAllByRole('option').find((o) => o.getAttribute('data-value') === v)!
-      // Currently cmdk highlights the FIRST item, not the current value.
-      expect(byValue('m-delta')).toHaveAttribute('aria-selected', 'false')
-      expect(byValue('m-alpha')).toHaveAttribute('aria-selected', 'true')
+      // Fixed in 0.6.0: the list opens on the current value, not the first row
+      // (0.5.0 and cmdk highlighted the first row).
+      expect(byValue('m-delta')).toHaveAttribute('aria-selected', 'true')
+      expect(byValue('m-alpha')).toHaveAttribute('aria-selected', 'false')
     })
   })
 

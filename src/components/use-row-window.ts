@@ -66,6 +66,16 @@ export function useRowWindow({
     width: 0,
     /** The row whose scroll is still being applied, or -1. */
     target: -1,
+    /**
+     * The row index last scrolled to by `scrollToIndex`, or -1. It is reset to
+     * -1 when the user scrolls (a scroll event whose `scrollTop` is not where
+     * the last apply left it) or when `rows` changes identity, and is otherwise
+     * kept, across any number of renders. Each width change makes it the scroll
+     * target again, re-applied at most 4 times (`tries`) like any other target:
+     * rows rewrap, and the popover takes its final width only after it opens.
+     */
+    held: -1,
+    rows,
     /** Re-renders for changed heights (at most 4 in a row) and re-applies of the target (at most 4). */
     passes: 0,
     tries: 0,
@@ -77,6 +87,10 @@ export function useRowWindow({
   }))
   const n = rows.length
   const full = n <= FULL_RENDER_MAX || !s.height
+  if (s.rows !== rows) {
+    s.rows = rows
+    s.held = -1
+  }
 
   const offsets = React.useMemo(() => {
     const out = [0]
@@ -135,10 +149,11 @@ export function useRowWindow({
       const option = el.querySelectorAll(OPTION)[s.rendered.indexOf(i)]
       // The first row of a group brings its heading along.
       // (A group's rows wrapper follows its heading.)
+      // Optional calls: plain jsdom has no scrollIntoView.
       if (option && !option.previousElementSibling) {
-        option.parentElement!.previousElementSibling?.scrollIntoView({ block: 'nearest' })
+        option.parentElement!.previousElementSibling?.scrollIntoView?.({ block: 'nearest' })
       }
-      option?.scrollIntoView({ block: 'nearest' })
+      option?.scrollIntoView?.({ block: 'nearest' })
     }
     s.top = el.scrollTop
     return s.top !== before
@@ -185,6 +200,10 @@ export function useRowWindow({
       if (el.clientWidth !== s.width) {
         s.width = el.clientWidth
         s.heights.clear()
+        if (s.held >= 0) {
+          s.target = s.held
+          s.tries = 0
+        }
         bump()
       }
     })
@@ -200,12 +219,15 @@ export function useRowWindow({
     offsets,
     /** The scroller's scroll handler: re-renders when the window moves. */
     onScroll() {
-      s.top = scrollerRef.current!.scrollTop
+      const top = scrollerRef.current!.scrollTop
+      // Not where the last apply left it: the user scrolled.
+      if (top !== s.top) s.held = -1
+      s.top = top
       if (windowAt(s.top) + '' !== [start, end] + '') bump()
     },
     /** Scrolls row `i` into view (`nearest`), moving the window to it first when needed. */
     scrollToIndex(i: number) {
-      s.target = full ? -1 : i
+      s.target = s.held = full ? -1 : i
       s.tries = 0
       apply(i)
       if (!full) bump()

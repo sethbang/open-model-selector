@@ -80,8 +80,8 @@ async function checkEndAndHome() {
   await expect(fullyVisible(activeOption()), describe(activeOption())).toBe(true)
 }
 
-function Selector() {
-  const [value, setValue] = useState('')
+function Selector({ initial = '' }: { initial?: string }) {
+  const [value, setValue] = useState(initial)
   return (
     <ModelSelector
       models={MODELS}
@@ -223,4 +223,43 @@ async function checkWidthChange(canvas: { getByRole: (role: string) => HTMLEleme
   await checkEndAndHome()
   await press('End')
   await expect(fullyVisible(activeOption()), describe(activeOption())).toBe(true)
+}
+
+/** A value mid-list (a long, wrapping name, placed by estimated offsets). */
+const MID_VALUE = MODELS[1501]!.id
+
+/** Opening with a value activates its row and scrolls it fully into view. */
+export const OpensOnValue: Story = {
+  name: 'Windowed list: opening with a value shows its row',
+  render: () => <Selector initial={MID_VALUE} />,
+  play: async ({ canvas }) => {
+    await expect(MODELS[1501]!.name).toContain('longer')
+    await openList(canvas)
+    await nextFrames(5)
+    const listbox = getListbox()
+    await expect(listbox.getAttribute('data-oms-count')).toBe(String(MODEL_COUNT))
+    await expect(options().length).toBeLessThan(400)
+    await expect(activeOption().dataset.value).toBe(MID_VALUE)
+    await expect(fullyVisible(activeOption()), describe(activeOption())).toBe(true)
+    const id = getInput().getAttribute('aria-activedescendant')!
+    await expect(document.getElementById(id)).toBe(activeOption())
+    // The next row is one ArrowDown away, and in view too.
+    await press('ArrowDown')
+    await expect(activeOption().dataset.value).toBe(MODELS[1502]!.id)
+    await expect(fullyVisible(activeOption()), describe(activeOption())).toBe(true)
+
+    // After the user scrolls, a width change leaves the scroll alone: only a
+    // scroll the list made itself is re-applied.
+    listbox.scrollTop -= 5000
+    await nextFrames()
+    const scrolled = listbox.scrollTop
+    screen.getByTestId('frame').style.width = `${WIDE}px`
+    await waitFor(() =>
+      expect(
+        Math.abs(listbox.closest('.oms-popover-content')!.getBoundingClientRect().width - WIDE),
+      ).toBeLessThan(1),
+    )
+    await nextFrames(5)
+    await expect(listbox.scrollTop).toBe(scrolled)
+  },
 }

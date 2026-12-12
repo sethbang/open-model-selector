@@ -16,6 +16,7 @@ import { formatDeprecationDate } from '../src/utils/helpers'
 import { ModelList } from '../src/components/model-list'
 import type { ListRow } from '../src/components/use-list-navigation'
 import { FULL_RENDER_MAX } from '../src/components/use-row-window'
+import { useListNavigation } from '../src/components/use-list-navigation'
 
 const require = createRequire(import.meta.url)
 const { readFileSync, readdirSync } = require('node:fs') as {
@@ -1338,9 +1339,11 @@ function renderList(
   showEmpty = false,
   system = true,
   ids: string[] = [],
+  value?: string,
 ): Document {
   const models = Array.from({ length: favorites + others }, (_, i) => ({
     ...listModel(i),
+    is_favorite: i < favorites,
     ...(ids[i] !== undefined && { id: ids[i] }),
   }))
   const rows: ListRow[] = [
@@ -1361,6 +1364,7 @@ function renderList(
         setActiveValue: () => {},
         onKeyDown: () => {},
         scrollRequest: 0,
+        value,
         pastIds: new Set<string>(),
         onSelect: () => {},
         onToggleFavorite: () => {},
@@ -1568,5 +1572,130 @@ describe('windowed-list', () => {
     expect(all.length).toBeLessThan(150)
     expect(all[0].getAttribute('aria-posinset')).toBe('1')
     for (const el of all) expect(el.getAttribute('aria-setsize')).toBe('150')
+  })
+})
+
+/** The text of section `id` of MIGRATION.md, up to the next anchor. */
+function sectionText(id: string): string {
+  const start = MIGRATION.indexOf(`<a id="${id}">`)
+  const end = MIGRATION.indexOf('<a id=', start + 1)
+  return MIGRATION.slice(start, end < 0 ? undefined : end)
+}
+
+describe('star-labels', () => {
+  const { ADD_STAR, REMOVE_STAR, starName } = loadSnippet('star-labels') as {
+    ADD_STAR: RegExp
+    REMOVE_STAR: RegExp
+    starName: (name: string, favorite: boolean) => string
+  }
+  const stars = (doc: Document) =>
+    [...doc.querySelectorAll('.oms-star-btn')].map((b) => b.getAttribute('aria-label')!)
+
+  it('each star names its model, as the table and starName say', () => {
+    // Model 0 is a favourite, Model 1 is not.
+    const labels = stars(renderList(1, 1))
+    expect(labels).toEqual(['Remove Model 0 from favorites', 'Add Model 1 to favorites'])
+    expect(labels).toEqual([starName('Model 0', true), starName('Model 1', false)])
+    const section = sectionText('star-labels')
+    expect(section).toContain('`Add <name> to favorites`')
+    expect(section).toContain('`Remove <name> from favorites`')
+    expect(section).toContain('`Add GPT-4o to favorites`')
+  })
+
+  it('the patterns match the 0.5.x and the 0.6.0 names, each only its own kind', () => {
+    const [remove, add] = stars(renderList(1, 1))
+    for (const label of ['Add to favorites', add, 'Add GPT-4o to favorites']) {
+      expect(label).toMatch(ADD_STAR)
+      expect(label).not.toMatch(REMOVE_STAR)
+    }
+    for (const label of ['Remove from favorites', remove, 'Remove GPT-4o from favorites']) {
+      expect(label).toMatch(REMOVE_STAR)
+      expect(label).not.toMatch(ADD_STAR)
+    }
+  })
+})
+
+describe('current-option', () => {
+  const marker = (doc: Document) =>
+    [...doc.querySelectorAll('[role="option"]')]
+      .filter((o) => o.textContent!.includes(', current'))
+      .map((o) => o.getAttribute('data-oms-value'))
+
+  it('only the option of the current value says ", current", in an oms-sr-only span', () => {
+    const doc = renderList(1, 3, false, true, [], 'acme/model-2')
+    expect(marker(doc)).toEqual(['acme/model-2'])
+    const option = doc.querySelector('[data-oms-value="acme/model-2"]')!
+    expect(option.querySelector('.oms-sr-only')!.textContent).toBe(', current,')
+    // The provider line follows, so the marker ends with a comma.
+    expect(option.textContent).toMatch(/^Model 2, current,acme/)
+    // aria-selected is the active row (the system row here), not the value.
+    expect(option.getAttribute('aria-selected')).toBe('false')
+    expect(marker(renderList(1, 3))).toEqual([])
+  })
+
+  it('the system row says "current" for the system value (jsdom text: no space before the comma), and the snippet pattern matches it', () => {
+    const doc = renderList(1, 3, false, true, [], 'system_default')
+    expect(marker(doc)).toEqual(['system_default'])
+    const system = doc.querySelector('[data-oms-value="system_default"]')!
+    expect(system.textContent).toBe('Use System Default, current')
+    expect(system.textContent).toMatch(/^Use System Default/)
+    expect(sectionText('current-option')).toContain('/^Use System Default/')
+  })
+})
+
+describe('current-option: option names', () => {
+  it('each model option is named by its left part (aria-labelledby), which holds no star; the system row has no aria-labelledby', () => {
+    const doc = renderList(2, 3, false, true, [], 'acme/model-3')
+    for (const option of doc.querySelectorAll('[role="option"]')) {
+      const by = option.getAttribute('aria-labelledby')
+      if (option.getAttribute('data-oms-value') === 'system_default') {
+        expect(by).toBeNull()
+        continue
+      }
+      const label = doc.getElementById(by!)!
+      expect(option.contains(label)).toBe(true)
+      expect(label.querySelector('.oms-star-btn')).toBeNull()
+      expect(label.textContent).not.toContain('favorites')
+      expect(option.querySelector('.oms-star-btn')!.getAttribute('aria-label')).toMatch(
+        /favorites$/,
+      )
+    }
+    const section = sectionText('current-option')
+    expect(section).toContain('`aria-labelledby`')
+    expect(section).toContain('`Use System Default , current`')
+  })
+})
+
+describe('open-on-value', () => {
+  const ROWS: ListRow[] = [
+    { kind: 'system' },
+    ...[0, 1, 2].map((i) => ({ kind: 'model', model: listModel(i), group: 'all' }) as const),
+  ]
+  const valueOf = (row: ListRow) => (row.kind === 'system' ? 'system_default' : row.model.id)
+
+  /** The active row's value on the first render, with `initialValue`. */
+  function activeOnOpen(initialValue?: string): string | null {
+    let active: string | null = null
+    function Probe() {
+      active = useListNavigation(ROWS, {
+        search: '',
+        initialValue,
+        valueOf,
+        onSelect: () => {},
+      }).activeValue
+      return null
+    }
+    renderToString(createElement(Probe))
+    return active
+  }
+
+  it('the list opens on the value row', () => {
+    expect(activeOnOpen('acme/model-1')).toBe('acme/model-1')
+    expect(activeOnOpen('system_default')).toBe('system_default')
+  })
+
+  it('with no value, or a value not in the list, the first row is active', () => {
+    expect(activeOnOpen()).toBe('system_default')
+    expect(activeOnOpen('acme/not-loaded')).toBe('system_default')
   })
 })

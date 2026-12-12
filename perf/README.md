@@ -31,7 +31,8 @@ keyboard scrolling keeps the active option fully visible in the windowed list. I
 and 3000 it runs four cases: no consumer CSS, a consumer restyle of row padding to `14px 12px`
 (raised specificity, as in `src/components/list-keyboard.stories.tsx`; the check asserts the
 computed padding is 14 px first), the same restyle injected after the list is open, and a popover width change from 320 to 480 px after open. Each
-case presses End, Home and End, then ArrowUp 40 times from the end. Every step must leave the
+case presses End, Home and End, then ArrowUp 40 times from the end, then remounts with `value` set to
+the 20th row from the end and reopens ("open on value": the list must open on that row). Every step must leave the
 expected option active (End is the last row, Home the system-default row, both derived from the
 mounted catalog through `window.__perf.catalog()`, never from the windowed DOM), resolve
 `aria-activedescendant`, and keep the option inside the listbox rect (0.5 px tolerance). It prints

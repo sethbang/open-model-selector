@@ -75,6 +75,10 @@ const ROWS_M1 = ['m10', 'm1', 'm11', 'm12']
 // --- Helpers ---
 
 const getInput = () => screen.getByRole('combobox', { name: 'Search models' })
+
+/** A row's star, by its label (it names the model). */
+const ADD_STAR = /^Add .+ to favorites$/
+const REMOVE_STAR = /^Remove .+ from favorites$/
 const getListbox = () => screen.getByRole('listbox')
 const options = () => [...getListbox().querySelectorAll<HTMLElement>('[role="option"]')]
 const rowValues = () => options().map((o) => o.getAttribute('data-value')!)
@@ -342,13 +346,11 @@ describe('list keyboard, pointer and ARIA (0.5.0)', () => {
       const { user, onChange } = await openSelector()
       if (search) setSearch(search)
       const target = rowValues()[rowValues().length - 1]
-      await user.click(within(row(target)).getByRole('button', { name: 'Add to favorites' }))
+      await user.click(within(row(target)).getByRole('button', { name: ADD_STAR }))
       expect(onChange).not.toHaveBeenCalled()
       expect(getListbox()).toBeInTheDocument()
       expect(JSON.parse(localStorage.getItem('open-model-selector-favorites')!)).toContain(target)
-      expect(
-        within(row(target)).getByRole('button', { name: 'Remove from favorites' }),
-      ).toBeTruthy()
+      expect(within(row(target)).getByRole('button', { name: REMOVE_STAR })).toBeTruthy()
     })
   })
 
@@ -378,13 +380,13 @@ describe('list keyboard, pointer and ARIA (0.5.0)', () => {
 
     it('(b) a star toggle on the active row keeps it active; focus moves to its star in Favorites', async () => {
       const { user } = await openWithFourthActive()
-      await user.click(within(row(ACTIVE)).getByRole('button', { name: 'Add to favorites' }))
+      await user.click(within(row(ACTIVE)).getByRole('button', { name: ADD_STAR }))
       // The row moved to Favorites, so it remounted under a new element.
       expect(groupsOfRows()[1]).toEqual([ACTIVE, 'm3', 'm10'])
       // The model still exists, so it stays active and aria-activedescendant names it.
       expectActive(ACTIVE)
       expect(document.activeElement).toBe(
-        within(row(ACTIVE)).getByRole('button', { name: 'Remove from favorites' }),
+        within(row(ACTIVE)).getByRole('button', { name: REMOVE_STAR }),
       )
     })
 
@@ -444,7 +446,7 @@ describe('list keyboard, pointer and ARIA (0.5.0)', () => {
     async function focusStar() {
       const utils = await openSelector()
       activateIndex(3)
-      const star = within(row('m1')).getByRole('button', { name: 'Add to favorites' })
+      const star = within(row('m1')).getByRole('button', { name: ADD_STAR })
       star.focus()
       expect(star).toHaveFocus()
       return { ...utils, star }
@@ -475,10 +477,111 @@ describe('list keyboard, pointer and ARIA (0.5.0)', () => {
       // m1 moved to Favorites: its row remounted, and focus follows to its new star.
       expect(groupsOfRows()[1]).toEqual(['m1', 'm3', 'm10'])
       expect(document.activeElement).toBe(
-        within(row('m1')).getByRole('button', { name: 'Remove from favorites' }),
+        within(row('m1')).getByRole('button', { name: REMOVE_STAR }),
       )
       // As in case (b): the row stays active and is named.
       expectActive('m1')
+    })
+  })
+
+  describe('opening with a value (0.6.0)', () => {
+    it('opens on the value row; ArrowDown moves on from it', async () => {
+      await openSelector({ value: 'm5' })
+      expectActive('m5')
+      fireEvent.keyDown(getInput(), { key: 'ArrowDown' })
+      expectActive('m6')
+    })
+
+    it('opens on a favourite value in Favorites, and on the system row for the system value', async () => {
+      localStorage.setItem('open-model-selector-favorites', JSON.stringify(FAVORITE_IDS))
+      await openSelector({ value: 'm10' })
+      expectActive('m10')
+      expect(screen.getByRole('group', { name: 'Favorites' })).toContainElement(row('m10'))
+      cleanup()
+      await openSelector({ value: SYSTEM_DEFAULT_VALUE })
+      expectActive(SYSTEM_DEFAULT_VALUE)
+    })
+
+    it('opens on the first row with no value, or a value not in the list', async () => {
+      await openSelector()
+      expectActive(SYSTEM_DEFAULT_VALUE)
+      cleanup()
+      await openSelector({ value: 'not-a-model' })
+      expectActive(SYSTEM_DEFAULT_VALUE)
+      cleanup()
+      // Typing still activates the top result, and clearing the first row.
+      await openSelector({ value: 'm5', showSystemDefault: false })
+      expectActive('m5')
+      setSearch('Golf')
+      expectActive('m7')
+      setSearch('')
+      expect(rowValues()[0]).toBe('m3')
+      expectActive('m3')
+    })
+
+    it('opening with a value works without Element.scrollIntoView (plain jsdom)', async () => {
+      const saved = Element.prototype.scrollIntoView
+      // @ts-expect-error -- removed: jsdom has none, the component setup polyfills it
+      delete Element.prototype.scrollIntoView
+      try {
+        await openSelector({ value: 'm5' })
+        expectActive('m5')
+        fireEvent.keyDown(getInput(), { key: 'ArrowDown' })
+        expectActive('m6')
+      } finally {
+        Element.prototype.scrollIntoView = saved
+      }
+    })
+
+    it('Enter right after opening selects the value again', async () => {
+      const { onChange } = await openSelector({ value: 'm5' })
+      fireEvent.keyDown(getInput(), { key: 'Enter' })
+      expect(onChange).toHaveBeenCalledTimes(1)
+      expect(onChange.mock.calls[0][0]).toBe('m5')
+    })
+  })
+
+  describe('the current value in the list (0.6.0)', () => {
+    it('the value row says ", current" in its name; aria-selected stays on the active row', async () => {
+      await openSelector({ value: 'm5' })
+      expect(row('m5')).toHaveAccessibleName(expect.stringMatching(/^Echo, current\b/))
+      // Only that row: the others keep their plain names.
+      expect(options().filter((o) => o.textContent!.includes(', current'))).toEqual([row('m5')])
+      expect(row('m5')).toHaveAccessibleName(expect.stringMatching(/^Echo, current, acme$/))
+      expect(row('m4')).toHaveAccessibleName(expect.not.stringContaining('current'))
+      // The marker is visually hidden.
+      expect(within(row('m5')).getByText(', current,')).toHaveClass('oms-sr-only')
+      // Moving away: the value row is no longer active but still current.
+      fireEvent.keyDown(getInput(), { key: 'ArrowDown' })
+      expect(row('m5')).toHaveAttribute('aria-selected', 'false')
+      expect(row('m5')).toHaveAccessibleName(expect.stringMatching(/^Echo, current\b/))
+    })
+
+    it('a model option is named by its left part, never by its star', async () => {
+      await openSelector({ value: 'm5' })
+      for (const o of options()) {
+        if (o.getAttribute('data-value') === SYSTEM_DEFAULT_VALUE) {
+          expect(o).not.toHaveAttribute('aria-labelledby')
+          continue
+        }
+        const label = document.getElementById(o.getAttribute('aria-labelledby')!)!
+        expect(o).toContainElement(label)
+        expect(label).toHaveClass('oms-item-left')
+        expect(label.querySelector('.oms-star-btn')).toBeNull()
+        expect(o).toHaveAccessibleName(expect.not.stringContaining('favorites'))
+      }
+      const ids = options().map((o) => o.getAttribute('aria-labelledby'))
+      expect(new Set(ids).size).toBe(ids.length)
+    })
+
+    it('the system row says ", current" when the value is the system default', async () => {
+      await openSelector({ value: SYSTEM_DEFAULT_VALUE })
+      // jsdom's name; browsers insert a space before the comma (the sr-only span
+      // is absolutely positioned, so it counts as a block): "Use System Default , current".
+      expect(row(SYSTEM_DEFAULT_VALUE)).toHaveAccessibleName('Use System Default, current')
+      cleanup()
+      await openSelector({ value: 'm5' })
+      expect(row(SYSTEM_DEFAULT_VALUE)).toHaveAccessibleName('Use System Default')
     })
   })
 
@@ -706,6 +809,31 @@ describe('windowed list (0.6.0)', () => {
     }
   }, 30_000)
 
+  it('opening with a value deep in the list activates, mounts and scrolls to its row', async () => {
+    mockLayout()
+    await openSelector({ models: manyModels(3000), value: 'w2500' })
+    // Windowed: a few rows and spacers, not 3000 rows.
+    expect(options().length).toBeLessThan(100)
+    expect(getListbox().querySelector('[data-oms-spacer]')).not.toBeNull()
+    expect(rowValues()).not.toContain('w0001')
+    // The value row is active, mounted and named by the input.
+    expectActive('w2500')
+    // The scroll request was honoured: the window moved to the row.
+    expect(getListbox().scrollTop).toBeGreaterThan(2400 * 31)
+    expect(rowValues()).toContain('w2499')
+    expect(rowValues()).toContain('w2501')
+    fireEvent.keyDown(getInput(), { key: 'ArrowDown' })
+    expectActive('w2501')
+  }, 30_000)
+
+  it('opening with no value activates the first row at the top', async () => {
+    mockLayout()
+    await openSelector({ models: manyModels(3000) })
+    expect(options().length).toBeLessThan(100)
+    expectActive(SYSTEM_DEFAULT_VALUE)
+    expect(getListbox().scrollTop).toBe(0)
+  }, 30_000)
+
   it('settles when a model id equals the system row value', async () => {
     // The system row and a model with id `system_default` have different heights.
     mockLayout((el) => (el.id.endsWith('-o0') ? 31 : 47))
@@ -732,7 +860,7 @@ describe('windowed list (0.6.0)', () => {
     const user = userEvent.setup()
     render(<Host />)
     await user.click(screen.getByRole('combobox'))
-    within(row('m1')).getByRole('button', { name: 'Add to favorites' }).focus()
+    within(row('m1')).getByRole('button', { name: ADD_STAR }).focus()
     await user.keyboard('{Enter}')
     expect(rowValues()).not.toContain('m1')
     expect(getListbox()).toBeInTheDocument()
@@ -743,7 +871,7 @@ describe('windowed list (0.6.0)', () => {
     const { user } = await openSelector({ models: manyModels(3000) })
     for (let i = 0; i < 500; i++) fireEvent.keyDown(getInput(), { key: 'ArrowDown' })
     // Not the active row: only its focus keeps it mounted once it moves.
-    const star = within(row('w0501')).getByRole('button', { name: 'Add to favorites' })
+    const star = within(row('w0501')).getByRole('button', { name: ADD_STAR })
     star.focus()
     await user.keyboard('{Enter}')
     // w0501 moved to Favorites, far above the window, and its star has focus there.
@@ -753,7 +881,7 @@ describe('windowed list (0.6.0)', () => {
     ).toEqual(['w0501'])
     expect(rowValues()).not.toContain('w0002')
     expect(document.activeElement).toBe(
-      within(row('w0501')).getByRole('button', { name: 'Remove from favorites' }),
+      within(row('w0501')).getByRole('button', { name: REMOVE_STAR }),
     )
     expectActive('w0500')
   }, 30_000)

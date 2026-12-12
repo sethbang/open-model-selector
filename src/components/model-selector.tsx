@@ -231,7 +231,7 @@ interface SearchPanelProps {
 /**
  * @internal The popover body: the search input, the announcer and the list.
  * It mounts with the popover content, so each open starts with an empty search
- * and the first row active.
+ * and the `value` row active (the first row when `value` is not in the list).
  */
 function SearchPanel({
   optionIndexes,
@@ -268,6 +268,7 @@ function SearchPanel({
 
   const nav = useListNavigation(rows, {
     search,
+    initialValue: value,
     valueOf: rowValue,
     onSelect: (row) => onSelect(rowValue(row)),
   })
@@ -275,8 +276,9 @@ function SearchPanel({
     nav.activeIndex < 0 ? undefined : rowOptionId(listId, optionIndexes, rows[nav.activeIndex])
 
   // Bumped by a handled navigation key and by a search change; ModelList
-  // scrolls the active row into view only then.
-  const [scrollRequest, requestScroll] = React.useReducer((n: number) => n + 1, 0)
+  // scrolls the active row into view only then, and on mount when it starts
+  // above 0: opening with a value scrolls to its row.
+  const [scrollRequest, requestScroll] = React.useReducer((n: number) => n + 1, +!!value)
   const navKeys = (e: React.KeyboardEvent<HTMLElement>) => {
     const handled = e.defaultPrevented
     nav.onKeyDown(e)
@@ -846,6 +848,7 @@ export const ModelSelector = React.forwardRef<HTMLDivElement, ModelSelectorProps
           <PopoverPrimitive.Portal container={portalContainer}>
             <PopoverPrimitive.Content
               id={listboxId}
+              aria-label="Select a model"
               className="oms-popover-content"
               align="start"
               side={side}

@@ -121,11 +121,11 @@ async function checkKeepsActiveInView() {
   await expect(getInput().getAttribute('aria-activedescendant')).toBe(active.id)
 }
 
-function Selector() {
-  const [value, setValue] = useState('')
+function Selector({ models = MODELS, initial = '' }: { models?: TextModel[]; initial?: string }) {
+  const [value, setValue] = useState(initial)
   return (
     <ModelSelector
-      models={MODELS}
+      models={models}
       value={value}
       onChange={setValue}
       storageKey="oms-story-list-keyboard"
@@ -237,5 +237,26 @@ export const HoverDoesNotScroll: Story = {
     await nextFrames(3)
     await expect(optionByValue(value)).toHaveAttribute('aria-selected', 'true')
     await expect(listbox.scrollTop).toBe(scrollTop)
+  },
+}
+
+/** 60 rows: under the windowing threshold, so every row renders. */
+const SHORT_MODELS = MODELS.slice(0, 60)
+const SHORT_VALUE = SHORT_MODELS[55]!.id
+
+/** Opening a short (unwindowed) list with a value scrolls its row fully into view. */
+export const OpensOnValueShortList: Story = {
+  name: 'List keyboard: opening a short list with a value shows its row',
+  render: () => <Selector models={SHORT_MODELS} initial={SHORT_VALUE} />,
+  play: async ({ canvas }) => {
+    await openList(canvas)
+    await nextFrames(3)
+    const listbox = getListbox()
+    await expect(listbox.querySelectorAll('[role="option"]').length).toBe(61)
+    await expect(listbox.querySelector('[data-oms-spacer]')).toBeNull()
+    await expect(activeOption().dataset.value).toBe(SHORT_VALUE)
+    await expect(getInput().getAttribute('aria-activedescendant')).toBe(activeOption().id)
+    await expect(fullyVisible(activeOption()), describeActive()).toBe(true)
+    await expect(listbox.scrollTop).toBeGreaterThan(0)
   },
 }

@@ -6,29 +6,32 @@ How to use this file: the Version column of the summary table names the release 
 
 ## Summary
 
-| Version | Change                                        | Who is affected                                                         | Effort          | Section                                                  |
-| ------- | --------------------------------------------- | ----------------------------------------------------------------------- | --------------- | -------------------------------------------------------- |
-| 0.5.0   | Model types                                   | Apps that filter by model type                                          | none / one line | [#model-types](#model-types)                             |
-| 0.5.0   | Provider names                                | Apps that read `provider`                                               | small           | [#provider](#provider)                                   |
-| 0.5.0   | Display names and context length              | Apps that sort or search names                                          | none            | [#display-names-and-context](#display-names-and-context) |
-| 0.5.0   | Created dates and "Newest" sorting            | Apps that read `created`                                                | one line        | [#created-dates](#created-dates)                         |
-| 0.5.0   | Deprecation dates                             | Apps that hide deprecated rows                                          | none / one line | [#deprecation-dates](#deprecation-dates)                 |
-| 0.5.0   | Prices for Vercel AI Gateway and Together AI  | Apps that read `pricing`                                                | none            | [#prices](#prices)                                       |
-| 0.5.0   | Responses whose items can't be normalized     | Custom extractors, missing ids                                          | small           | [#malformed-responses](#malformed-responses)             |
-| 0.5.0   | Keyboard keys on the sort and filter controls | Tests only                                                              | none            | [#toolbar-keyboard](#toolbar-keyboard)                   |
-| 0.5.0   | Text alternatives in model rows               | Tests only                                                              | one line        | [#row-text-alternatives](#row-text-alternatives)         |
-| 0.5.0   | Theming the popover and tooltip               | Custom themes                                                           | small           | [#portal-theming](#portal-theming)                       |
-| 0.5.0   | Colours and Windows high-contrast mode        | Everyone                                                                | none            | [#colors](#colors)                                       |
-| 0.6.0   | `toNum` and the number fields                 | Apps that call `toNum`                                                  | none            | [#to-num](#to-num)                                       |
-| 0.6.0   | Epoch deprecation dates                       | Apps that read `deprecation`                                            | none            | [#epoch-dates](#epoch-dates)                             |
-| 0.6.0   | Unknown context length, `created` and names   | Apps that read these fields                                             | none / one line | [#unknown-values](#unknown-values)                       |
-| 0.6.0   | Embedding prices and free model ids           | Apps that read `pricing`                                                | none            | [#embedding-prices](#embedding-prices)                   |
-| 0.6.0   | Flux image-to-video IDs                       | Apps that infer types from IDs                                          | none            | [#flux-image-to-video](#flux-image-to-video)             |
-| 0.6.0   | `formatPrice` no longer pads sub-cent prices  | Apps that show or parse prices                                          | none / one line | [#price-padding](#price-padding)                         |
-| 0.6.0   | `cmdk` is no longer a peer dependency         | Everyone                                                                | one line        | [#cmdk-peer](#cmdk-peer)                                 |
-| 0.6.0   | Styling hooks moved to `data-oms-*`           | Custom CSS and tests that use `cmdk-*`                                  | small           | [#style-hooks](#style-hooks)                             |
-| 0.6.0   | Hooks and structure that no longer exist      | Custom CSS and tests that use cmdk's DOM                                | small           | [#removed-hooks](#removed-hooks)                         |
-| 0.6.0   | Large lists render a window of rows           | Browser tests with 100 or more models (over 100 without the system row) | small           | [#windowed-list](#windowed-list)                         |
+| Version | Change                                        | Who is affected                                                          | Effort          | Section                                                  |
+| ------- | --------------------------------------------- | ------------------------------------------------------------------------ | --------------- | -------------------------------------------------------- |
+| 0.5.0   | Model types                                   | Apps that filter by model type                                           | none / one line | [#model-types](#model-types)                             |
+| 0.5.0   | Provider names                                | Apps that read `provider`                                                | small           | [#provider](#provider)                                   |
+| 0.5.0   | Display names and context length              | Apps that sort or search names                                           | none            | [#display-names-and-context](#display-names-and-context) |
+| 0.5.0   | Created dates and "Newest" sorting            | Apps that read `created`                                                 | one line        | [#created-dates](#created-dates)                         |
+| 0.5.0   | Deprecation dates                             | Apps that hide deprecated rows                                           | none / one line | [#deprecation-dates](#deprecation-dates)                 |
+| 0.5.0   | Prices for Vercel AI Gateway and Together AI  | Apps that read `pricing`                                                 | none            | [#prices](#prices)                                       |
+| 0.5.0   | Responses whose items can't be normalized     | Custom extractors, missing ids                                           | small           | [#malformed-responses](#malformed-responses)             |
+| 0.5.0   | Keyboard keys on the sort and filter controls | Tests only                                                               | none            | [#toolbar-keyboard](#toolbar-keyboard)                   |
+| 0.5.0   | Text alternatives in model rows               | Tests only                                                               | one line        | [#row-text-alternatives](#row-text-alternatives)         |
+| 0.5.0   | Theming the popover and tooltip               | Custom themes                                                            | small           | [#portal-theming](#portal-theming)                       |
+| 0.5.0   | Colours and Windows high-contrast mode        | Everyone                                                                 | none            | [#colors](#colors)                                       |
+| 0.6.0   | `toNum` and the number fields                 | Apps that call `toNum`                                                   | none            | [#to-num](#to-num)                                       |
+| 0.6.0   | Epoch deprecation dates                       | Apps that read `deprecation`                                             | none            | [#epoch-dates](#epoch-dates)                             |
+| 0.6.0   | Unknown context length, `created` and names   | Apps that read these fields                                              | none / one line | [#unknown-values](#unknown-values)                       |
+| 0.6.0   | Embedding prices and free model ids           | Apps that read `pricing`                                                 | none            | [#embedding-prices](#embedding-prices)                   |
+| 0.6.0   | Flux image-to-video IDs                       | Apps that infer types from IDs                                           | none            | [#flux-image-to-video](#flux-image-to-video)             |
+| 0.6.0   | `formatPrice` no longer pads sub-cent prices  | Apps that show or parse prices                                           | none / one line | [#price-padding](#price-padding)                         |
+| 0.6.0   | `cmdk` is no longer a peer dependency         | Everyone                                                                 | one line        | [#cmdk-peer](#cmdk-peer)                                 |
+| 0.6.0   | Styling hooks moved to `data-oms-*`           | Custom CSS and tests that use `cmdk-*`                                   | small           | [#style-hooks](#style-hooks)                             |
+| 0.6.0   | Hooks and structure that no longer exist      | Custom CSS and tests that use cmdk's DOM                                 | small           | [#removed-hooks](#removed-hooks)                         |
+| 0.6.0   | Large lists render a window of rows           | Browser tests with 100 or more models (over 100 without the system row)  | small           | [#windowed-list](#windowed-list)                         |
+| 0.6.0   | Star buttons name their model                 | Tests and automation that find a star by name                            | one line        | [#star-labels](#star-labels)                             |
+| 0.6.0   | The current model's option says "current"     | Tests that find the current option by exact name                         | one line        | [#current-option](#current-option)                       |
+| 0.6.0   | The list opens on the current model           | Tests that press keys right after opening with a `value`; keyboard users | small           | [#open-on-value](#open-on-value)                         |
 
 <a id="model-types"></a>
 
@@ -1232,3 +1235,126 @@ Users who search the page with the browser's find command find only the mounted 
    The search announcer (`role="status"`) reads `N models found` 300 ms after the search changes, while the search is not empty. Its count includes `Use System Default` when that row matches, so it can be one more than `data-oms-count`.
 
 3. Re-record screenshots and DOM snapshots of an open list. Lists of 100 matching rows or fewer change too (see [Hooks and structure that no longer exist](#removed-hooks)); a longer list also shows only the mounted rows and the spacers.
+
+<a id="star-labels"></a>
+
+## Star buttons name their model
+
+### What changed
+
+Each row's star button now names its model, so a screen reader can tell the stars apart. `<name>` is the row's display name, `model.name`.
+
+| Row               | 0.5.x                   | 0.6.0                          |
+| ----------------- | ----------------------- | ------------------------------ |
+| Not a favourite   | `Add to favorites`      | `Add <name> to favorites`      |
+| Favourite         | `Remove from favorites` | `Remove <name> from favorites` |
+| Example: `GPT-4o` | `Add to favorites`      | `Add GPT-4o to favorites`      |
+
+The button, its `aria-label` and its place in the row are otherwise unchanged.
+
+### Am I affected?
+
+You are affected when tests or automation (Testing Library, Playwright, Cypress, screen-reader scripts) find a star by its exact name. Run this in your project. Add your browser test folders, such as `e2e`, after `src`:
+
+```sh
+grep -rnE "Add to favorites|Remove from favorites" src
+```
+
+Every match that finds a star button is affected. If you find none, you are not affected.
+
+### What to do
+
+Find the star by the model's name, or match both releases' names with these patterns:
+
+<!-- snippet: star-labels -->
+
+```ts
+/** A star that adds its model to Favorites, in 0.5.x (`Add to favorites`) and 0.6.0 (`Add GPT-4o to favorites`). */
+export const ADD_STAR = /^Add (.+ )?to favorites$/
+/** A star that removes its model from Favorites, in 0.5.x and 0.6.0. */
+export const REMOVE_STAR = /^Remove (.+ )?from favorites$/
+/** The 0.6.0 name of the star of the model named `name`. */
+export const starName = (name: string, favorite: boolean): string =>
+  favorite ? `Remove ${name} from favorites` : `Add ${name} to favorites`
+```
+
+Use them as the `name` of a role query, for example `getByRole('button', { name: starName('GPT-4o', false) })`, or `within(option).getByRole('button', { name: ADD_STAR })` inside one row.
+
+<a id="current-option"></a>
+
+## The current model's option says "current"
+
+### What changed
+
+The option of the current `value` now has visually hidden text after its name: `, current`, or `, current,` when the row shows a second line (provider, context length, price). With `value` set to `system_default`, the name of the `Use System Default` option starts with `Use System Default` and contains `current`. Browsers and Playwright compute `Use System Default , current`, with a space before the comma; jsdom computes `Use System Default, current`. The text sits in a `<span class="oms-sr-only">`, so it is part of the option's text and accessible name, and sighted users see no change.
+
+`aria-selected` still marks the active row, the one Enter selects, not the current value. Only the one row of the current value has the text.
+
+A model option's accessible name also no longer includes its star button's label. Each model option is named by its name, badges and details line through `aria-labelledby`. In 0.5.x a browser computed every model option's name from all of its content, so each one ended in `Add to favorites` or `Remove from favorites`, for example `GPT-4o openai 128K Add to favorites`. jsdom left the star out in both releases. The `Use System Default` option has no star and is still named by its content.
+
+### Am I affected?
+
+You are affected when a test finds the option of the current `value` by its exact accessible name or its exact text, or snapshots the open list with `value` set. Browser tests (Playwright, Cypress, Vitest browser mode) are also affected when they match a model option's name including `favorites`, or snapshot the accessibility tree of the open list. The most common case is `getByRole('option', { name: 'Use System Default' })` in a test that renders `value="system_default"`. Run this in your project:
+
+```sh
+grep -rnE "ByRole\(['\"]option['\"], *\{ *name: *['\"]" src
+```
+
+Check each match in a test that sets `value` to the row it finds. If you find none, you are not affected.
+
+### What to do
+
+Match the start of the name instead of the whole name:
+
+<!-- snippet: current-option-name -->
+
+```tsx
+import { screen } from '@testing-library/react'
+
+export const systemOption = (): HTMLElement =>
+  screen.getByRole('option', { name: /^Use System Default/ })
+```
+
+Re-record snapshots of an open list that has `value` set.
+
+<a id="open-on-value"></a>
+
+## The list opens on the current model
+
+### What changed
+
+Opening the popover now makes the row of the current `value` active and scrolls it into view: the search input's `aria-activedescendant` names it and it has `aria-selected="true"`. This holds in a long list too, where that row is mounted wherever it is. In 0.5.x the first row (`Use System Default`, or the first favourite) was active on every open. Right after opening with a `value`:
+
+- Enter selects the current model again: the popover closes and `onChange` fires with the same id.
+- ArrowDown moves to the row after the current model, and ArrowUp to the row before it.
+
+The first row is still active on open when there is no `value`, and when the `value` row is not in the list: a model outside `type`, or a list that is still loading when the popover opens. Typing a search still makes the top result active, and clearing the search makes the first row active.
+
+### Am I affected?
+
+You are affected when a test renders the selector with `value` set, opens it and then presses ArrowDown, ArrowUp, Enter or a Ctrl+N/J/P/K key before typing, or checks which row is active right after opening. Run this in your project. Add your browser test folders after `src`:
+
+```sh
+grep -rnE "ArrowDown|ArrowUp|\{Enter\}|'Enter'|\"Enter\"" src
+```
+
+Check each match in a test that passes `value`. Keyboard users who pressed ArrowDown a set number of times from the top now start at their current model; tell them in your release notes if your app documents the keys.
+
+### What to do
+
+In each affected test, press Home after opening to start from the first row, as in 0.5.x:
+
+<!-- snippet: open-on-value-home -->
+
+```tsx
+import { screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+
+export async function openAtFirstRow(): Promise<void> {
+  const user = userEvent.setup()
+  await user.click(screen.getByRole('combobox'))
+  await user.keyboard('{Home}')
+}
+```
+
+Or count the keys from the current model's row instead of from the first row. There is no prop that restores the 0.5.x start row.

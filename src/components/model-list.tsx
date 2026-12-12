@@ -303,7 +303,13 @@ export function ModelList({
       // view once the estimated heights above it change. Focus from a pointer
       // press never scrolls: the press would end off the star, and its click
       // would select the row.
-      onPointerDown={() => (byPointer.current = true)}
+      // The press's own focus arrives in the same task as pointerdown; the timeout
+      // clears the flag when the release never reaches the list (a drag out, a
+      // scrollbar drag), so the next keyboard focus still scrolls.
+      onPointerDown={() => {
+        byPointer.current = true
+        setTimeout(() => (byPointer.current = false))
+      }}
       onPointerUp={() => (byPointer.current = false)}
       onPointerCancel={() => (byPointer.current = false)}
       onFocus={(e) => {

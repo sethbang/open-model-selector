@@ -1084,6 +1084,22 @@ describe('windowed list (0.6.0)', () => {
     expect(rowValues()).not.toContain('w0001')
   }, 30_000)
 
+  it('a pointer press released outside the list does not stop the next keyboard focus from scrolling', async () => {
+    mockLayout()
+    await openSelector({ models: manyModels(3000) })
+    fireEvent.keyDown(getInput(), { key: 'End' })
+    expectActive('w3000')
+    const listbox = getListbox()
+    listbox.scrollTop = 0
+    fireEvent.scroll(listbox)
+    // A press in the list (a scrollbar drag) whose release never reaches it.
+    fireEvent.pointerDown(listbox)
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+    // Keyboard focus on the active row's star scrolls its row into view.
+    act(() => within(row('w3000')).getByRole('button', { name: ADD_STAR }).focus())
+    expect(listbox.scrollTop).toBeGreaterThanOrEqual(2999 * 31 + 31 - 320)
+  }, 30_000)
+
   it('windows without ResizeObserver', async () => {
     const saved = globalThis.ResizeObserver
     // @ts-expect-error -- removed to test the fallback

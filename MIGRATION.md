@@ -35,6 +35,7 @@ How to use this file: the Version column of the summary table names the release 
 | 0.7.0   | The `cmdk-*` and `data-value` aliases are gone | Custom CSS and tests that use `cmdk-*` or `data-value`                   | small           | [#aliases-removed](#aliases-removed)                     |
 | 0.7.0   | `data-disabled` is gone                        | Custom CSS that selects `[data-disabled]` on rows                        | none            | [#data-disabled](#data-disabled)                         |
 | 0.7.0   | One Tab stop in the list                       | Tests that tab to or between stars; keyboard users                       | small           | [#tab-stop](#tab-stop)                                   |
+| 0.7.0   | Opening while loading lands on the value row   | Tests that open before the models arrive, or change `value` while open   | small           | [#open-on-value](#open-on-value)                         |
 
 <a id="model-types"></a>
 
@@ -1331,11 +1332,13 @@ Opening the popover now makes the row of the current `value` active and scrolls 
 - Enter selects the current model again: the popover closes and `onChange` fires with the same id.
 - ArrowDown moves to the row after the current model, and ArrowUp to the row before it.
 
-The first row is still active on open when there is no `value`, and when the `value` row is not in the list: a model outside `type`, or a list that is still loading when the popover opens. Typing a search still makes the top result active, and clearing the search makes the first row active.
+The first row is active on open when there is no `value`, and while the `value` row is not in the list: a model outside `type`, or a list that is still loading when the popover opens. Typing a search still makes the top result active, and clearing the search makes the first row active.
+
+In 0.7.0 the list lands on the current model even when it opens before the models arrive. Until the user moves the highlight (an arrow key, `Home`, `End`, `Ctrl+N`/`J`/`P`/`K`, the pointer over another row, or typing a search), the `value` row becomes active and scrolls into view as soon as it is in the list. A `value` the host changes while the popover is open re-targets the highlight the same way. Once the user has moved, neither the models arriving nor a new `value` moves the highlight. In 0.6.x a popover opened while loading kept the first row active and never scrolled to the current model.
 
 ### Am I affected?
 
-You are affected when a test renders the selector with `value` set, opens it and then presses ArrowDown, ArrowUp, Enter or a Ctrl+N/J/P/K key before typing, or checks which row is active right after opening. Run this in your project. Add your browser test folders after `src`:
+You are affected when a test renders the selector with `value` set, opens it and then presses ArrowDown, ArrowUp, Enter or a Ctrl+N/J/P/K key before typing, or checks which row is active right after opening. From 0.7.0 that includes a test that opens the popover before its models arrive, or changes `value` while the popover is open, and then checks the active row. Run this in your project. Add your browser test folders after `src`:
 
 ```sh
 grep -rnE "ArrowDown|ArrowUp|\{Enter\}|'Enter'|\"Enter\"" src
@@ -1361,6 +1364,8 @@ export async function openAtFirstRow(): Promise<void> {
 ```
 
 Or count the keys from the current model's row instead of from the first row. There is no prop that restores the 0.5.x start row.
+
+In a test that opens the popover before its models arrive, wait for the models, then press Home or count the keys from the current model's row as above.
 
 <a id="aliases-removed"></a>
 

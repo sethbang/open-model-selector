@@ -7,6 +7,8 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.6.1] — 2026-12-12
+
 ### Fixed
 
 - **A row updates when a refetch changes any field it shows.** A row and its tooltip now update when a refetch changes any field of their model, such as capabilities or constraints, not only prices.
@@ -319,7 +321,8 @@ Initial release of `open-model-selector`.
   - **Normalizer**: `ModelNormalizer`, `ResponseExtractor`
 - **Dual CJS/ESM output** — built with tsup, sourcemaps and `.d.ts` included
 
-[Unreleased]: https://github.com/sethbang/open-model-selector/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/sethbang/open-model-selector/compare/v0.6.1...HEAD
+[0.6.1]: https://github.com/sethbang/open-model-selector/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/sethbang/open-model-selector/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/sethbang/open-model-selector/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/sethbang/open-model-selector/compare/v0.3.1...v0.4.0

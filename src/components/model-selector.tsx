@@ -846,6 +846,7 @@ export const ModelSelector = React.forwardRef<HTMLDivElement, ModelSelectorProps
           <PopoverPrimitive.Portal container={portalContainer}>
             <PopoverPrimitive.Content
               id={listboxId}
+              aria-label="Select a model"
               className="oms-popover-content"
               align="start"
               side={side}

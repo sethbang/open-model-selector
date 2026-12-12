@@ -535,6 +535,16 @@ describe('ModelSelector', () => {
       expect(trigger).toHaveAttribute('aria-expanded', 'true')
     })
 
+    it('names the popup "Select a model"', async () => {
+      const user = userEvent.setup()
+      render(<ModelSelector models={mockModels} onChange={vi.fn()} />)
+
+      await user.click(screen.getByRole('combobox'))
+
+      const dialog = screen.getByRole('dialog', { name: 'Select a model' })
+      expect(dialog).toContainElement(screen.getByRole('listbox'))
+    })
+
     it('has proper aria-label for selected model', () => {
       render(<ModelSelector models={mockModels} value="gpt-4" onChange={vi.fn()} />)
 

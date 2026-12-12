@@ -443,6 +443,36 @@ describe('ModelItem', () => {
       expect(areModelItemPropsEqual(a, b)).toBe(true)
     })
 
+    it('models with the same number of keys but different keys are not equal', () => {
+      const a = propsWith({ k: undefined })
+      const b = {
+        ...baseProps,
+        model: { ...baseProps.model, id: undefined, j: 5 } as unknown as TextModel,
+      }
+      const x = { ...a, model: { x: 1, k: undefined } as unknown as TextModel }
+      const y = { ...a, model: { x: 1, j: 5 } as unknown as TextModel }
+      expect(areModelItemPropsEqual(x, y)).toBe(false)
+      expect(areModelItemPropsEqual(a, b)).toBe(false)
+    })
+
+    it('a deep copy with new nested references is equal', () => {
+      const a = propsWith({ capabilities: { supports_vision: true }, voices: ['a'] })
+      const b = { ...a, model: structuredClone(a.model) }
+      expect(areModelItemPropsEqual(a, b)).toBe(true)
+    })
+
+    it('two separate cyclic objects compare unequal without throwing', () => {
+      const make = () => {
+        const c: Record<string, unknown> = { a: 1 }
+        c.self = c
+        return c
+      }
+      const a = propsWith({ raw: make() })
+      const b = propsWith({ raw: make() })
+      expect(() => areModelItemPropsEqual(a, b)).not.toThrow()
+      expect(areModelItemPropsEqual(a, b)).toBe(false)
+    })
+
     it('renders an option with its id, state and styling hooks', () => {
       renderModelItem({ ...defaultProps, model: textModel, isActive: true })
       const option = screen.getByRole('option')

@@ -86,6 +86,8 @@ export function areModelItemPropsEqual(prev: ModelItemProps, next: ModelItemProp
   const keys = Object.keys(a)
   if (keys.length !== Object.keys(b).length) return false
   return keys.every((key) => {
+    // Same count is not same keys: {k: undefined} must not match {j: 5}.
+    if (!Object.prototype.hasOwnProperty.call(b, key)) return false
     const x = a[key]
     const y = b[key]
     if (x === y) return true

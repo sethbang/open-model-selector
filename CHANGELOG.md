@@ -21,6 +21,10 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 - **Breaking (keyboard): the list lands on the current model when the models arrive after opening.** Opened before the models load, the list now makes the `value` row active and scrolls it into view when it arrives, instead of keeping `Use System Default` active at the top. A `value` the host changes while the popover is open re-targets the highlight the same way. Both apply only until the user moves the highlight (a navigation key, the pointer or a search). See [MIGRATION.md](MIGRATION.md#open-on-value).
 
+### Added
+
+- **Keyboard users see the highlighted row's details.** After an arrow key, `Home`, `End`, `Ctrl+N`/`J`/`P`/`K` or a search change, the highlighted row's tooltip (prices, limits, description) shows once nothing moves for 500 ms. While it shows, the highlighted option's `aria-describedby` names it, so screen readers read the details after the option's name. The next key hides it at once, a pointer move or a wheel in the popover hands the list back to the pointer, only one tooltip shows at a time, and one Escape closes the popover and the tooltip together. In 0.6.x tooltips opened on hover only. See [MIGRATION.md](MIGRATION.md#keyboard-tooltip).
+
 ## [0.6.1] — 2026-12-12
 
 ### Fixed

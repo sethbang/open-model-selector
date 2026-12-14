@@ -955,8 +955,9 @@ The component implements the [ARIA combobox pattern](https://www.w3.org/WAI/ARIA
 
 **Tooltips:**
 
-- Model detail tooltips use `role="tooltip"` with a unique `id` linked via `aria-describedby` on the trigger
-- Tooltips open on pointer hover only. They do not open from the keyboard: focus stays on the search input, and arrow-key navigation, which makes a row active, does not show a tooltip. They close when the pointer leaves the row or any ancestor scrolls
+- Model detail tooltips use `role="tooltip"` with a unique `id`. A tooltip opened by hover is linked via `aria-describedby` on its trigger; one shown for the keyboard is linked from the highlighted option, so screen readers read the prices, limits and description after the option's name
+- Tooltips open on pointer hover, and for the highlighted row after a short pause (500 ms) while you use the keyboard: an arrow key, `Home`, `End`, `Ctrl+N`/`J`/`P`/`K` or typing in search. Each of those hides the tooltip and restarts the pause, so it never flashes between keystrokes. One tooltip shows at a time
+- A tooltip closes when the highlight moves, the pointer moves or a wheel turns in the popover (the pointer takes over again), the pointer leaves the row, any ancestor scrolls, or the popover closes. One Escape closes the popover and the tooltip together
 
 **Motion:**
 

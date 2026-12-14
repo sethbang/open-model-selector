@@ -314,6 +314,16 @@ function SearchPanel({
   // moves); ModelList scrolls the active row into view only then, and on mount
   // when it starts above 0: opening with a value scrolls to its row.
   const [scrollRequest, requestScroll] = React.useReducer((n: number) => n + 1, +!!value)
+  // A handled key or a search change hands the list to the keyboard (the
+  // active row's tooltip): nonzero, and each move changes it, which restarts
+  // the tooltip delay. A pointer move or a wheel in the panel takes it back
+  // (0). The key's own scroll does not.
+  const [keyboardOpen, setKeyboardOpen] = React.useState(0)
+  const pointerTakeover = () => setKeyboardOpen(0)
+  const keyboardMove = () => {
+    requestScroll()
+    setKeyboardOpen((n) => n + 1)
+  }
   const nav = useListNavigation(rows, {
     search,
     initialValue: valueKey(value, showSystemDefault),
@@ -327,11 +337,16 @@ function SearchPanel({
   const navKeys = (e: React.KeyboardEvent<HTMLElement>) => {
     const handled = e.defaultPrevented
     nav.onKeyDown(e)
-    if (!handled && e.defaultPrevented) requestScroll()
+    if (!handled && e.defaultPrevented) keyboardMove()
   }
 
   return (
-    <div className="oms-command" data-oms-root="">
+    <div
+      className="oms-command"
+      data-oms-root=""
+      onPointerMove={pointerTakeover}
+      onWheel={pointerTakeover}
+    >
       <div className="oms-search-container">
         <Search className="oms-icon oms-muted oms-search-icon" />
         {/* Combobox pattern focuses the search field when the popover
@@ -354,7 +369,7 @@ function SearchPanel({
           value={search}
           onChange={(e) => {
             setSearch(e.target.value)
-            requestScroll()
+            keyboardMove()
           }}
           onKeyDown={navKeys}
         />
@@ -374,6 +389,7 @@ function SearchPanel({
           onKeyDown={navKeys}
           inputRef={inputRef}
           scrollRequest={scrollRequest}
+          keyboardOpen={keyboardOpen}
           value={value}
           pastIds={pastIds}
           onSelect={onSelect}

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, act, cleanup } from '@testing-library/react'
+import { render, screen, act, cleanup, fireEvent, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ModelTooltip } from './model-tooltip'
 import { PortalContainerContext } from './portal-context'
@@ -1094,36 +1094,6 @@ describe('ModelTooltip', () => {
       expect(trigger.getAttribute('aria-describedby')).toBeNull()
     })
 
-    it('shows tooltip on focus and hides on blur', async () => {
-      render(
-        <ModelTooltip model={textModel} deprecatedPast={false}>
-          <button data-testid="tooltip-trigger">focusable trigger</button>
-        </ModelTooltip>,
-      )
-
-      const button = screen.getByTestId('tooltip-trigger')
-
-      // Focus the button — React's onFocus (focusin) should bubble to the trigger wrapper
-      act(() => {
-        button.focus()
-      })
-      act(() => {
-        vi.advanceTimersByTime(250)
-      })
-
-      expect(screen.getByText(textModel.name)).toBeVisible()
-
-      // Blur the button
-      act(() => {
-        button.blur()
-      })
-      act(() => {
-        vi.advanceTimersByTime(150)
-      })
-
-      expect(screen.queryByText(textModel.name)).not.toBeInTheDocument()
-    })
-
     it('hides tooltip when an ancestor scrolls (W-8)', async () => {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
       render(
@@ -1143,30 +1113,99 @@ describe('ModelTooltip', () => {
 
       expect(screen.queryByText(textModel.name)).not.toBeInTheDocument()
     })
+  })
 
-    it('hides tooltip on Escape key', async () => {
-      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+  // ----------------------------------------------------------------
+  // Keyboard show (0.7.0)
+  // ----------------------------------------------------------------
+
+  describe('keyboardOpen', () => {
+    beforeEach(() => {
+      // No real-time drift: the 500 ms edge is checked to the millisecond.
+      vi.useFakeTimers()
+    })
+    const wait = (ms: number) => act(() => void vi.advanceTimersByTime(ms))
+    const tips = () => document.querySelectorAll('[role="tooltip"]')
+    /** The tooltip inside an option, as ModelItem renders it. */
+    const inOption = (keyboardOpen: number, model = textModel) => (
+      <div role="option" aria-selected data-testid={model.id}>
+        <ModelTooltip model={model} deprecatedPast={false} keyboardOpen={keyboardOpen}>
+          <span data-testid="tooltip-trigger">trigger</span>
+        </ModelTooltip>
+      </div>
+    )
+
+    it('shows after 500 ms, describes its option while shown, and hides at once when it turns 0', () => {
+      const { rerender } = render(inOption(1))
+      const option = screen.getByRole('option')
+      wait(499)
+      expect(tips()).toHaveLength(0)
+      expect(option).not.toHaveAttribute('aria-describedby')
+      wait(1)
+      const tip = screen.getByRole('tooltip')
+      expect(tip).toHaveTextContent(textModel.name)
+      expect(option).toHaveAttribute('aria-describedby', tip.id)
+      rerender(inOption(0))
+      expect(tips()).toHaveLength(0)
+      expect(option).not.toHaveAttribute('aria-describedby')
+    })
+
+    it('focus inside the trigger shows nothing: the keyboard path is keyboardOpen', () => {
       render(
         <ModelTooltip model={textModel} deprecatedPast={false}>
           <button data-testid="tooltip-trigger">focusable trigger</button>
         </ModelTooltip>,
       )
+      act(() => screen.getByTestId('tooltip-trigger').focus())
+      wait(1000)
+      expect(tips()).toHaveLength(0)
+    })
 
-      const button = screen.getByTestId('tooltip-trigger')
+    it('a new value hides it at once and restarts the delay', () => {
+      const { rerender } = render(inOption(1))
+      wait(500)
+      expect(tips()).toHaveLength(1)
+      rerender(inOption(2))
+      expect(tips()).toHaveLength(0)
+      wait(300)
+      rerender(inOption(3))
+      wait(499)
+      expect(tips()).toHaveLength(0)
+      wait(1)
+      expect(tips()).toHaveLength(1)
+    })
 
-      // Show via focus
-      act(() => {
-        button.focus()
-      })
-      act(() => {
-        vi.advanceTimersByTime(250)
-      })
-      expect(screen.getByText(textModel.name)).toBeVisible()
+    it('a pointer show keeps the option undescribed, and outlives the keyboard on its own row', () => {
+      const { rerender } = render(inOption(0))
+      const trigger = screen.getByTestId('tooltip-trigger').closest('.oms-tooltip-trigger')!
+      fireEvent.pointerOver(trigger)
+      wait(200)
+      expect(tips()).toHaveLength(1)
+      expect(screen.getByRole('option')).not.toHaveAttribute('aria-describedby')
+      rerender(inOption(4))
+      wait(500)
+      rerender(inOption(0))
+      // The pointer is still on the row: hover keeps it.
+      expect(tips()).toHaveLength(1)
+      expect(screen.getByRole('option')).not.toHaveAttribute('aria-describedby')
+    })
 
-      // Press Escape
-      await user.keyboard('{Escape}')
-
-      expect(screen.queryByText(textModel.name)).not.toBeInTheDocument()
+    it('one tooltip at a time: a keyboard show hides a hover-opened tooltip elsewhere', () => {
+      const other = { ...textModel, id: 'other', name: 'Other Model' }
+      const both = (keyboardOpen: number) => (
+        <>
+          {inOption(0, other)}
+          {inOption(keyboardOpen)}
+        </>
+      )
+      const { rerender } = render(both(0))
+      fireEvent.pointerOver(within(screen.getByTestId('other')).getByTestId('tooltip-trigger'))
+      wait(200)
+      expect(screen.getByRole('tooltip')).toHaveTextContent('Other Model')
+      rerender(both(1))
+      wait(500)
+      expect(tips()).toHaveLength(1)
+      expect(screen.getByRole('tooltip')).toHaveTextContent(textModel.name)
     })
   })
 

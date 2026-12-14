@@ -15,19 +15,19 @@
       "domNodes": 249
     },
     "typeShort@300": {
-      "commits": 7,
+      "commits": 11,
       "rowRenders": 183,
       "mountedRows": 81,
-      "domNodes": 1359
+      "domNodes": 1390
     },
     "typeDesc@300": {
-      "commits": 32,
-      "rowRenders": 664,
+      "commits": 54,
+      "rowRenders": 665,
       "mountedRows": 52,
-      "domNodes": 1104
+      "domNodes": 1121
     },
     "typeDesc.nodesc@300": {
-      "commits": 29,
+      "commits": 45,
       "rowRenders": 218,
       "mountedRows": 0,
       "domNodes": 39
@@ -51,20 +51,20 @@
       "domNodes": 285
     },
     "typeShort@1000": {
-      "commits": 9,
+      "commits": 12,
       "rowRenders": 40,
       "mountedRows": 263,
-      "domNodes": 235
+      "domNodes": 256
     },
     "typeDesc@1000": {
-      "commits": 45,
+      "commits": 60,
       "rowRenders": 196,
       "mountedRows": 169,
-      "domNodes": 246
+      "domNodes": 283
     },
     "typeDesc.nodesc@1000": {
-      "commits": 32,
-      "rowRenders": 294,
+      "commits": 48,
+      "rowRenders": 297,
       "mountedRows": 0,
       "domNodes": 39
     },
@@ -93,10 +93,10 @@
       "domNodes": 349
     },
     "typeShort@3000": {
-      "commits": 9,
+      "commits": 12,
       "rowRenders": 39,
       "mountedRows": 753,
-      "domNodes": 239
+      "domNodes": 260
     },
     "rerender@3000": {
       "commits": 1,

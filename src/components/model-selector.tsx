@@ -100,51 +100,89 @@ function SearchResultAnnouncer({
   )
 }
 
-/** @internal Chip + inline menu used by ModelSelector to filter by type. */
+/**
+ * @internal Chip + inline menu used by ModelSelector to filter by type, as a
+ * WAI-ARIA menu button: the items are one roving Tab stop.
+ */
 function TypeFilterChip({
   value,
   availableTypes,
   onChange,
+  closeRef,
 }: {
   value: ModelTypeFilter | null
   availableTypes: ModelTypeFilter[]
   onChange: (next: ModelTypeFilter | null) => void
+  /**
+   * Holds a function that closes the menu and focuses the chip while the menu
+   * is open, null otherwise. The popover's Escape handler calls it instead of
+   * closing the popover: Radix sees Escape (capture phase, on the document)
+   * before any handler here.
+   */
+  closeRef: React.MutableRefObject<(() => void) | null>
 }) {
-  const [menuOpen, setMenuOpen] = React.useState(false)
+  // The focused item's index; -1 while the menu is closed.
+  const [active, setActive] = React.useState(-1)
+  const menuOpen = active >= 0
   const chipRef = React.useRef<HTMLButtonElement>(null)
   const menuRef = React.useRef<HTMLDivElement>(null)
+  const menuId = React.useId()
+  const options = [null, ...availableTypes]
+  const last = options.length - 1
+  // The checked item, or the first when none is.
+  const checked = Math.max(0, options.indexOf(value))
 
-  // Close on outside click.
+  // While the menu is open: focus the active item, expose the close function
+  // and close on an outside mousedown.
   React.useEffect(() => {
-    if (!menuOpen) return
+    if (active < 0) return
+    ;(menuRef.current?.children[active] as HTMLElement | undefined)?.focus()
+    closeRef.current = () => {
+      chipRef.current?.focus()
+      setActive(-1)
+    }
     const onDocClick = (e: MouseEvent) => {
       const t = e.target as Node
       if (chipRef.current?.contains(t) === false && menuRef.current?.contains(t) === false) {
-        setMenuOpen(false)
+        setActive(-1)
       }
     }
     document.addEventListener('mousedown', onDocClick)
-    return () => document.removeEventListener('mousedown', onDocClick)
-  }, [menuOpen])
+    return () => {
+      closeRef.current = null
+      document.removeEventListener('mousedown', onDocClick)
+    }
+  }, [active, closeRef])
 
   const handleSelect = (next: ModelTypeFilter | null) => {
     onChange(next)
-    setMenuOpen(false)
-    // Restore focus to the chip so keyboard users can continue without jumping.
-    chipRef.current?.focus()
+    closeRef.current?.()
   }
 
-  const handleMenuKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Escape') {
+  // On the chip and in the menu. Enter and Space are the buttons' own clicks.
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    const k = e.key
+    // Tab closes the menu. From an item it closes after the browser moves focus
+    // on: Firefox moves it from the keydown's target, which must stay mounted.
+    if (k === 'Tab') {
+      if (e.target === chipRef.current) setActive(-1)
+      else setTimeout(() => setActive(-1))
+      return
+    }
+    // Closed: ArrowDown opens on the checked item, ArrowUp on the last.
+    const next = (
+      (menuOpen
+        ? {
+            ArrowDown: (active + 1) % options.length,
+            ArrowUp: (active || options.length) - 1,
+            Home: 0,
+            End: last,
+          }
+        : { ArrowDown: checked, ArrowUp: last }) as Partial<Record<string, number>>
+    )[k]
+    if (next !== undefined) {
       e.preventDefault()
-      setMenuOpen(false)
-      // Defer focus restoration until after React unmounts the menu.
-      queueMicrotask(() => chipRef.current?.focus())
-      // Note: Radix Popover listens on document and will also close the outer
-      // popover on Escape. That's acceptable UX (Escape is a universal dismiss)
-      // and matches the behavior of the sort button and other controls inside
-      // the popover. If we wanted submenu-only dismiss, we'd need a document
-      // capture-phase listener to pre-empt Radix.
+      setActive(next)
     }
   }
 
@@ -159,7 +197,9 @@ function TypeFilterChip({
         aria-label={label}
         aria-haspopup="menu"
         aria-expanded={menuOpen}
-        onClick={() => setMenuOpen((o) => !o)}
+        aria-controls={menuId}
+        onClick={() => (menuOpen ? closeRef.current?.() : setActive(checked))}
+        onKeyDown={handleKeyDown}
         className="oms-typefilter-btn"
       >
         <span className="oms-text-xxs oms-typefilter-label">{shortLabel}</span>
@@ -169,31 +209,24 @@ function TypeFilterChip({
       {menuOpen && (
         <div
           ref={menuRef}
+          id={menuId}
           role="menu"
           tabIndex={-1}
           aria-label="Filter models by type"
-          onKeyDown={handleMenuKeyDown}
+          onKeyDown={handleKeyDown}
           className="oms-typefilter-menu"
         >
-          <button
-            type="button"
-            role="menuitemradio"
-            aria-checked={value === null}
-            onClick={() => handleSelect(null)}
-            className="oms-typefilter-menuitem"
-          >
-            All types
-          </button>
-          {availableTypes.map((t) => (
+          {options.map((t, i) => (
             <button
-              key={t}
+              key={i}
               type="button"
               role="menuitemradio"
               aria-checked={value === t}
+              tabIndex={i === active ? 0 : -1}
               onClick={() => handleSelect(t)}
               className="oms-typefilter-menuitem"
             >
-              {typeFilterLabel(t)}
+              {t ? typeFilterLabel(t) : 'All types'}
             </button>
           ))}
         </div>
@@ -810,6 +843,9 @@ export const ModelSelector = React.forwardRef<HTMLDivElement, ModelSelectorProps
       setOpen(false)
     })
 
+    // Set while the type filter menu is open (see TypeFilterChip).
+    const closeFilterMenu = React.useRef<(() => void) | null>(null)
+
     const handleOpenChange = React.useCallback(
       (o: boolean) => {
         if (!disabled) setOpen(o)
@@ -866,6 +902,14 @@ export const ModelSelector = React.forwardRef<HTMLDivElement, ModelSelectorProps
               align="start"
               side={side}
               sideOffset={4}
+              // Escape with the type filter menu open closes only the menu.
+              onEscapeKeyDown={(e) => {
+                const close = closeFilterMenu.current
+                if (close) {
+                  e.preventDefault()
+                  close()
+                }
+              }}
             >
               <SearchPanel
                 optionIndexes={optionIndexes}
@@ -900,6 +944,7 @@ export const ModelSelector = React.forwardRef<HTMLDivElement, ModelSelectorProps
                         value={typeFilter}
                         availableTypes={availableTypes}
                         onChange={setTypeFilter}
+                        closeRef={closeFilterMenu}
                       />
                     )}
                   </>

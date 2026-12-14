@@ -930,7 +930,9 @@ The component implements the [ARIA combobox pattern](https://www.w3.org/WAI/ARIA
 
 **Type filter chip** (when present):
 
-- `aria-haspopup="menu"` + `aria-expanded` on the chip
+- `aria-haspopup="menu"`, `aria-expanded` and `aria-controls` (the menu's `id`) on the chip
+- The chip is a menu button: `Enter`, `Space`, a click or `↓` opens the menu on the checked item (the first when none is checked), `↑` opens it on the last item. In the menu, `↑` / `↓` move between the items and wrap, `Home` / `End` go to the first and last item, and `Enter` or `Space` applies the item's filter, closes the menu and focuses the chip. The items are one Tab stop; `Tab` or `Shift+Tab` closes the menu
+- `Escape` with the menu open closes only the menu and returns focus to the chip; the popover stays open
 - Menu options use `role="menuitemradio"` with `aria-checked` reflecting the active filter
 - Chip `aria-label` reflects the current filter (e.g. `"Filter: Image"`, `"Filter: All types"`)
 - Custom types are listed under their raw string, with a ` (custom)` suffix when it collides with a built-in label
@@ -944,7 +946,7 @@ The component implements the [ARIA combobox pattern](https://www.w3.org/WAI/ARIA
 - `Alt+↓` / `Alt+↑` — first row of the next or previous group (one row when there is no such group)
 - `Meta+↓` / `Meta+↑` (`Cmd` on macOS) — last or first row
 - `Enter` — select the highlighted model
-- `Escape` — close the popover and return focus to the trigger
+- `Escape` — close the popover and return focus to the trigger (with the type filter menu open, the first `Escape` closes only the menu)
 - Type-ahead filtering via the search input (auto-focused on open); each search change highlights the top result
 - Keys pressed while an IME is composing text are left to the IME
 - When the first row of a group is highlighted, the group heading scrolls into view with it

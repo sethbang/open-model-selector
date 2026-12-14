@@ -1173,19 +1173,193 @@ describe('ModelSelector', () => {
       )
     })
 
-    it('Escape dismisses the menu (Radix also closes the popover — expected)', async () => {
-      const user = userEvent.setup()
-      render(<ModelSelector models={multiTypeModels} onChange={vi.fn()} />)
-      await user.click(screen.getByRole('combobox'))
-      const chip = screen.getByRole('button', { name: /Filter:/ })
-      await user.click(chip)
-      expect(screen.getByRole('menu')).toBeInTheDocument()
+    describe('menu keyboard (menu button pattern)', () => {
+      const chip = () => screen.getByRole('button', { name: /Filter:/ })
+      const items = () => screen.getAllByRole('menuitemradio')
+      const openPopover = async (
+        user: ReturnType<typeof userEvent.setup>,
+        props: Partial<React.ComponentProps<typeof ModelSelector>> = {},
+      ) => {
+        render(<ModelSelector models={multiTypeModels} onChange={vi.fn()} {...props} />)
+        await user.click(screen.getByRole('combobox'))
+        chip().focus()
+      }
 
-      const firstItem = screen.getAllByRole('menuitemradio')[0]
-      firstItem.focus()
-      await user.keyboard('{Escape}')
+      it.each(['{Enter}', ' ', '{ArrowDown}'])(
+        'Enter/Space/ArrowDown on the chip opens the menu and focuses the checked item (first if none): %s',
+        async (key) => {
+          const user = userEvent.setup()
+          await openPopover(user)
+          await user.keyboard(key)
+          expect(chip()).toHaveAttribute('aria-expanded', 'true')
+          expect(items()[0]).toHaveFocus()
 
-      expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+          // Image checked: the menu opens on it.
+          cleanup()
+          await openPopover(user, { typeFilter: 'image', onTypeFilterChange: vi.fn() })
+          await user.keyboard(key)
+          expect(screen.getByRole('menuitemradio', { name: 'Image' })).toHaveFocus()
+
+          // A checked value with no item (none checked): the first item.
+          cleanup()
+          await openPopover(user, { typeFilter: 'video', onTypeFilterChange: vi.fn() })
+          await user.keyboard(key)
+          expect(items().some((i) => i.getAttribute('aria-checked') === 'true')).toBe(false)
+          expect(items()[0]).toHaveFocus()
+        },
+      )
+
+      it('ArrowUp on the chip focuses the last item', async () => {
+        const user = userEvent.setup()
+        await openPopover(user)
+        await user.keyboard('{ArrowUp}')
+        expect(chip()).toHaveAttribute('aria-expanded', 'true')
+        expect(items()[items().length - 1]).toHaveFocus()
+        expect(items()[items().length - 1]).toHaveTextContent('Image')
+      })
+
+      it('arrows wrap, Home/End jump', async () => {
+        const user = userEvent.setup()
+        await openPopover(user)
+        const activeRow = () =>
+          screen
+            .getByRole('combobox', { name: 'Search models' })
+            .getAttribute('aria-activedescendant')
+        const before = activeRow()
+        expect(before).toBeTruthy()
+        await user.keyboard('{Enter}')
+        const [all, text, image] = items()
+        expect(all).toHaveFocus()
+        await user.keyboard('{ArrowDown}')
+        expect(text).toHaveFocus()
+        await user.keyboard('{ArrowDown}')
+        expect(image).toHaveFocus()
+        await user.keyboard('{ArrowDown}')
+        expect(all).toHaveFocus()
+        await user.keyboard('{ArrowUp}')
+        expect(image).toHaveFocus()
+        await user.keyboard('{Home}')
+        expect(all).toHaveFocus()
+        await user.keyboard('{End}')
+        expect(image).toHaveFocus()
+        // The keys stay in the menu: the highlighted row does not move.
+        expect(activeRow()).toBe(before)
+        expect(screen.getByRole('listbox')).toBeInTheDocument()
+      })
+
+      it('Enter selects, closes, focuses the chip', async () => {
+        const user = userEvent.setup()
+        await openPopover(user)
+        await user.keyboard('{Enter}{End}{Enter}')
+        expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+        expect(screen.getByRole('button', { name: 'Filter: Image' })).toHaveFocus()
+        expect(screen.queryByText('GPT-4')).not.toBeInTheDocument()
+        expect(screen.getByText('Flux Dev')).toBeInTheDocument()
+      })
+
+      it('Escape closes only the menu and focuses the chip; the popover stays open', async () => {
+        const user = userEvent.setup()
+        await openPopover(user)
+        await user.keyboard('{Enter}{ArrowDown}')
+        expect(items()[1]).toHaveFocus()
+        await user.keyboard('{Escape}')
+        expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+        expect(chip()).toHaveFocus()
+        expect(chip()).toHaveAttribute('aria-expanded', 'false')
+        expect(screen.getByRole('listbox')).toBeInTheDocument()
+
+        // Focus on the chip with the menu open: Escape still closes only the menu.
+        await user.click(chip())
+        expect(screen.getByRole('menu')).toBeInTheDocument()
+        chip().focus()
+        await user.keyboard('{Escape}')
+        expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+        expect(screen.getByRole('listbox')).toBeInTheDocument()
+
+        // With the menu closed, Escape closes the popover.
+        await user.keyboard('{Escape}')
+        expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+      })
+
+      it('Tab closes the menu', async () => {
+        const user = userEvent.setup()
+        // No system row: a model row is active, so Tab from the chip reaches its star.
+        await openPopover(user, { showSystemDefault: false })
+        await user.keyboard('{Enter}{ArrowDown}')
+        expect(items()[1]).toHaveFocus()
+        await user.tab()
+        expect(screen.getByRole('listbox')).toContainElement(document.activeElement as HTMLElement)
+        await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument())
+        expect(chip()).toHaveAttribute('aria-expanded', 'false')
+
+        // Shift+Tab from an item goes back to the chip.
+        await user.click(chip())
+        expect(items()[0]).toHaveFocus()
+        await user.tab({ shift: true })
+        expect(chip()).toHaveFocus()
+        await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument())
+
+        // Tab from the chip with the menu open closes it and skips the items.
+        await user.click(chip())
+        chip().focus()
+        await user.tab()
+        expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+        expect(screen.getByRole('listbox')).toContainElement(document.activeElement as HTMLElement)
+      })
+
+      it('exactly one item has tabIndex 0', async () => {
+        const user = userEvent.setup()
+        await openPopover(user)
+        await user.keyboard('{Enter}')
+        expect(chip()).toHaveAttribute('aria-controls', screen.getByRole('menu').id)
+        for (const key of ['{ArrowDown}', '{ArrowDown}', '{Home}', '{End}']) {
+          const stops = items().filter((i) => i.tabIndex === 0)
+          expect(stops).toHaveLength(1)
+          expect(stops[0]).toHaveFocus()
+          await user.keyboard(key)
+        }
+        expect(items().filter((i) => i.tabIndex === 0)).toEqual([document.activeElement])
+      })
+
+      it('popover closed while the menu is open: reopening shows a closed menu and focus in the search input', async () => {
+        const user = userEvent.setup()
+        await openPopover(user)
+        await user.keyboard('{Enter}')
+        expect(screen.getByRole('menu')).toBeInTheDocument()
+        // Close the popover from outside while the menu is open.
+        await user.click(document.body)
+        expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+
+        await user.click(screen.getByRole('combobox'))
+        expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+        expect(chip()).toHaveAttribute('aria-expanded', 'false')
+        expect(screen.getByRole('combobox', { name: 'Search models' })).toHaveFocus()
+        // One Escape now closes the popover.
+        await user.keyboard('{Escape}')
+        expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+      })
+
+      it('popover unmounted while the menu is open (disabled, then enabled): no menu, and one Escape closes the popover', async () => {
+        const user = userEvent.setup()
+        const { rerender } = render(<ModelSelector models={multiTypeModels} onChange={vi.fn()} />)
+        await user.click(screen.getByRole('combobox'))
+        chip().focus()
+        await user.keyboard('{Enter}')
+        expect(screen.getByRole('menu')).toBeInTheDocument()
+
+        // Disabling unmounts the popover content with the menu still open, so
+        // only the chip's unmount cleanup clears the popover's Escape hook.
+        rerender(<ModelSelector models={multiTypeModels} onChange={vi.fn()} disabled />)
+        expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+        rerender(<ModelSelector models={multiTypeModels} onChange={vi.fn()} />)
+
+        // The popover comes back open (its open state was kept), the menu closed.
+        expect(screen.getByRole('listbox')).toBeInTheDocument()
+        expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+        expect(chip()).toHaveAttribute('aria-expanded', 'false')
+        await user.keyboard('{Escape}')
+        expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+      })
     })
 
     it('controlled mode: `typeFilter` + `onTypeFilterChange` drive the chip', async () => {

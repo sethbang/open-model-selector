@@ -76,16 +76,9 @@ function claim(set: (v: boolean) => void, key?: boolean) {
   set(true)
 }
 
-/**
- * Spoken separator (MIGRATION.md#option-names): a comma at the end of each part
- * of an option's name or tooltip that another part follows. `.oms-sep` keeps it
- * inline at zero size, so nothing shows and a screen reader reads it right after
- * the part. (An `.oms-sr-only` comma would read " ,": browsers put a space before
- * its box.) Browsers read a space between the parts' boxes; for jsdom, a space
- * text node goes between the parts, which flex and grid layout do not render.
- * In a tooltip, CSS renders only the separators that some part follows.
- */
-export const SEP = <span className="oms-sep">,</span>
+/** The spoken separator, as in model-item.tsx (MIGRATION.md#option-names). The
+ * tooltip keeps its own copy so the harness's noTooltip build can stub this module. */
+const SEP = <span className="oms-sep">,</span>
 
 /** A label, ending with the spoken separator. */
 const spoken = (label: React.ReactNode) => (

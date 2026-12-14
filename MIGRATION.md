@@ -1599,10 +1599,10 @@ You are affected when a custom normalizer or a hand-built model puts a `Map`, `S
 
 ### Am I affected?
 
-You are affected when a test or automation matches an option's whole accessible name, whole text or accessible description, reads the `textContent` of a part of a row or tooltip, or snapshots the open list or its accessibility tree. Run this in your project. Add your browser test folders, such as `e2e`, after `src`:
+You are affected when a test or automation matches an option's whole accessible name, whole text or accessible description, reads the text of a part of a row or tooltip (`textContent`, or Playwright's `toHaveText` and `getByText(name, { exact: true })` on the name element), or snapshots the open list or its accessibility tree. Run this in your project. Add your browser test folders, such as `e2e`, after `src`:
 
 ```sh
-grep -rnE "ByRole\(['\"]option['\"]|AccessibleName|AccessibleDescription|ariaSnapshot|oms-item-name-text|oms-badge-type" src
+grep -rnE "ByRole\(['\"]option['\"]|AccessibleName|AccessibleDescription|ariaSnapshot|toHaveText|exact: true|oms-item-name-text|oms-badge-type" src
 ```
 
 Check each match that compares a whole name, description or text. If you find none, you are not affected.

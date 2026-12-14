@@ -9,7 +9,7 @@ import {
   formatDuration,
 } from '../utils/format'
 import { cn, formatDeprecationDate } from '../utils/helpers'
-import { ModelTooltip, SEP } from './model-tooltip'
+import { ModelTooltip } from './model-tooltip'
 import { Check, Star, Eye, Brain, Code, Volume2, AlertTriangle } from './icons'
 
 /**
@@ -111,6 +111,17 @@ export function areModelItemPropsEqual(prev: ModelItemProps, next: ModelItemProp
     }
   })
 }
+
+/**
+ * Spoken separator (MIGRATION.md#option-names): a comma at the end of each part
+ * of an option's name or tooltip that another part follows. `.oms-sep` keeps it
+ * inline at zero size, so nothing shows and a screen reader reads it right after
+ * the part. (An `.oms-sr-only` comma would read " ,": browsers put a space before
+ * its box.) Browsers read a space between the parts' boxes; for jsdom, a space
+ * text node goes between the parts, which flex and grid layout do not render.
+ * In a tooltip, CSS renders only the separators that some part follows.
+ */
+export const SEP = <span className="oms-sep">,</span>
 
 /** `SEP`, the spoken separator, when another part of the name follows. */
 const sepIf = (more: unknown) => (more ? SEP : null)

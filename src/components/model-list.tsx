@@ -1,8 +1,7 @@
 'use client'
 
 import * as React from 'react'
-import { ModelItem, optionAttributes, renderInlineMeta } from './model-item'
-import { SEP } from './model-tooltip'
+import { ModelItem, optionAttributes, renderInlineMeta, SEP } from './model-item'
 import { optionId } from './list-ids'
 import { groupOf, type ListRow } from './use-list-navigation'
 import { useRowWindow, type RowKind } from './use-row-window'

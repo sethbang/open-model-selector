@@ -723,7 +723,7 @@ describe('list keyboard, pointer and ARIA (0.5.0)', () => {
       expect(row('m5')).toHaveAccessibleName(expect.stringMatching(/^Echo, current, acme$/))
       expect(row('m4')).toHaveAccessibleName(expect.not.stringContaining('current'))
       // The marker is visually hidden.
-      expect(within(row('m5')).getByText(', current,')).toHaveClass('oms-sr-only')
+      expect(within(row('m5')).getByText('current')).toHaveClass('oms-sr-only')
       // Moving away: the value row is no longer active but still current.
       fireEvent.keyDown(getInput(), { key: 'ArrowDown' })
       expect(row('m5')).toHaveAttribute('aria-selected', 'false')
@@ -1614,7 +1614,8 @@ describe('the highlighted row shows its tooltip for keyboard users (0.7.0)', () 
           fail(`end: ${tips.length} tooltips, expected ${expected ? 1 : 0}`)
         }
         if (expected) {
-          const name = option!.querySelector('.oms-item-name-text')?.textContent
+          // The name's first text node: a spoken separator may follow it.
+          const name = option!.querySelector('.oms-item-name-text')?.firstChild?.textContent
           if (tips[0]!.querySelector('h4')!.textContent !== name)
             fail(`end: tooltip is not the active row's`)
           if (option!.getAttribute('aria-describedby') !== tips[0]!.id)

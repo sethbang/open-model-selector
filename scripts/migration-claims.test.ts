@@ -1631,9 +1631,10 @@ describe('current-option', () => {
     const doc = renderList(1, 3, false, true, [], 'acme/model-2')
     expect(marker(doc)).toEqual(['acme/model-2'])
     const option = doc.querySelector('[data-oms-value="acme/model-2"]')!
-    expect(option.querySelector('.oms-sr-only')!.textContent).toBe(', current,')
-    // The provider line follows, so the marker ends with a comma.
-    expect(option.textContent).toMatch(/^Model 2, current,acme/)
+    // From 0.7.0 (#option-names) the name ends with a spoken comma and the marker
+    // is "current"; the provider line follows, so the marker ends with a comma.
+    expect(option.querySelector('.oms-sr-only')!.textContent).toBe('current,')
+    expect(option.textContent).toMatch(/^Model 2, current, acme/)
     // aria-selected is the active row (the system row here), not the value.
     expect(option.getAttribute('aria-selected')).toBe('false')
     expect(marker(renderList(1, 3))).toEqual([])
@@ -1668,7 +1669,7 @@ describe('current-option: option names', () => {
     }
     const section = sectionText('current-option')
     expect(section).toContain('`aria-labelledby`')
-    expect(section).toContain('`Use System Default , current`')
+    expect(section).toContain('`Use System Default, current`')
   })
 })
 

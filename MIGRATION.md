@@ -39,6 +39,7 @@ How to use this file: the Version column of the summary table names the release 
 | 0.7.0   | The type filter menu uses arrow keys; Escape closes only the menu | Tests that drive the filter menu by keyboard; keyboard users                                          | small           | [#filter-menu](#filter-menu)                             |
 | 0.7.0   | The highlighted row shows its details while you use the keyboard  | Tests that use fake timers or count tooltips after keys or a search; keyboard and screen-reader users | small           | [#keyboard-tooltip](#keyboard-tooltip)                   |
 | 0.7.0   | Row updates for `Map`, `Set`, `Date` and class-instance fields    | Custom normalizers and hand-built models with such fields                                             | small           | [#row-compare](#row-compare)                             |
+| 0.7.0   | Option names separate each detail                                 | Tests that match whole option names or descriptions, or read a row part's text                        | one line        | [#option-names](#option-names)                           |
 
 <a id="model-types"></a>
 
@@ -1293,7 +1294,7 @@ Use them as the `name` of a role query, for example `getByRole('button', { name:
 
 ### What changed
 
-The option of the current `value` now has visually hidden text after its name: `, current`, or `, current,` when the row shows a second line (provider, context length, price). With `value` set to `system_default`, the name of the `Use System Default` option starts with `Use System Default` and contains `current`. Browsers and Playwright compute `Use System Default , current`, with a space before the comma; jsdom computes `Use System Default, current`. The text sits in a `<span class="oms-sr-only">`, so it is part of the option's text and accessible name, and sighted users see no change.
+The option of the current `value` now has visually hidden text after its name: `, current`, or `, current,` when the row shows a second line (provider, context length, price). With `value` set to `system_default`, the name of the `Use System Default` option starts with `Use System Default` and contains `current`. In 0.6.x browsers and Playwright computed `Use System Default , current`, with a space before the comma; from 0.7.0 they compute `Use System Default, current`, as jsdom does, because the comma moved to the end of the name ([#option-names](#option-names)). The word `current` sits in a `<span class="oms-sr-only">`, so it is part of the option's text and accessible name, and sighted users see no change.
 
 `aria-selected` still marks the active row, the one Enter selects, not the current value. Only the one row of the current value has the text.
 
@@ -1540,7 +1541,7 @@ Check each match that presses a key or expects focus on the chip or on an item.
 
 - After a navigation key (`↑`, `↓`, `Home`, `End`, `Ctrl+N`/`J`/`P`/`K`, in the search input or on a focused star) or a change to the search, the highlighted row's tooltip shows once nothing moves for 500 ms. In 0.6.x tooltips opened on pointer hover only.
 - Each such key or search change hides the tooltip at once, except on the row the pointer rests on, and restarts the 500 ms. That row's tooltip stays for the usual hover hide delay. Typing or fast arrowing therefore never shows one between keystrokes. Opening the popover, with or without a `value`, shows none until a key.
-- While the tooltip shows for the keyboard, the highlighted option (the element the search input's `aria-activedescendant` names) has `aria-describedby` naming the tooltip's `id`. The tooltip keeps `role="tooltip"`, so the option's accessible description is the tooltip's text: its prices, limits and description. Whether a screen reader announces a description that appears after the pause depends on the reader; to hear it on demand, use the reader's "describe" command on the highlighted option. A tooltip opened by hover is linked from its trigger only, as in 0.6.x.
+- While the tooltip shows for the keyboard, the highlighted option (the element the search input's `aria-activedescendant` names) has `aria-describedby` naming the tooltip's `id`. The tooltip keeps `role="tooltip"`, so the option's accessible description is the tooltip's text without its title: its prices, limits and description, each part separated ([#option-names](#option-names)). Whether a screen reader announces a description that appears after the pause depends on the reader. A tooltip opened by hover is linked from its trigger only, as in 0.6.x.
 - A pointer move or a wheel anywhere in the popover hands the list back to the pointer: the keyboard tooltip hides, and hover works as in 0.6.x, after 200 ms. A hover tooltip the pointer still rests on stays. A hover tooltip that a key hid does not come back until the pointer enters a row again.
 - One tooltip shows at a time. A tooltip shown for the keyboard hides a hover tooltip on another row, and no hover tooltip opens while it shows until the pointer moves; after the move, a row's tooltip opens when the pointer next enters it.
 - One Escape closes the popover and the tooltip together. The list scrolling for any other reason than the key itself hides the tooltip, as it hides a hover tooltip.
@@ -1581,3 +1582,44 @@ You are affected when a custom normalizer or a hand-built model puts a `Map`, `S
 1. Use plain values in model fields: strings, numbers, plain objects and arrays.
 2. Where you keep such a field, replace its instance, not a mutation of it, to update a row.
 3. Do not nest them in an array or plain object: a nested `Map`, `Set`, `Date` or class instance still does not update the row.
+
+<a id="option-names"></a>
+
+## Option names separate each detail
+
+### What changed
+
+- Each part of a model option's accessible name now ends with a visually hidden comma when another part follows: the model name, the type badge, the deprecation state, `current`, the provider, the context length, price or duration, and each capability. Chromium computes `Rich Model, current, anthropic, 200k, Vision, Code`, where 0.6.x computed `Rich Model , current, anthropic • 200k Vision Code`. A deprecated model reads `Deprecated Model, Deprecated, acme, 32k`. A row with only a name keeps its name, for example `Bare Model`.
+- The `•` between the provider and the next detail is hidden from screen readers.
+- The type badge reads in its displayed case in browsers, for example `Flux Pro, IMAGE, bfl, $0.04`. jsdom reads `image`.
+- jsdom computes the same names, with a space after each comma. In 0.6.x jsdom ran the details together, for example `Rich Model, current, anthropic200kVisionCode`.
+- `Use System Default` reads `Use System Default, current` when it is the current value, in browsers and jsdom alike.
+- The keyboard tooltip's text, which is the highlighted option's accessible description, separates each pill, badge, label and value pair and section the same way, and leaves out the model name. Chromium computes `Vision, Code, 200k Context, anthropic, Input: $2.50 / 1M, Output: $10.00 / 1M`. jsdom loads no stylesheet, so there the description ends with a comma.
+- Each comma is a `<span class="oms-sep">` inside the part it follows, drawn at zero size, so sighted users see no change. A part's `textContent` therefore ends with the comma: `.oms-item-name-text` holds `Rich Model,`, and `.oms-badge-type` holds `image,`.
+
+### Am I affected?
+
+You are affected when a test or automation matches an option's whole accessible name, whole text or accessible description, reads the `textContent` of a part of a row or tooltip, or snapshots the open list or its accessibility tree. Run this in your project. Add your browser test folders, such as `e2e`, after `src`:
+
+```sh
+grep -rnE "ByRole\(['\"]option['\"]|AccessibleName|AccessibleDescription|ariaSnapshot|oms-item-name-text|oms-badge-type" src
+```
+
+Check each match that compares a whole name, description or text. If you find none, you are not affected.
+
+### What to do
+
+1. Match an option by the start of its name, the model name, instead of the whole name.
+2. Read a part's own text from its first text node, not from `textContent`.
+3. Re-record snapshots of the open list and of its accessibility tree.
+
+<!-- snippet: option-names-match -->
+
+```tsx
+import { screen } from '@testing-library/react'
+
+export const richOption = (): HTMLElement => screen.getByRole('option', { name: /^Rich Model\b/ })
+
+export const modelName = (option: HTMLElement): string | null | undefined =>
+  option.querySelector('.oms-item-name-text')?.firstChild?.textContent
+```

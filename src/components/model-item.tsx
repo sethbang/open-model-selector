@@ -9,7 +9,7 @@ import {
   formatDuration,
 } from '../utils/format'
 import { cn, formatDeprecationDate } from '../utils/helpers'
-import { ModelTooltip } from './model-tooltip'
+import { ModelTooltip, SEP } from './model-tooltip'
 import { Check, Star, Eye, Brain, Code, Volume2, AlertTriangle } from './icons'
 
 /**
@@ -112,99 +112,88 @@ export function areModelItemPropsEqual(prev: ModelItemProps, next: ModelItemProp
   })
 }
 
+/** `SEP`, the spoken separator, when another part of the name follows. */
+const sepIf = (more: unknown) => (more ? SEP : null)
+
+type MetaPart = [
+  key: string,
+  text: React.ReactNode,
+  dot?: boolean,
+  className?: string,
+  icon?: React.ReactNode,
+]
+
+/** A capability pill: an icon, named for screen readers. */
+const pill = (key: string, name: string, icon: React.ReactNode): MetaPart => [
+  key,
+  name,
+  false,
+  'oms-pill oms-pill-' + key,
+  icon,
+]
+
 /** @internal The row's second line, or null when it has none. */
 export function renderInlineMeta(model: AnyModel): React.ReactNode {
-  const parts: React.ReactNode[] = []
-  // A separator goes only between parts, so the meta never starts with one.
-  const separator = (key: string) => {
-    if (parts.length > 0) parts.push(<span key={key} className="oms-item-meta-separator" />)
-  }
-
+  const parts: MetaPart[] = []
   // The provider is shown when known; '' means unknown.
-  if (model.provider) {
-    parts.push(
-      <span key="prov" className="oms-truncate">
-        {model.provider}
-      </span>,
-    )
-  }
+  if (model.provider) parts.push(['prov', model.provider, false, 'oms-truncate'])
 
   if (model.type === 'text' || model.type === 'rerank') {
-    if (model.context_length != null && model.context_length > 0) {
-      separator('sep-ctx')
-      parts.push(<span key="ctx">{formatContextLength(model.context_length)}</span>)
-    }
+    if (model.context_length != null && model.context_length > 0)
+      parts.push(['ctx', formatContextLength(model.context_length), true])
     const caps = model.capabilities
-    if (caps?.supportsVision)
-      parts.push(
-        <span key="vis" className="oms-pill oms-pill-vision">
-          <Eye className="oms-icon" />
-          <span className="oms-sr-only">Vision</span>
-        </span>,
-      )
+    if (caps?.supportsVision) parts.push(pill('vision', 'Vision', <Eye className="oms-icon" />))
     if (caps?.supportsReasoning)
-      parts.push(
-        <span key="reas" className="oms-pill oms-pill-reasoning">
-          <Brain className="oms-icon" />
-          <span className="oms-sr-only">Reasoning</span>
-        </span>,
-      )
-    if (caps?.optimizedForCode)
-      parts.push(
-        <span key="code" className="oms-pill oms-pill-code">
-          <Code className="oms-icon" />
-          <span className="oms-sr-only">Code</span>
-        </span>,
-      )
+      parts.push(pill('reasoning', 'Reasoning', <Brain className="oms-icon" />))
+    if (caps?.optimizedForCode) parts.push(pill('code', 'Code', <Code className="oms-icon" />))
   } else if (model.type === 'image') {
-    if (model.context_length != null && model.context_length > 0) {
-      separator('sep-ctx')
-      parts.push(<span key="ctx">{formatContextLength(model.context_length)}</span>)
-    }
-    if (model.pricing.generation != null) {
-      separator('sep-price')
-      parts.push(<span key="price">{formatFlatPrice(model.pricing.generation)}</span>)
-    }
+    if (model.context_length != null && model.context_length > 0)
+      parts.push(['ctx', formatContextLength(model.context_length), true])
+    if (model.pricing.generation != null)
+      parts.push(['price', formatFlatPrice(model.pricing.generation), true])
   } else if (model.type === 'video') {
-    if (model.constraints?.durations && model.constraints.durations.length > 0) {
-      separator('sep-dur')
-      parts.push(<span key="dur">{formatDuration(model.constraints.durations)}</span>)
-    }
-    if (model.constraints?.audio) {
-      parts.push(
-        <span key="aud" className="oms-pill oms-pill-audio">
-          <Volume2 className="oms-icon" />
-          <span className="oms-sr-only">Audio</span>
-        </span>,
-      )
-    }
-  } else if (model.type === 'inpaint') {
-    if (model.pricing.generation != null) {
-      separator('sep-price')
-      parts.push(<span key="price">{formatFlatPrice(model.pricing.generation)}</span>)
-    }
+    if (model.constraints?.durations && model.constraints.durations.length > 0)
+      parts.push(['dur', formatDuration(model.constraints.durations), true])
+    if (model.constraints?.audio)
+      parts.push(pill('audio', 'Audio', <Volume2 className="oms-icon" />))
+  } else if (model.type === 'inpaint' || model.type === 'upscale') {
+    if (model.pricing.generation != null)
+      parts.push(['price', formatFlatPrice(model.pricing.generation), true])
   } else if (model.type === 'tts') {
-    if (model.context_length != null && model.context_length > 0) {
-      separator('sep-ctx')
-      parts.push(<span key="ctx">{formatContextLength(model.context_length)}</span>)
-    }
-    if (model.voices && model.voices.length > 0) {
-      separator('sep-voices')
-      parts.push(<span key="voices">{model.voices.length} voices</span>)
-    }
+    if (model.context_length != null && model.context_length > 0)
+      parts.push(['ctx', formatContextLength(model.context_length), true])
+    if (model.voices && model.voices.length > 0)
+      parts.push(['voices', `${model.voices.length} voices`, true])
   } else if (model.type === 'asr') {
-    if (model.pricing.per_audio_second != null) {
-      separator('sep-price')
-      parts.push(<span key="price">{formatAudioPrice(model.pricing.per_audio_second)}</span>)
-    }
-  } else if (model.type === 'upscale') {
-    if (model.pricing.generation != null) {
-      separator('sep-price')
-      parts.push(<span key="price">{formatFlatPrice(model.pricing.generation)}</span>)
-    }
+    if (model.pricing.per_audio_second != null)
+      parts.push(['price', formatAudioPrice(model.pricing.per_audio_second), true])
   }
 
-  return parts.length > 0 ? <div className="oms-item-meta">{parts}</div> : null
+  // Each part ends with a spoken separator when another follows, and a space
+  // goes between parts (see SEP). The "•" is drawn by CSS between parts, and
+  // never first; a screen reader skips it.
+  return parts.length > 0 ? (
+    <div className="oms-item-meta">
+      {parts.map(([key, text, dot, className, icon], i) => {
+        const spoken = (
+          <>
+            {text}
+            {sepIf(i < parts.length - 1)}
+          </>
+        )
+        return (
+          <React.Fragment key={key}>
+            {' '}
+            {dot && i > 0 && <span className="oms-item-meta-separator" aria-hidden="true" />}
+            <span className={className}>
+              {icon}
+              {icon ? <span className="oms-sr-only">{spoken}</span> : spoken}
+            </span>
+          </React.Fragment>
+        )
+      })}
+    </div>
+  ) : null
 }
 
 export const ModelItem = React.memo(function ModelItem({
@@ -247,9 +236,22 @@ export const ModelItem = React.memo(function ModelItem({
           <ModelTooltip model={model} deprecatedPast={deprecatedPast} keyboardOpen={keyboardOpen}>
             <span className="oms-item-name">
               {/* Wrap the model name so the text truncates with ellipsis
-                  instead of clipping the badge next to it. */}
-              <span className="oms-item-name-text">{model.name}</span>
-              {model.type !== 'text' && <span className="oms-badge-type">{model.type}</span>}
+                  instead of clipping the badge next to it. Each part ends with
+                  a spoken separator when another follows (see SEP). */}
+              <span className="oms-item-name-text">
+                {model.name}
+                {sepIf(model.type !== 'text' || model.deprecation || isSelected || meta)}
+              </span>
+              {model.type !== 'text' && (
+                <>
+                  {' '}
+                  <span className="oms-badge-type">
+                    {model.type}
+                    {sepIf(model.deprecation || isSelected || meta)}
+                  </span>
+                </>
+              )}
+              {model.deprecation && ' '}
               {model.deprecation && (
                 <span className="oms-deprecation-badge">
                   <AlertTriangle className="oms-icon" />
@@ -257,13 +259,21 @@ export const ModelItem = React.memo(function ModelItem({
                     {deprecatedPast
                       ? 'Deprecated'
                       : `Deprecating ${formatDeprecationDate(model.deprecation.date)}`}
+                    {sepIf(isSelected || meta)}
                   </span>
                 </span>
               )}
             </span>
-            {/* The current value, for screen readers (aria-selected is the active row).
-                The trailing comma keeps it apart from the meta that follows. */}
-            {isSelected && <span className="oms-sr-only">, current{meta && ','}</span>}
+            {/* The current value, for screen readers (aria-selected is the active row). */}
+            {isSelected && (
+              <>
+                {' '}
+                <span className="oms-sr-only">
+                  current
+                  {sepIf(meta)}
+                </span>
+              </>
+            )}
             {meta}
           </ModelTooltip>
         </div>

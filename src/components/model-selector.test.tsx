@@ -392,7 +392,10 @@ describe('ModelSelector', () => {
 
   describe('Sorting', () => {
     const optionNames = () =>
-      screen.getAllByText(/^(Claude 3 Opus|GPT-4|Llama 3 70B)$/).map((el) => el.textContent)
+      // Each name's first text node: a spoken separator follows it.
+      screen
+        .getAllByText(/^(Claude 3 Opus|GPT-4|Llama 3 70B)$/)
+        .map((el) => el.firstChild?.textContent)
 
     it('sorts models by name (A-Z) by default', async () => {
       const user = userEvent.setup()

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { render, screen, cleanup } from '@testing-library/react'
+import { render, screen, cleanup, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ModelItem, areModelItemPropsEqual } from './model-item'
 import { normalizeImageModel } from '../utils/normalizers'
@@ -297,6 +297,157 @@ describe('ModelItem', () => {
         model: { ...textModel, deprecation: { date: '2101-01-01' } },
       })
       expect(screen.getByText('Deprecating 2101-01-01')).toHaveClass('oms-sr-only')
+    })
+  })
+
+  // ─── Spoken separators ───────────────────────────────────────────────
+
+  describe('spoken separators', () => {
+    /**
+     * The text a screen reader reads under `root`, in order: the parts (text
+     * outside `.oms-sep`, adjacent text nodes of one element counting as one
+     * part) and the separator text after each. aria-hidden text is skipped.
+     * jsdom has no layout, so this reads the DOM; the browsers' names are
+     * pinned by perf:correctness.
+     */
+    function spokenParts(root: Element) {
+      const parts: { text: string; sep: string; parent: Element }[] = []
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+      for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+        const el = n.parentElement!
+        const text = n.textContent ?? ''
+        const last = parts[parts.length - 1]
+        if (el.closest('[aria-hidden="true"]')) continue
+        if (el.closest('.oms-sep')) {
+          if (last) last.sep += text
+        } else if (text.trim()) {
+          if (last && last.parent === el && !last.sep) last.text += text
+          else parts.push({ text, sep: '', parent: el })
+        }
+      }
+      return parts
+    }
+
+    /**
+     * Every two adjacent parts have separator text between them (a grid label's
+     * colon separates it from its value), and none reads " ,".
+     */
+    function expectSeparated(root: Element, { trailing = false } = {}) {
+      const parts = spokenParts(root)
+      expect(parts.length).toBeGreaterThan(0)
+      const unseparated = parts.slice(0, -1).filter((p) => !p.sep && !p.text.endsWith(':'))
+      expect(unseparated.map((p) => p.text)).toEqual([])
+      if (!trailing) expect(parts[parts.length - 1]!.sep).toBe('')
+      const spoken = parts.map((p) => p.text + p.sep).join('')
+      expect(spoken).not.toContain(' ,')
+      return parts.map((p) => p.text.trim())
+    }
+
+    const label = () => document.getElementById(`${defaultProps.optionId}-l`)!
+
+    it('rich and current: name, current, provider, context and each pill are separated', () => {
+      renderModelItem({
+        ...defaultProps,
+        isSelected: true,
+        model: {
+          ...textModel,
+          name: 'Rich Model',
+          provider: 'anthropic',
+          context_length: 200000,
+          capabilities: { supportsVision: true, optimizedForCode: true },
+        },
+      })
+      expect(expectSeparated(label())).toEqual([
+        'Rich Model',
+        'current',
+        'anthropic',
+        '200k',
+        'Vision',
+        'Code',
+      ])
+      expect(screen.getByRole('option')).not.toHaveAccessibleName(/ ,/)
+    })
+
+    it('type-badged: the type badge is separated from the name and the meta', () => {
+      renderModelItem({
+        ...defaultProps,
+        model: { ...imageModel, name: 'Flux Pro', provider: 'bfl' },
+      })
+      expect(expectSeparated(label())).toEqual(['Flux Pro', 'image', 'bfl', '$0.04'])
+    })
+
+    it('deprecated: the state word is separated from the name and the provider', () => {
+      renderModelItem({
+        ...defaultProps,
+        deprecatedPast: true,
+        model: {
+          ...textModel,
+          name: 'Deprecated Model',
+          provider: 'acme',
+          context_length: 32000,
+          deprecation: { date: '2020-01-01' },
+        },
+      })
+      expect(expectSeparated(label())).toEqual(['Deprecated Model', 'Deprecated', 'acme', '32k'])
+    })
+
+    it('bare: the name alone, with no separator', () => {
+      renderModelItem({
+        ...defaultProps,
+        model: { ...textModel, name: 'Bare Model', provider: '', context_length: undefined },
+      })
+      expect(expectSeparated(label())).toEqual(['Bare Model'])
+      expect(screen.getByRole('option')).toHaveAccessibleName('Bare Model')
+    })
+
+    it('the keyboard tooltip separates each label, value and section, without the name', async () => {
+      vi.useFakeTimers()
+      try {
+        const specimens: Parameters<typeof ModelItem>[0]['model'][] = [
+          {
+            ...textModel,
+            name: 'Rich Model',
+            description: 'A rich model.',
+            privacy: 'private',
+            betaModel: true,
+            deprecation: { date: '2020-01-01' },
+            capabilities: {
+              supportsVision: true,
+              supportsReasoning: true,
+              optimizedForCode: true,
+              supportsFunctionCalling: true,
+            },
+            pricing: { prompt: 0.0000025, completion: 0.00001, cache_input: 0.000001 },
+          },
+          {
+            ...imageModel,
+            offline: true,
+            supportsWebSearch: true,
+            pricing: { generation: 0.04, upscale_2x: 0.02 },
+            constraints: { steps: { max: 50, default: 25 }, aspectRatios: ['1:1', '16:9'] },
+          },
+          {
+            ...videoModel,
+            constraints: { durations: ['5', '10'], resolutions: ['720p'], audio: true },
+            model_sets: ['fast', 'pro'],
+          },
+          { ...ttsModel, context_length: 4000 },
+        ]
+        for (const model of specimens) {
+          renderModelItem({ ...defaultProps, isActive: true, keyboardOpen: 1, model })
+          await act(async () => {
+            vi.advanceTimersByTime(600)
+          })
+          const tooltip = screen.getByRole('tooltip')
+          expect(screen.getByRole('option')).toHaveAttribute('aria-describedby', tooltip.id)
+          const parts = expectSeparated(tooltip, { trailing: true })
+          expect(parts).not.toContain(model.name)
+          expect(screen.getByRole('option')).not.toHaveAccessibleDescription(/ ,|^\s*$/)
+          cleanup()
+        }
+      } finally {
+        vi.useRealTimers()
+      }
     })
   })
 

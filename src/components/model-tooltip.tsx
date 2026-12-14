@@ -76,12 +76,55 @@ function claim(set: (v: boolean) => void, key?: boolean) {
   set(true)
 }
 
+/**
+ * Spoken separator (MIGRATION.md#option-names): a comma at the end of each part
+ * of an option's name or tooltip that another part follows. `.oms-sep` keeps it
+ * inline at zero size, so nothing shows and a screen reader reads it right after
+ * the part. (An `.oms-sr-only` comma would read " ,": browsers put a space before
+ * its box.) Browsers read a space between the parts' boxes; for jsdom, a space
+ * text node goes between the parts, which flex and grid layout do not render.
+ * In a tooltip, CSS renders only the separators that some part follows.
+ */
+export const SEP = <span className="oms-sep">,</span>
+
+/** A label, ending with the spoken separator. */
+const spoken = (label: React.ReactNode) => (
+  <span>
+    {label}
+    {SEP}
+  </span>
+)
+
+/** A pill: an icon (or none) and a label, after a space. */
+const pill = (className: string, icon: React.ReactNode, label: string) => (
+  <React.Fragment key={label}>
+    {' '}
+    <span className={className}>
+      {icon}
+      {spoken(label)}
+    </span>
+  </React.Fragment>
+)
+
+/** One grid line: a label and its value, each after a space. */
+const gridLine = (label: string, value: React.ReactNode) => (
+  <React.Fragment key={label}>
+    {' '}
+    <span className="oms-tooltip-grid-label">{label}</span>{' '}
+    <span className="oms-tooltip-grid-value">
+      {value}
+      {SEP}
+    </span>
+  </React.Fragment>
+)
+
 function renderDeprecationWarning(model: AnyModel, past: boolean) {
   if (!model.deprecation) return null
   return (
     <div className="oms-deprecation-badge">
       <AlertTriangle className="oms-icon" /> {past ? 'Deprecated' : 'Deprecating'}{' '}
       {formatDeprecationDate(model.deprecation.date)}
+      {SEP}
     </div>
   )
 }
@@ -89,38 +132,27 @@ function renderDeprecationWarning(model: AnyModel, past: boolean) {
 function renderSharedBadges(model: AnyModel) {
   const pills: React.ReactNode[] = []
   if (model.privacy === 'private') {
-    pills.push(
-      <span key="priv" className="oms-pill oms-pill-private">
-        <Lock className="oms-icon" /> Private
-      </span>,
-    )
+    pills.push(pill('oms-pill oms-pill-private', <Lock className="oms-icon" />, 'Private'))
   } else if (model.privacy === 'anonymized') {
-    pills.push(
-      <span key="anon" className="oms-pill oms-pill-anonymized">
-        <EyeOff className="oms-icon" /> Anonymized
-      </span>,
-    )
+    pills.push(pill('oms-pill oms-pill-anonymized', <EyeOff className="oms-icon" />, 'Anonymized'))
   }
   if (model.betaModel) {
-    pills.push(
-      <span key="beta" className="oms-pill oms-pill-beta">
-        <Zap className="oms-icon" /> Beta
-      </span>,
-    )
+    pills.push(pill('oms-pill oms-pill-beta', <Zap className="oms-icon" />, 'Beta'))
   }
   if (model.offline) {
-    pills.push(
-      <span key="offline" className="oms-offline-indicator">
-        <CircleX className="oms-icon" /> Offline
-      </span>,
-    )
+    pills.push(pill('oms-offline-indicator', <CircleX className="oms-icon" />, 'Offline'))
   }
   return pills.length > 0 ? pills : null
 }
 
-/** The provider badge, or nothing when the provider is unknown (''). */
+/** The provider badge after a space, or nothing when the provider is unknown (''). */
 function ProviderBadge({ provider }: { provider: string }) {
-  return provider ? <span className="oms-badge oms-badge-outline">{provider}</span> : null
+  return provider ? (
+    <>
+      {' '}
+      <span className="oms-badge oms-badge-outline">{spoken(provider)}</span>
+    </>
+  ) : null
 }
 
 /** The context pill next to the provider badge, or the provider badge alone when the
@@ -130,7 +162,7 @@ function renderContextAndProvider(contextLength: number | undefined, provider: s
   return (
     <div className="oms-flex-row oms-gap-2 oms-flex-wrap">
       <span className="oms-badge oms-badge-secondary">
-        {formatContextLength(contextLength)} Context
+        {spoken(formatContextLength(contextLength) + ' Context')}
       </span>
       <ProviderBadge provider={provider} />
     </div>
@@ -145,12 +177,7 @@ function PriceLines({ lines }: { lines: PriceLine[] }) {
   return (
     <div className="oms-tooltip-section">
       <div className="oms-tooltip-grid">
-        {lines.map(([label, value]) => (
-          <React.Fragment key={label}>
-            <span className="oms-tooltip-grid-label">{label}</span>
-            <span className="oms-tooltip-grid-value">{value}</span>
-          </React.Fragment>
-        ))}
+        {lines.map(([label, value]) => gridLine(label, value))}
       </div>
     </div>
   )
@@ -198,39 +225,28 @@ function renderTextContent(model: AnyModel) {
   const hasContext = model.context_length != null && model.context_length > 0
   const capPills: React.ReactNode[] = []
   if (caps?.supportsVision)
-    capPills.push(
-      <span key="vis" className="oms-pill oms-pill-vision">
-        <Eye className="oms-icon" /> Vision
-      </span>,
-    )
+    capPills.push(pill('oms-pill oms-pill-vision', <Eye className="oms-icon" />, 'Vision'))
   if (caps?.supportsReasoning)
-    capPills.push(
-      <span key="reas" className="oms-pill oms-pill-reasoning">
-        <Brain className="oms-icon" /> Reasoning
-      </span>,
-    )
+    capPills.push(pill('oms-pill oms-pill-reasoning', <Brain className="oms-icon" />, 'Reasoning'))
   if (caps?.optimizedForCode)
-    capPills.push(
-      <span key="code" className="oms-pill oms-pill-code">
-        <Code className="oms-icon" /> Code
-      </span>,
-    )
+    capPills.push(pill('oms-pill oms-pill-code', <Code className="oms-icon" />, 'Code'))
   if (caps?.supportsFunctionCalling)
-    capPills.push(
-      <span key="func" className="oms-pill oms-pill-functions">
-        <Wrench className="oms-icon" /> Functions
-      </span>,
-    )
+    capPills.push(pill('oms-pill oms-pill-functions', <Wrench className="oms-icon" />, 'Functions'))
 
   return (
     <>
-      {model.description && <p className="oms-text-xs oms-muted">{model.description}</p>}
+      {model.description && (
+        <p className="oms-text-xs oms-muted">
+          {model.description}
+          {SEP}
+        </p>
+      )}
       {capPills.length > 0 && <div className="oms-tooltip-pills">{capPills}</div>}
       {(hasContext || model.provider) && (
         <div className="oms-flex-row oms-gap-2 oms-flex-wrap">
           {hasContext && (
             <span className="oms-badge oms-badge-secondary">
-              {formatContextLength(model.context_length ?? 0)} Context
+              {spoken(formatContextLength(model.context_length ?? 0) + ' Context')}
             </span>
           )}
           <ProviderBadge provider={model.provider} />
@@ -266,38 +282,23 @@ function renderImageContent(model: AnyModel) {
       {model.constraints && (
         <div className="oms-tooltip-section">
           <div className="oms-tooltip-grid">
-            {model.constraints.steps && (
-              <>
-                <span className="oms-tooltip-grid-label">Steps:</span>
-                <span className="oms-tooltip-grid-value">
-                  1–{model.constraints.steps.max} (default {model.constraints.steps.default})
-                </span>
-              </>
-            )}
-            {model.constraints.aspectRatios && model.constraints.aspectRatios.length > 0 && (
-              <>
-                <span className="oms-tooltip-grid-label">Aspects:</span>
-                <span className="oms-tooltip-grid-value">
-                  {formatAspectRatios(model.constraints.aspectRatios)}
-                </span>
-              </>
-            )}
-            {model.constraints.resolutions && model.constraints.resolutions.length > 0 && (
-              <>
-                <span className="oms-tooltip-grid-label">Resolutions:</span>
-                <span className="oms-tooltip-grid-value">
-                  {formatResolutions(model.constraints.resolutions)}
-                </span>
-              </>
-            )}
+            {model.constraints.steps &&
+              gridLine(
+                'Steps:',
+                `1–${model.constraints.steps.max} (default ${model.constraints.steps.default})`,
+              )}
+            {model.constraints.aspectRatios &&
+              model.constraints.aspectRatios.length > 0 &&
+              gridLine('Aspects:', formatAspectRatios(model.constraints.aspectRatios))}
+            {model.constraints.resolutions &&
+              model.constraints.resolutions.length > 0 &&
+              gridLine('Resolutions:', formatResolutions(model.constraints.resolutions))}
           </div>
         </div>
       )}
       {model.supportsWebSearch && (
         <div className="oms-tooltip-pills">
-          <span className="oms-pill oms-pill-web-search">
-            <Search className="oms-icon" /> Web Search
-          </span>
+          {pill('oms-pill oms-pill-web-search', <Search className="oms-icon" />, 'Web Search')}
         </div>
       )}
     </>
@@ -312,47 +313,26 @@ function renderVideoContent(model: AnyModel) {
       {model.constraints && (
         <div className="oms-tooltip-section">
           <div className="oms-tooltip-grid">
-            {model.constraints.durations && model.constraints.durations.length > 0 && (
-              <>
-                <span className="oms-tooltip-grid-label">Duration:</span>
-                <span className="oms-tooltip-grid-value">
-                  {formatDuration(model.constraints.durations)}
-                </span>
-              </>
-            )}
-            {model.constraints.resolutions && model.constraints.resolutions.length > 0 && (
-              <>
-                <span className="oms-tooltip-grid-label">Resolutions:</span>
-                <span className="oms-tooltip-grid-value">
-                  {formatResolutions(model.constraints.resolutions)}
-                </span>
-              </>
-            )}
-            {model.constraints.aspect_ratios && model.constraints.aspect_ratios.length > 0 && (
-              <>
-                <span className="oms-tooltip-grid-label">Aspects:</span>
-                <span className="oms-tooltip-grid-value">
-                  {formatAspectRatios(model.constraints.aspect_ratios)}
-                </span>
-              </>
-            )}
+            {model.constraints.durations &&
+              model.constraints.durations.length > 0 &&
+              gridLine('Duration:', formatDuration(model.constraints.durations))}
+            {model.constraints.resolutions &&
+              model.constraints.resolutions.length > 0 &&
+              gridLine('Resolutions:', formatResolutions(model.constraints.resolutions))}
+            {model.constraints.aspect_ratios &&
+              model.constraints.aspect_ratios.length > 0 &&
+              gridLine('Aspects:', formatAspectRatios(model.constraints.aspect_ratios))}
           </div>
           {model.constraints.audio && (
             <div className="oms-tooltip-pills">
-              <span className="oms-pill oms-pill-audio">
-                <Volume2 className="oms-icon" /> Audio
-              </span>
+              {pill('oms-pill oms-pill-audio', <Volume2 className="oms-icon" />, 'Audio')}
             </div>
           )}
         </div>
       )}
       {model.model_sets && model.model_sets.length > 0 && (
         <div className="oms-tooltip-pills">
-          {model.model_sets.map((s) => (
-            <span key={s} className="oms-pill">
-              {s}
-            </span>
-          ))}
+          {model.model_sets.map((s) => pill('oms-pill', null, s))}
         </div>
       )}
     </>
@@ -368,20 +348,10 @@ function renderInpaintContent(model: AnyModel) {
       {model.constraints && (
         <div className="oms-tooltip-section">
           <div className="oms-tooltip-grid">
-            {model.constraints.aspectRatios && model.constraints.aspectRatios.length > 0 && (
-              <>
-                <span className="oms-tooltip-grid-label">Aspects:</span>
-                <span className="oms-tooltip-grid-value">
-                  {formatAspectRatios(model.constraints.aspectRatios)}
-                </span>
-              </>
-            )}
-            {model.constraints.combineImages && (
-              <>
-                <span className="oms-tooltip-grid-label">Combine:</span>
-                <span className="oms-tooltip-grid-value">Yes</span>
-              </>
-            )}
+            {model.constraints.aspectRatios &&
+              model.constraints.aspectRatios.length > 0 &&
+              gridLine('Aspects:', formatAspectRatios(model.constraints.aspectRatios))}
+            {model.constraints.combineImages && gridLine('Combine:', 'Yes')}
           </div>
         </div>
       )}
@@ -425,6 +395,7 @@ function renderTtsContent(model: AnyModel) {
         <div className="oms-tooltip-section">
           <span className="oms-text-xxs oms-muted">
             {model.voices.length} voice{model.voices.length !== 1 ? 's' : ''} available
+            {SEP}
           </span>
         </div>
       )}
@@ -678,7 +649,10 @@ export function ModelTooltip({ model, deprecatedPast, keyboardOpen, children }: 
             onPointerLeave={hide}
           >
             <div className="oms-flex-col oms-gap-2">
-              <h4 className="oms-tooltip-title">{model.name}</h4>
+              {/* The option's name already says it, so the description does not repeat it. */}
+              <h4 className="oms-tooltip-title" aria-hidden="true">
+                {model.name}
+              </h4>
               {renderDeprecationWarning(model, deprecatedPast)}
               {sharedBadges && <div className="oms-tooltip-pills">{sharedBadges}</div>}
               {renderTooltipContent(model)}

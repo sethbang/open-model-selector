@@ -442,6 +442,16 @@ describe('ModelItem', () => {
       ).toBe(false)
     })
 
+    it('a null-prototype object compares by value', () => {
+      const make = (v: number) => Object.assign(Object.create(null), { a: v })
+      expect(
+        areModelItemPropsEqual(propsWith({ extra: make(1) }), propsWith({ extra: make(1) })),
+      ).toBe(true)
+      expect(
+        areModelItemPropsEqual(propsWith({ extra: make(1) }), propsWith({ extra: make(2) })),
+      ).toBe(false)
+    })
+
     it('a deep-equal plain object still compares equal', () => {
       expect(
         areModelItemPropsEqual(

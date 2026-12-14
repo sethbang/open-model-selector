@@ -38,6 +38,7 @@ How to use this file: the Version column of the summary table names the release 
 | 0.7.0   | Opening while loading lands on the value row                      | Tests that open before the models arrive, or change `value` while open                                | small           | [#open-on-value](#open-on-value)                         |
 | 0.7.0   | The type filter menu uses arrow keys; Escape closes only the menu | Tests that drive the filter menu by keyboard; keyboard users                                          | small           | [#filter-menu](#filter-menu)                             |
 | 0.7.0   | The highlighted row shows its details while you use the keyboard  | Tests that use fake timers or count tooltips after keys or a search; keyboard and screen-reader users | small           | [#keyboard-tooltip](#keyboard-tooltip)                   |
+| 0.7.0   | Row updates for `Map`, `Set`, `Date` and class-instance fields    | Custom normalizers and hand-built models with such fields                                             | small           | [#row-compare](#row-compare)                             |
 
 <a id="model-types"></a>
 
@@ -1560,3 +1561,23 @@ Check each match in a test that also opens the selector and presses a key or typ
 2. Where a test reads `aria-describedby` on an option, expect it on the highlighted option while its tooltip shows after a key, and on no option otherwise.
 3. Where a test hovers a row after pressing keys, send a pointer move first, as a real pointer does. `userEvent.hover` does; `fireEvent.pointerEnter` or `fireEvent.mouseEnter` alone does not, and the keyboard's tooltip then stays while the hover one does not open.
 4. Where a test counts tooltips after hovering one row and then pressing keys, expect one: the highlighted row's.
+
+<a id="row-compare"></a>
+
+## `Map`, `Set`, `Date` and class-instance fields update the row
+
+### What changed
+
+- A top-level `Map`, `Set`, `Date` or class-instance field on a model now compares by reference when the list decides whether to re-render a row. In 0.6.x such a field was serialised, so a changed `Map` or `Set` looked equal and the row kept stale data.
+- A new `Date` with the same time now re-renders the row, because it is a new instance.
+- Plain objects, null-prototype objects and arrays still compare by value.
+
+### Am I affected?
+
+You are affected when a custom normalizer or a hand-built model puts a `Map`, `Set`, `Date` or class instance in a model field. The built-in normalizers return plain values, so their output is not affected.
+
+### What to do
+
+1. Use plain values in model fields: strings, numbers, plain objects and arrays.
+2. Where you keep such a field, replace its instance, not a mutation of it, to update a row.
+3. Do not nest them in an array or plain object: a nested `Map`, `Set`, `Date` or class instance still does not update the row.

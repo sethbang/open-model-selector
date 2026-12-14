@@ -892,7 +892,7 @@ function label(type: ModelType): string {
 
 ### Models are plain objects
 
-Pass models as plain objects and arrays of plain values, as the normalizers return them. A class instance with prototype getters, or a `Map` or `Set` field, can leave a row showing stale data when a field changes.
+Pass models as plain objects and arrays of plain values, as the normalizers return them. A class instance, a `Map` or a `Set` field compares by reference, so pass a new object, not a mutated one, to update a row.
 
 ---
 

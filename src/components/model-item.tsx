@@ -60,6 +60,13 @@ interface ModelItemProps {
   onToggleFavorite: (id: string) => void
 }
 
+// Plain objects and arrays compare by value; anything else (Map, Set, class instance) by reference.
+const isPlain = (v: unknown): v is object => {
+  if (!v || typeof v !== 'object') return false
+  const p = Object.getPrototypeOf(v)
+  return p === Object.prototype || p === null || Array.isArray(v)
+}
+
 /**
  * Custom comparator for React.memo. Avoids unnecessary re-renders when model
  * objects are recreated via spread (e.g. `{ ...m, is_favorite: true }`) during
@@ -94,7 +101,7 @@ export function areModelItemPropsEqual(prev: ModelItemProps, next: ModelItemProp
     const x = a[key]
     const y = b[key]
     if (x === y) return true
-    if (typeof x !== 'object' || typeof y !== 'object' || !x || !y) return false
+    if (!isPlain(x) || !isPlain(y)) return false
     try {
       return JSON.stringify(x) === JSON.stringify(y)
     } catch {

@@ -415,6 +415,42 @@ describe('ModelItem', () => {
       model: { ...textModel, ...extra } as unknown as TextModel,
     })
 
+    it('a new Map field compares unequal', () => {
+      expect(
+        areModelItemPropsEqual(
+          propsWith({ extra: new Map([['a', 1]]) }),
+          propsWith({ extra: new Map([['a', 1]]) }),
+        ),
+      ).toBe(false)
+    })
+
+    it('a new Set field compares unequal', () => {
+      expect(
+        areModelItemPropsEqual(
+          propsWith({ extra: new Set([1]) }),
+          propsWith({ extra: new Set([1]) }),
+        ),
+      ).toBe(false)
+    })
+
+    it('a new class instance compares unequal', () => {
+      class Box {
+        v = 1
+      }
+      expect(
+        areModelItemPropsEqual(propsWith({ extra: new Box() }), propsWith({ extra: new Box() })),
+      ).toBe(false)
+    })
+
+    it('a deep-equal plain object still compares equal', () => {
+      expect(
+        areModelItemPropsEqual(
+          propsWith({ extra: { a: [1, { b: 2 }] } }),
+          propsWith({ extra: { a: [1, { b: 2 }] } }),
+        ),
+      ).toBe(true)
+    })
+
     it.each([
       ['capabilities', { supportsVision: false }, { supportsVision: true }],
       ['constraints', { temperature: { default: 1 } }, { temperature: { default: 2 } }],

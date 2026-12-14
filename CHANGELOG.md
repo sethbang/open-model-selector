@@ -20,6 +20,7 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ### Fixed
 
 - **Breaking (keyboard): the list lands on the current model when the models arrive after opening.** Opened before the models load, the list now makes the `value` row active and scrolls it into view when it arrives, instead of keeping `Use System Default` active at the top. A `value` the host changes while the popover is open re-targets the highlight the same way. Both apply only until the user moves the highlight (a navigation key, the pointer or a search). See [MIGRATION.md](MIGRATION.md#open-on-value).
+- **A `Map`, `Set` or class-instance model field now counts as changed.** The row comparator serialised every object field, so such a field compared equal after it changed and the row showed stale data. Plain objects and arrays still compare by value; every other object compares by reference, so pass a new object to update a row.
 
 ### Added
 

@@ -7,6 +7,8 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.7.0] — 2026-12-15
+
 ### Removed
 
 - **Breaking (styling): the `cmdk-*` attributes and `data-value`.** The deprecated aliases 0.6.0 kept next to the `data-oms-*` hooks are gone from every element, so a selector or test that uses `[cmdk-item]`, `[data-value]` and the rest must move to the `data-oms-*` names. See [MIGRATION.md](MIGRATION.md#aliases-removed).
@@ -25,8 +27,12 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
-- **Stability promise for 1.0.** The README has a new Stability section, marked as taking effect at 1.0.0. It freezes every export, prop, type, `onChange` argument, normalized model field, `data-oms-*` hook, `data-selected`, `--oms-*` variable, the `.oms-*` classes the docs teach, keyboard behaviour and accessible names. It excludes which provider or type an id resolves to (`PROVIDER_FAMILIES`, `MODEL_ID_TYPE_PATTERNS` and `TYPE_ALIASES` can change in patches) and every unlisted `.oms-*` class. It states the type-growth rule: a minor can add a `ModelType` member, so give switches over it a default branch.
+- **Stability promise for 1.0.** The README has a new Stability section, marked as taking effect at 1.0.0. It freezes every export, prop, type, `onChange` argument, normalized model field, `data-oms-*` hook, `data-selected`, `--oms-*` variable, the `.oms-*` classes the docs teach, keyboard behaviour and accessible names. It excludes which provider or type an id resolves to (`PROVIDER_FAMILIES`, `MODEL_ID_TYPE_PATTERNS` and `TYPE_ALIASES` can change in patches), every unlisted `.oms-*` class, and how the highlighted row's details reach assistive technology. It states the type-growth rule: a minor can add a `ModelType` member, so give switches over it a default branch.
 - **Keyboard users see the highlighted row's details.** After an arrow key, `Home`, `End`, `Ctrl+N`/`J`/`P`/`K` or a search change, the highlighted row's tooltip (prices, limits, description) shows once nothing moves for 500 ms, counted from the release of a navigation key, so an arrow key held on its own shows none. While it shows, the highlighted option's `aria-describedby` names it. Whether a screen reader reads it depends on the reader; VoiceOver with Safari does not. The next key hides it at once, and so does moving focus out of the search input. A pointer move or a wheel in the popover hands the list back to the pointer, only one tooltip shows at a time, and one Escape closes the popover and the tooltip together. In 0.6.x tooltips opened on hover only. See [MIGRATION.md](MIGRATION.md#keyboard-tooltip).
+
+### Known limitations
+
+- **VoiceOver with Safari does not read two things:** the star button's name when the star has focus, and the keyboard tooltip's details. Both are planned to be fixed before 1.0.
 
 ## [0.6.1] — 2026-12-12
 
@@ -342,7 +348,8 @@ Initial release of `open-model-selector`.
   - **Normalizer**: `ModelNormalizer`, `ResponseExtractor`
 - **Dual CJS/ESM output** — built with tsup, sourcemaps and `.d.ts` included
 
-[Unreleased]: https://github.com/sethbang/open-model-selector/compare/v0.6.1...HEAD
+[Unreleased]: https://github.com/sethbang/open-model-selector/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/sethbang/open-model-selector/compare/v0.6.1...v0.7.0
 [0.6.1]: https://github.com/sethbang/open-model-selector/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/sethbang/open-model-selector/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/sethbang/open-model-selector/compare/v0.4.0...v0.5.0

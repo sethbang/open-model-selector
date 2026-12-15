@@ -256,7 +256,8 @@ describe('ModelSelector characterization', () => {
       const row = screen
         .getAllByRole('option')
         .find((o) => o.getAttribute('data-oms-value') === 'hologram-1')!
-      expect(row.querySelector('.oms-badge-type')?.textContent).toBe('hologram')
+      // The badge's first text node: a spoken separator follows it.
+      expect(row.querySelector('.oms-badge-type')?.firstChild?.textContent).toBe('hologram')
 
       await user.click(screen.getByRole('button', { name: 'Filter: All types' }))
       const menu = screen.getByRole('menu', { name: 'Filter models by type' })

@@ -969,6 +969,30 @@
   border-width: 0;
 }
 
+/* Spoken separators (MIGRATION.md#option-names): text a screen reader reads
+ * between the parts of an option's name or tooltip. Inline at zero size, so
+ * nothing shows and no space is read before it (unlike .oms-sr-only, whose box
+ * gets one). In a tooltip, only a separator that some part follows renders. */
+/* !important, with the containers' classes for specificity (0,2,0), so an
+ * ordinary host rule such as `.app span { font-size: 16px !important }` does
+ * not show them (a host !important rule at (0,2,1) or higher still wins). */
+.oms-sep,
+.oms-popover-content .oms-sep,
+.oms-hover-content .oms-sep {
+  font-size: 0 !important;
+  line-height: 0 !important;
+  /* A badge's letter-spacing would add width after the comma. */
+  letter-spacing: 0 !important;
+}
+
+.oms-hover-content .oms-sep {
+  display: none;
+}
+
+.oms-hover-content :not(:last-child) .oms-sep {
+  display: inline;
+}
+
 /* Tooltip heading */
 .oms-tooltip-title {
   font-size: 14px;

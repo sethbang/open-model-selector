@@ -1,7 +1,7 @@
 'use client'
 
 import * as React from 'react'
-import { ModelItem, optionAttributes, renderInlineMeta } from './model-item'
+import { ModelItem, optionAttributes, renderInlineMeta, SEP } from './model-item'
 import { optionId } from './list-ids'
 import { groupOf, type ListRow } from './use-list-navigation'
 import { useRowWindow, type RowKind } from './use-row-window'
@@ -355,9 +355,16 @@ export function ModelList({
                       className="oms-icon"
                       style={{ opacity: value === SYSTEM_DEFAULT_VALUE ? 1 : 0 }}
                     />
-                    <span>Use System Default</span>
+                    {/* Spoken ", current" for the current value (see SEP). */}
+                    <span>
+                      Use System Default
+                      {value === SYSTEM_DEFAULT_VALUE && SEP}
+                    </span>
                     {value === SYSTEM_DEFAULT_VALUE && (
-                      <span className="oms-sr-only">, current</span>
+                      <>
+                        {' '}
+                        <span className="oms-sr-only">current</span>
+                      </>
                     )}
                   </div>
                 </div>

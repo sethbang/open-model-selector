@@ -316,7 +316,8 @@ describe('ModelTooltip', () => {
 
       await showTooltip(user)
 
-      expect(screen.getByText(/Deprecating/)).toHaveTextContent(/^\s*Deprecating 2026-12-23\s*$/)
+      // The spoken separator follows the date (jsdom loads no CSS to hide the last one).
+      expect(screen.getByText(/Deprecating/)).toHaveTextContent(/^\s*Deprecating 2026-12-23,\s*$/)
       expect(screen.queryByText(/T00:00/)).toBeNull()
       expect(deprecating.deprecation?.date).toBe('2026-12-23T00:00:00.000Z')
     })

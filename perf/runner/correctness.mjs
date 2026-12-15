@@ -17,7 +17,8 @@
 //    leaves that option active, fully inside the listbox and named by
 //    `aria-activedescendant`, before any key; in the accessibility tree
 //    (Playwright's `ariaSnapshot`), no option's name contains "favorites" (a
-//    star's label) and the value's option is named "<name> …current…".
+//    star's label) or reads " ,", the value's option is named "<name> …current…",
+//    and in the DOM every part of every option's label is separated.
 // The expected option comes from the mounted catalog, never from the windowed
 // DOM: End is the last row, Home the system-default row.
 //
@@ -60,6 +61,11 @@
 // runKeyboardTooltipCase. The active row shows its tooltip 500 ms after the last
 // key, beside it and named by its option's aria-describedby; never between keys,
 // one at a time with hover, past the fold, not after a wheel; Escape closes all.
+//
+// option-names, once (MIGRATION.md#option-names): see runNamesCase. Hand-written
+// specimens; every part of each label and of the keyboard tooltip is separated,
+// and on Chromium the native names and the tooltip's description are pinned. A
+// host rule `.host span { font-size: 16px !important }` leaves every separator zero-size.
 //
 // Exits non-zero on any failure and prints a table. CI runs Chromium (perf.yml);
 // WebKit and Firefox are run by hand before each release (perf/README.md).
@@ -255,29 +261,73 @@ async function pressAndCheck(page, key, expected, quick = false) {
 }
 
 /**
+ * Spoken parts that meet with no separator text between them, under each
+ * element `selector` matches (MIGRATION.md#option-names). A part is the text of
+ * one element (adjacent text nodes of one element are one part); separator
+ * text is text inside `.oms-sep`; a grid label's colon separates it from its
+ * value. aria-hidden and unrendered text is skipped.
+ * Structural, so real names ("DeepSeek", "gpt4") never trip it.
+ */
+function pageUnseparated(selector) {
+  const problems = []
+  for (const root of document.querySelectorAll(selector)) {
+    let prev = null
+    const walker = document.createTreeWalker(root, window.NodeFilter.SHOW_TEXT)
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      const el = n.parentElement
+      if (el.closest('[aria-hidden="true"]') || !el.checkVisibility()) continue
+      if (el.closest('.oms-sep')) {
+        if (prev) prev.sep = true
+      } else if (n.data.trim()) {
+        if (prev && prev.el === el && !prev.sep) prev.text += n.data
+        else {
+          if (prev && !prev.sep && !prev.text.trim().endsWith(':')) {
+            problems.push(`"${prev.text.trim()}" meets "${n.data.trim()}" with no separator`)
+          }
+          prev = { el, text: n.data, sep: false }
+        }
+      }
+    }
+  }
+  return problems
+}
+
+/** The names of the options in the listbox, from Playwright's `ariaSnapshot`. */
+async function snapshotNames(page) {
+  const snapshot = await page.locator('[role="listbox"][data-oms-list]').ariaSnapshot()
+  // A line is `- option "<name>"`, YAML-quoted as `- 'option "<name>"'` when the
+  // name holds a `:` (then a `'` in it is doubled).
+  return [...snapshot.matchAll(/^\s*- ('?)option "((?:[^"\\]|\\.)*)"/gm)].map((m) =>
+    (m[1] ? m[2].replaceAll("''", "'") : m[2]).replace(/\\(.)/g, '$1'),
+  )
+}
+
+/**
  * Option names as the browser's accessibility tree gives them (Playwright's
- * `ariaSnapshot` of the listbox): none may hold a star's label, and the
- * option of `value` must start with its model name and say "current".
+ * `ariaSnapshot` of the listbox): none may hold a star's label or read " ,",
+ * and the option of `value` must start with its model name and say "current".
+ * In the DOM, every part of every option's label is separated (`pageUnseparated`).
  */
 async function optionNameProblems(page, value) {
   const problems = []
   const name = (await page.evaluate(() => window.__perf.catalog())).find(
     (m) => m.id === value,
   )?.name
-  const snapshot = await page.locator('[role="listbox"][data-oms-list]').ariaSnapshot()
-  // A line is `- option "<name>"`, YAML-quoted as `- 'option "<name>"'` when the
-  // name holds a `:` (then a `'` in it is doubled).
-  const names = [...snapshot.matchAll(/^\s*- ('?)option "((?:[^"\\]|\\.)*)"/gm)].map((m) =>
-    (m[1] ? m[2].replaceAll("''", "'") : m[2]).replace(/\\(.)/g, '$1'),
-  )
+  const names = await snapshotNames(page)
   if (!names.length) problems.push('no option in the aria snapshot')
   const starred = names.filter((n) => n.includes('favorites'))
   if (starred.length) problems.push(`option name holds a star label: "${starred[0]}"`)
+  const spaced = names.filter((n) => n.includes(' ,'))
+  if (spaced.length) problems.push(`option name reads " ,": "${spaced[0]}"`)
   const current = names.filter((n) => n.includes('current'))
   if (current.length !== 1 || !name || !current[0].startsWith(name)) {
     problems.push(
       `current option names ${JSON.stringify(current)}, expected one starting "${name}"`,
     )
+  }
+  const unseparated = await page.evaluate(pageUnseparated, '[role="option"] [id$="-l"]')
+  if (unseparated.length) {
+    problems.push(`${unseparated.length} unseparated label parts, first: ${unseparated[0]}`)
   }
   return problems
 }
@@ -971,7 +1021,8 @@ function pageTooltipState() {
     count: tips.length,
     title: tip?.querySelector('h4')?.textContent ?? null,
     active: option?.getAttribute('data-oms-value') ?? null,
-    activeName: option?.querySelector('.oms-item-name-text')?.textContent ?? null,
+    // The name's first text node: a spoken separator may follow it.
+    activeName: option?.querySelector('.oms-item-name-text')?.firstChild?.textContent ?? null,
     describedBy: option?.getAttribute('aria-describedby') ?? null,
     tipId: tip?.id ?? null,
     beside:
@@ -1244,6 +1295,169 @@ async function runKeyboardTooltipCase(browser, baseUrl, n) {
   return { n, scenario: 'keyboard-tooltip', failures }
 }
 
+// ---- Option names (MIGRATION.md#option-names) ------------------------------------
+
+/** Hand-written models (the selector's normalized shape), passed as `props.models`. */
+const NAME_SPECIMENS = [
+  {
+    id: 'rich',
+    name: 'Rich Model',
+    type: 'text',
+    provider: 'anthropic',
+    created: 1700000000,
+    is_favorite: false,
+    context_length: 200000,
+    capabilities: { supportsVision: true, optimizedForCode: true },
+    pricing: { prompt: 0.0000025, completion: 0.00001 },
+  },
+  {
+    id: 'flux',
+    name: 'Flux Pro',
+    type: 'image',
+    provider: 'bfl',
+    created: 1700000000,
+    is_favorite: false,
+    pricing: { generation: 0.04 },
+  },
+  {
+    id: 'old',
+    name: 'Deprecated Model',
+    type: 'text',
+    provider: 'acme',
+    created: 1700000000,
+    is_favorite: false,
+    context_length: 32000,
+    deprecation: { date: '2020-01-01' },
+    pricing: { prompt: 0.0000025, completion: 0.00001 },
+  },
+  {
+    id: 'bare',
+    name: 'Bare Model',
+    type: 'text',
+    provider: '',
+    created: 1700000000,
+    is_favorite: false,
+    pricing: { prompt: 0.0000025, completion: 0.00001 },
+  },
+]
+
+/** Chromium's native names for the specimens (CDP `Accessibility.getFullAXTree`). */
+const PINNED_NAMES = [
+  'Rich Model, current, anthropic, 200k, Vision, Code',
+  // The type badge's CSS (text-transform: uppercase) reaches the native name.
+  'Flux Pro, IMAGE, bfl, $0.04',
+  'Deprecated Model, Deprecated, acme, 32k',
+  'Bare Model',
+]
+/** Chromium's native description of Rich Model's option while its keyboard tooltip shows. */
+const PINNED_DESCRIPTION =
+  'Vision, Code, 200k Context, anthropic, Input: $2.50 / 1M, Output: $10.00 / 1M'
+/** The pause after the last key before the description is read. */
+const DESCRIPTION_PAUSE_MS = 600
+
+/** A host page rule that sizes every span inside it (the popover and tooltip portal to `body`). */
+const HOST_SPAN_CSS = '.host span { font-size: 16px !important }'
+
+/** Rendered `.oms-sep` elements, and those with a non-zero box (as "WxH \"text\""). */
+function pageVisibleSeparators() {
+  const seps = [...document.querySelectorAll('.oms-sep')].filter((el) => el.checkVisibility())
+  const visible = seps
+    .map((el) => [el.getBoundingClientRect(), el.textContent])
+    .filter(([r]) => r.width > 0 || r.height > 0)
+    .map(([r, t]) => `${r.width}x${r.height} "${t}"`)
+  return { rendered: seps.length, visible }
+}
+
+/** Options in Chromium's native accessibility tree: name and description. */
+async function nativeOptions(page) {
+  const cdp = await page.context().newCDPSession(page)
+  try {
+    const { nodes } = await cdp.send('Accessibility.getFullAXTree')
+    return nodes
+      .filter((n) => n.role?.value === 'option')
+      .map((n) => ({ name: n.name?.value ?? '', description: n.description?.value ?? '' }))
+  } finally {
+    await cdp.detach()
+  }
+}
+
+/**
+ * option-names, once per engine: the specimens, mounted with `value` on Rich
+ * Model. Every part of every label and of the keyboard tooltip is separated,
+ * and no name reads " ,". On Chromium, the native names are `PINNED_NAMES`,
+ * and after arrowing to Rich Model and a 600 ms pause its option's native
+ * description is `PINNED_DESCRIPTION` (the tooltip, without the model name).
+ */
+async function runNamesCase(browser, baseUrl, browserName) {
+  const failures = { setup: [], names: [] }
+  let opened
+  try {
+    opened = await openList(browser, baseUrl, 300, async () => {}, {
+      models: NAME_SPECIMENS,
+      value: 'rich',
+    })
+    const { page } = opened
+    const names = await snapshotNames(page)
+    for (const n of names.filter((n) => n.includes(' ,'))) {
+      failures.names.push(`name reads " ,": "${n}"`)
+    }
+    for (const p of await page.evaluate(pageUnseparated, '[role="option"] [id$="-l"]')) {
+      failures.names.push(`label: ${p}`)
+    }
+    if (browserName === 'chromium') {
+      const native = (await nativeOptions(page)).map((o) => o.name)
+      for (const pin of PINNED_NAMES) {
+        if (!native.includes(pin)) {
+          failures.names.push(`no native name "${pin}" (names: ${JSON.stringify(native)})`)
+        }
+      }
+    }
+
+    // Arrow to Rich Model, then pause: its keyboard tooltip describes it.
+    await page.focus('input[role="combobox"]')
+    await page.keyboard.press('Home')
+    const active = () =>
+      page.evaluate(() => {
+        const input = document.querySelector('input[role="combobox"]')
+        const id = input?.getAttribute('aria-activedescendant')
+        return id ? document.getElementById(id)?.getAttribute('data-oms-value') : null
+      })
+    for (let k = 0; k < NAME_SPECIMENS.length + 1 && (await active()) !== 'rich'; k++) {
+      await page.keyboard.press('ArrowDown')
+    }
+    if ((await active()) !== 'rich') failures.setup.push(`active ${await active()}, not rich`)
+    await page.waitForTimeout(DESCRIPTION_PAUSE_MS)
+    const tips = await page.locator('[role="tooltip"].oms-hover-content').count()
+    if (tips !== 1) failures.setup.push(`${tips} tooltips after the pause, expected one`)
+    for (const p of await page.evaluate(pageUnseparated, '[role="tooltip"].oms-hover-content')) {
+      failures.names.push(`tooltip: ${p}`)
+    }
+    if (browserName === 'chromium') {
+      const rich = (await nativeOptions(page)).find((o) => o.name.startsWith('Rich Model'))
+      if (rich?.description !== PINNED_DESCRIPTION) {
+        failures.names.push(
+          `native description ${JSON.stringify(rich?.description)}, expected "${PINNED_DESCRIPTION}"`,
+        )
+      }
+    }
+
+    // A host rule that sizes every span (higher specificity, !important) must
+    // not show the separators: each rendered one stays zero-size.
+    await page.addStyleTag({ content: HOST_SPAN_CSS })
+    await page.evaluate(() => document.body.classList.add('host'))
+    await settle(page)
+    const shown = await page.evaluate(pageVisibleSeparators)
+    if (shown.rendered === 0) failures.setup.push('host rule: no separator rendered to measure')
+    for (const box of shown.visible) failures.names.push(`host rule shows a separator: ${box}`)
+  } catch (e) {
+    failures.setup.push(`threw: ${e.message}`)
+  } finally {
+    await opened?.context.close()
+  }
+  if (opened?.errors.length) failures.setup.push(`page error: ${opened.errors[0]}`)
+  return { n: NAME_SPECIMENS.length, scenario: 'option-names', failures }
+}
+
 // ---- Report -----------------------------------------------------------------
 
 const cell = (problems) => (!problems ? '-' : problems.length ? 'FAIL' : 'PASS')
@@ -1259,6 +1473,7 @@ const columns = [
   ['Tab', (r) => cell(r.failures.tab)],
   ['filter menu', (r) => cell(r.failures.menu)],
   ['tooltip', (r) => cell(r.failures.tooltip)],
+  ['names', (r) => cell(r.failures.names)],
 ]
 
 function table(results) {
@@ -1301,6 +1516,7 @@ try {
   if (args.ns.includes(LOADING_N)) results.push(await runLoadingCase(browser, baseUrl))
   results.push(await runFilterMenuCase(browser, baseUrl, Math.min(...args.ns), tabKey))
   results.push(await runKeyboardTooltipCase(browser, baseUrl, Math.min(...args.ns)))
+  results.push(await runNamesCase(browser, baseUrl, args.browser))
 } finally {
   await browser?.close()
   server.close()

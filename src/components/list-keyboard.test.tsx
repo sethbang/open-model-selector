@@ -1099,11 +1099,27 @@ describe('windowed list (0.6.0)', () => {
     listbox.scrollTop = 0
     fireEvent.scroll(listbox)
     // A press in the list (a scrollbar drag) whose release never reaches it.
-    fireEvent.pointerDown(listbox)
+    fireEvent.mouseDown(listbox)
     await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
     // Keyboard focus on the active row's star scrolls its row into view.
     act(() => within(row('w3000')).getByRole('button', { name: ADD_STAR }).focus())
     expect(listbox.scrollTop).toBeGreaterThanOrEqual(2999 * 31 + 31 - 320)
+  }, 30_000)
+
+  it('focus from a tap, whose mousedown follows pointerup, does not scroll the list', async () => {
+    mockLayout()
+    await openSelector({ models: manyModels(3000) })
+    fireEvent.keyDown(getInput(), { key: 'End' })
+    const listbox = getListbox()
+    listbox.scrollTop = 0
+    fireEvent.scroll(listbox)
+    const star = within(row('w3000')).getByRole('button', { name: ADD_STAR })
+    // The touch order: pointerdown, pointerup, mousedown, focus.
+    fireEvent.pointerDown(star)
+    fireEvent.pointerUp(star)
+    fireEvent.mouseDown(star)
+    act(() => star.focus())
+    expect(listbox.scrollTop).toBe(0)
   }, 30_000)
 
   it('windows without ResizeObserver', async () => {

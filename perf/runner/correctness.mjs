@@ -40,7 +40,10 @@
 //    row must be out of view), then Tab: the active row's star, its row in view;
 //  - star-click: a row clipped at the bottom edge, the pointer on the visible
 //    top of its star, a mouse click: the model is favourited, the popover stays
-//    open and nothing is selected (focus from a click must not scroll the list).
+//    open and nothing is selected (focus from a click must not scroll the list);
+//  - star-tap: the same with a finger, at the bottom and the top edge, on a row
+//    that is already active (a tap focuses after pointerup). On Chromium also a
+//    tap that moves 1 px, on a row that is not active until that move.
 //
 // At n = 3000, open-while-loading (MIGRATION.md#open-on-value): mounted with
 // `models=[]` and `value` on row 2000, opened at once (only the system row is
@@ -335,13 +338,22 @@ async function optionNameProblems(page, value) {
 /**
  * A new page with `n` models mounted and the list open, the pointer at (0, 0)
  * so hover cannot activate a row. `beforeMount(page)` runs before the mount
- * (consumer styles); `props` go to the selector. Returns the page, its context (close it), the page errors
+ * (consumer styles); `props` go to the selector, `contextOptions` to the
+ * browser context. Returns the page, its context (close it), the page errors
  * seen so far and later, and the expected row order.
  */
-async function openList(browser, baseUrl, n, beforeMount = async () => {}, props = {}) {
+async function openList(
+  browser,
+  baseUrl,
+  n,
+  beforeMount = async () => {},
+  props = {},
+  contextOptions = {},
+) {
   const context = await browser.newContext({
     viewport: { width: 1280, height: 800 },
     reducedMotion: 'reduce',
+    ...contextOptions,
   })
   const page = await context.newPage()
   const errors = []
@@ -799,6 +811,107 @@ async function runTabCase(browser, baseUrl, scenario, tabKey) {
   }
   if (opened?.errors.length) failures.setup.push(`page error: ${opened.errors[0]}`)
   return { n: TAB_N, scenario, failures }
+}
+
+/** How much of the star shows at the list's edge. With 4 px, Chromium sends the tap outside the list. */
+const TAP_VISIBLE_PX = 10
+
+/**
+ * Puts a star across the listbox's `edge` with `TAP_VISIBLE_PX` showing: the
+ * active row's, or (`active` false) another's. Returns where to tap and whether
+ * the setup holds (it crosses the edge, the point hits it, the row's state).
+ */
+async function pageClipStar({ edge, active, px }) {
+  const list = document.querySelector('[role="listbox"][data-oms-list]')
+  const top = list.getBoundingClientRect().top + list.clientTop
+  const bottom = top + list.clientHeight
+  const option = [...list.querySelectorAll('[role="option"][data-oms-item]')].find(
+    (o) =>
+      o.querySelector('.oms-star-btn') &&
+      (o.getAttribute('aria-selected') === 'true') === active &&
+      o.getBoundingClientRect().top > top + 60,
+  )
+  const value = option.getAttribute('data-oms-value')
+  const star = () =>
+    list.querySelector(
+      `[role="option"][data-oms-value="${window.CSS.escape(value)}"] .oms-star-btn`,
+    )
+  // Repeated: the window measures rows as they mount, which can shift them.
+  for (let k = 0; k < 3; k++) {
+    const r = star().getBoundingClientRect()
+    list.scrollTop += edge === 'bottom' ? r.top + px - bottom : r.bottom - px - top
+    await new Promise((resolve) => setTimeout(resolve, 100))
+  }
+  const r = star().getBoundingClientRect()
+  const x = r.left + r.width / 2
+  const y = edge === 'bottom' ? r.top + px / 2 : r.bottom - px / 2
+  return {
+    value,
+    x,
+    y,
+    crosses:
+      edge === 'bottom' ? r.top < bottom && r.bottom > bottom : r.top < top && r.bottom > top,
+    hit: document.elementFromPoint(x, y)?.closest('.oms-star-btn') === star(),
+    active: star().closest('[role="option"]').getAttribute('aria-selected') === 'true',
+  }
+}
+
+/**
+ * star-tap: a tap on a clipped star stars the model; it neither selects it nor
+ * closes the popover. On touch the browser sends mousedown, and so focus, after
+ * pointerup, so a scroll on that focus would put the option under the click.
+ * The host keeps the favourites here, so the row stays where it is.
+ */
+async function runStarTapCase(browser, baseUrl, browserName) {
+  const failures = { setup: [], tab: [] }
+  const cases = ['bottom', 'top'].flatMap((edge) => [
+    { edge, active: true },
+    // CDP touch events: a tap whose finger moves makes the row active itself.
+    ...(browserName === 'chromium' ? [{ edge, active: false, move: 1 }] : []),
+  ])
+  for (const { edge, active, move } of cases) {
+    const step = `${edge} edge, ${move ? `${move} px move` : 'active row'}`
+    let opened
+    try {
+      opened = await openList(browser, baseUrl, TAB_N, undefined, {}, { hasTouch: true })
+      const { page } = opened
+      await page.focus('input[role="combobox"]')
+      for (let k = 0; k < 30; k++) await page.keyboard.press('ArrowDown')
+      await settle(page)
+      const spot = await page.evaluate(pageClipStar, { edge, active, px: TAP_VISIBLE_PX })
+      if (!spot.crosses || !spot.hit || spot.active !== active) {
+        failures.setup.push(
+          `${step}: crosses ${spot.crosses}, point on the star ${spot.hit}, active ${spot.active}`,
+        )
+      }
+      if (move) {
+        const cdp = await page.context().newCDPSession(page)
+        const touch = (type, touchPoints) =>
+          cdp.send('Input.dispatchTouchEvent', { type, touchPoints })
+        await touch('touchStart', [{ x: spot.x, y: spot.y }])
+        await touch('touchMove', [{ x: spot.x, y: spot.y + move }])
+        await touch('touchEnd', [])
+      } else await page.touchscreen.tap(spot.x, spot.y)
+      await settle(page)
+      const after = await page.evaluate(() => {
+        // The harness's callbacks record the last ids on #root.
+        const { lastChange = null, lastFavorite = null } = document.getElementById('root').dataset
+        const open = !!document.querySelector('[role="listbox"][data-oms-list]')
+        return { open, lastChange, lastFavorite }
+      })
+      if (!after.open) failures.tab.push(`${step}: the tap closed the popover`)
+      if (after.lastChange) failures.tab.push(`${step}: the tap selected ${after.lastChange}`)
+      if (after.lastFavorite !== spot.value) {
+        failures.tab.push(`${step}: starred ${after.lastFavorite}, expected ${spot.value}`)
+      }
+    } catch (e) {
+      failures.setup.push(`${step}: threw: ${e.message}`)
+    } finally {
+      await opened?.context.close()
+    }
+    if (opened?.errors.length) failures.setup.push(`${step}: page error: ${opened.errors[0]}`)
+  }
+  return { n: TAB_N, scenario: 'star-tap', failures }
 }
 
 // ---- Open while the models load (n = 3000) ---------------------------------------
@@ -1512,6 +1625,7 @@ try {
     ]) {
       results.push(await runTabCase(browser, baseUrl, scenario, tabKey))
     }
+    results.push(await runStarTapCase(browser, baseUrl, args.browser))
   }
   if (args.ns.includes(LOADING_N)) results.push(await runLoadingCase(browser, baseUrl))
   results.push(await runFilterMenuCase(browser, baseUrl, Math.min(...args.ns), tabKey))

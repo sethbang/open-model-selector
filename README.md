@@ -870,6 +870,7 @@ From 1.0.0, an app that upgrades within 1.x never has to change its code, CSS or
 
 - **Which provider or type a model id resolves to.** The contents of `PROVIDER_FAMILIES`, `MODEL_ID_TYPE_PATTERNS` and `TYPE_ALIASES` can change in any patch release, because a new model or provider needs a new row. If your app depends on one id resolving to one provider or type, pass your own `normalizer`.
 - **Every other `.oms-*` class.** A class that this README and MIGRATION.md do not list is internal. Style with the `data-oms-*` hooks and the `--oms-*` variables instead.
+- **How the highlighted row's details reach assistive technology.** Today the tooltip describes the highlighted option (`aria-describedby`) while it shows for the keyboard. That link, its timing and the wording of the description can change so that more screen readers read the details. The option's accessible name stays frozen.
 
 ### The type-growth rule
 
@@ -1007,8 +1008,8 @@ The component implements the [ARIA combobox pattern](https://www.w3.org/WAI/ARIA
 **Tooltips:**
 
 - Model detail tooltips use `role="tooltip"` with a unique `id`. A tooltip opened by hover is linked via `aria-describedby` on its trigger; one shown for the keyboard is linked from the highlighted option. Whether a screen reader reads that description depends on the reader; VoiceOver with Safari does not, either after the pause or on request
-- Tooltips open on pointer hover, and for the highlighted row after a short pause (500 ms) while you use the keyboard: an arrow key, `Home`, `End`, `Ctrl+N`/`J`/`P`/`K` or typing in search. Each of those hides the tooltip and restarts the pause, so it never flashes between keystrokes. One tooltip shows at a time
-- A tooltip closes when the highlight moves, the pointer moves or a wheel turns in the popover (the pointer takes over again), the pointer leaves the row, any ancestor scrolls, or the popover closes. One Escape closes the popover and the tooltip together
+- Tooltips open on pointer hover, and for the highlighted row after a short pause (500 ms) while you use the keyboard: an arrow key, `Home`, `End`, `Ctrl+N`/`J`/`P`/`K` or typing in search. Each of those hides the tooltip and restarts the pause, so none shows between keys less than 500 ms apart. After a navigation key the pause starts when the key is released, so a held arrow key shows none. One tooltip shows at a time
+- A tooltip closes when the highlight moves, the pointer moves or a wheel turns in the popover (the pointer takes over again), the pointer leaves the row, any ancestor scrolls, or the popover closes. One shown for the keyboard also closes when focus leaves the search input, for example with Tab to the sort button or a star. One Escape closes the popover and the tooltip together
 
 **Motion:**
 

@@ -1450,7 +1450,8 @@ In 0.6.x every row's star button was a Tab stop, and Tab from the search input o
 In 0.7.0 the list is one Tab stop:
 
 - Only the star of the highlighted row (the active option, which `aria-activedescendant` names) has `tabindex="0"`. Every other star has `tabindex="-1"`.
-- Tab from the toolbar focuses that star, and the list scrolls its row fully into view, also in a long list. The scroll comes with keyboard focus (Tab or Shift+Tab) only: a mouse click on a star never scrolls the list. Shift+Tab out of the list and Tab back in returns to the same star.
+- Tab from the toolbar focuses that star, and the list scrolls its row fully into view, also in a long list. The scroll comes with keyboard focus (Tab or Shift+Tab) only: the focus a click or a tap puts on a star does not scroll the list. Starring a model can still scroll it: when the selector keeps its own favourites (no `onToggleFavorite`), the row moves between All Models and Favorites, focus follows its star, and the list scrolls to the row's new place. Chromium and Firefox did this in 0.6.x too.
+- A click on a star puts focus on the star in WebKit as well. In 0.6.x a star click in WebKit left focus off the star, so the list did not follow the moved row there. Shift+Tab out of the list and Tab back in returns to the same star.
 - When `Use System Default` is highlighted, no star is a Tab stop, so Tab skips the list.
 - Hovering a row highlights it, as in 0.6.x, so after a hover Tab goes to the star of the row under the pointer.
 - After a mouse-wheel scroll with no hover, the highlight stays where it was, so Tab scrolls the list back to the highlighted row.
@@ -1459,7 +1460,7 @@ A navigation key pressed on a focused star (`↑`, `↓`, `Home`, `End`, `Alt` o
 
 ### Am I affected?
 
-You are affected when tests or automation press Tab to reach a star, tab from one star to the next, or expect focus to stay on a star after an arrow key. Run this in your project. Add your browser test folders, such as `e2e`, after `src`:
+You are affected when tests or automation press Tab to reach a star, tab from one star to the next, expect focus to stay on a star after an arrow key, or check focus or scroll position after a star click in WebKit. Run this in your project. Add your browser test folders, such as `e2e`, after `src`:
 
 ```sh
 grep -rnE "\.tab\(|Tab['\"}]|oms-star-btn|to favorites|from favorites" src
@@ -1500,6 +1501,7 @@ Check each match that moves focus onto a star, between stars, or away from a sta
 
 2. Replace a Tab from one star to the next with `↓` and Tab: `↓` returns focus to the search input and highlights the next row, and Tab past the toolbar reaches that row's star.
 3. Where a test expects focus to stay on a star after an arrow key, `Home`, `End` or `Ctrl+N`/`J`/`P`/`K`, expect focus on the search input instead, and read the highlighted row from its `aria-activedescendant`.
+4. Where a WebKit test clicks a star, expect focus on the star. Where the selector keeps its own favourites, expect the list to scroll to the row's new place.
 
 <a id="filter-menu"></a>
 
@@ -1539,10 +1541,11 @@ Check each match that presses a key or expects focus on the chip or on an item.
 
 ### What changed
 
-- After a navigation key (`↑`, `↓`, `Home`, `End`, `Ctrl+N`/`J`/`P`/`K`, in the search input or on a focused star) or a change to the search, the highlighted row's tooltip shows once nothing moves for 500 ms. In 0.6.x tooltips opened on pointer hover only.
-- Each such key or search change hides the tooltip at once, except on the row the pointer rests on, and restarts the 500 ms. That row's tooltip stays for the usual hover hide delay. Typing or fast arrowing therefore never shows one between keystrokes. Opening the popover, with or without a `value`, shows none until a key.
+- After a navigation key (`↑`, `↓`, `Home`, `End`, `Ctrl+N`/`J`/`P`/`K`, in the search input or on a focused star) or a change to the search, the highlighted row's tooltip shows once nothing moves for 500 ms. After a navigation key the 500 ms start when the key is released, so a held key shows none, also when its first repeat comes late. If no release reaches the page, as with some input tools, the tooltip shows 2.5 s after the key. In 0.6.x tooltips opened on pointer hover only.
+- Each such key or search change hides the tooltip at once, except on the row the pointer rests on, and restarts the 500 ms. That row's tooltip stays for the usual hover hide delay. Typing or arrowing with less than 500 ms between keys therefore never shows one between keystrokes. A held character key or Backspace in the search still shows one when its first repeat comes later than 500 ms, until that repeat. Opening the popover, with or without a `value`, shows none until a key.
 - While the tooltip shows for the keyboard, the highlighted option (the element the search input's `aria-activedescendant` names) has `aria-describedby` naming the tooltip's `id`. The tooltip keeps `role="tooltip"`, so the option's accessible description is the tooltip's text without its title: its prices, limits and description, each part separated ([#option-names](#option-names)). Whether a screen reader announces a description that appears after the pause depends on the reader; VoiceOver with Safari does not, either after the pause or with VO+Shift+H. A tooltip opened by hover is linked from its trigger only, as in 0.6.x.
 - A pointer move or a wheel anywhere in the popover hands the list back to the pointer: the keyboard tooltip hides, and hover works as in 0.6.x, after 200 ms. A hover tooltip the pointer still rests on stays. A hover tooltip that a key hid does not come back until the pointer enters a row again.
+- The keyboard tooltip also hides, and a pending one is cancelled, when focus leaves the search input: Tab to the sort button, the filter chip or a star, for example. A sort or a type filter from there shows none. An arrow key on a focused star returns focus to the input, so the tooltip shows again after the pause.
 - One tooltip shows at a time. A tooltip shown for the keyboard hides a hover tooltip on another row, and no hover tooltip opens while it shows until the pointer moves; after the move, a row's tooltip opens when the pointer next enters it.
 - One Escape closes the popover and the tooltip together. The list scrolling for any other reason than the key itself hides the tooltip, as it hides a hover tooltip.
 
@@ -1558,8 +1561,8 @@ Check each match in a test that also opens the selector and presses a key or typ
 
 ### What to do
 
-1. Where a test expects no tooltip after keys or typing, check before 500 ms pass after the last one, or expect exactly one tooltip, for the highlighted row.
-2. Where a test reads `aria-describedby` on an option, expect it on the highlighted option while its tooltip shows after a key, and on no option otherwise.
+1. Where a test expects no tooltip after keys or typing, check before 500 ms pass after the last one, or expect exactly one tooltip, for the highlighted row. Send `keyup` after `keydown`, as `userEvent.keyboard` does: after `fireEvent.keyDown` alone the tooltip shows after 2.5 s.
+2. Where a test reads `aria-describedby` on an option, expect it on the highlighted option while its tooltip shows after a key, and on no option otherwise. Read it while focus is on the search input.
 3. Where a test hovers a row after pressing keys, send a pointer move first, as a real pointer does. `userEvent.hover` does; `fireEvent.pointerEnter` or `fireEvent.mouseEnter` alone does not, and the keyboard's tooltip then stays while the hover one does not open.
 4. Where a test counts tooltips after hovering one row and then pressing keys, expect one: the highlighted row's.
 
@@ -1594,15 +1597,15 @@ You are affected when a custom normalizer or a hand-built model puts a `Map`, `S
 - The type badge reads in its displayed case in Chromium's accessibility tree, for example `Flux Pro, IMAGE, bfl, $0.04`; other browsers were not checked natively. jsdom reads `image`.
 - jsdom computes the same names, with a space after each comma. In 0.6.x jsdom ran the details together, for example `Rich Model, current, anthropic200kVisionCode`.
 - `Use System Default` reads `Use System Default, current` when it is the current value, in browsers and jsdom alike.
-- The keyboard tooltip's text, which is the highlighted option's accessible description, separates each pill, badge, label and value pair and section the same way, and leaves out the model name. Chromium computes `Vision, Code, 200k Context, anthropic, Input: $2.50 / 1M, Output: $10.00 / 1M`. jsdom loads no stylesheet, so there the description ends with a comma.
-- Each comma is a `<span class="oms-sep">` inside the part it follows, drawn at zero size, so sighted users see no change. A part's `textContent` therefore ends with the comma: `.oms-item-name-text` holds `Rich Model,`, and `.oms-badge-type` holds `image,`.
+- The keyboard tooltip's text, which is the highlighted option's accessible description, separates each pill, badge, label and value pair and section the same way, and leaves out the model name. The tooltip's title, which shows the model name, is now `aria-hidden`, so `getByRole('heading')` no longer finds it. Chromium computes `Vision, Code, 200k Context, anthropic, Input: $2.50 / 1M, Output: $10.00 / 1M`. jsdom loads no stylesheet, so there the description ends with a comma.
+- Each comma is an element inside the part it follows, drawn at zero size, so sighted users see no change. A part's `textContent` therefore ends with the comma: the name part holds `Rich Model,`, and the type badge holds `image,`. The classes on these parts (`.oms-item-name-text`, `.oms-badge-type`, `.oms-sep`) are internal and can change in any release: do not select by them.
 
 ### Am I affected?
 
-You are affected when a test or automation matches an option's whole accessible name, whole text or accessible description, reads the text of a part of a row or tooltip (`textContent`, or Playwright's `toHaveText` and `getByText(name, { exact: true })` on the name element), or snapshots the open list or its accessibility tree. Run this in your project. Add your browser test folders, such as `e2e`, after `src`:
+You are affected when a test or automation matches an option's whole accessible name, whole text or accessible description, reads the text of a part of a row or tooltip (`textContent`, or Playwright's `toHaveText` and `getByText(name, { exact: true })` on the name element), finds the tooltip's title by its heading role, or snapshots the open list or its accessibility tree. Run this in your project. Add your browser test folders, such as `e2e`, after `src`:
 
 ```sh
-grep -rnE "ByRole\(['\"]option['\"]|AccessibleName|AccessibleDescription|ariaSnapshot|toHaveText|exact: true|oms-item-name-text|oms-badge-type" src
+grep -rnE "ByRole\(['\"]option['\"]|AccessibleName|AccessibleDescription|ariaSnapshot|toHaveText|exact: true|ByRole\(['\"]heading['\"]|oms-item-name-text|oms-badge-type" src
 ```
 
 Check each match that compares a whole name, description or text. If you find none, you are not affected.
@@ -1610,16 +1613,24 @@ Check each match that compares a whole name, description or text. If you find no
 ### What to do
 
 1. Match an option by the start of its name, the model name, instead of the whole name.
-2. Read a part's own text from its first text node, not from `textContent`.
-3. Re-record snapshots of the open list and of its accessibility tree.
+2. Identify an option by its model id, in `data-oms-value`, and read the model's name from your own model data instead of the row's text.
+3. Find the tooltip's title by its text inside `getByRole('tooltip')`, not by its heading role.
+4. Re-record snapshots of the open list and of its accessibility tree.
 
 <!-- snippet: option-names-match -->
 
 ```tsx
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
+import type { AnyModel } from 'open-model-selector'
 
+/** The option whose name starts with the model name. */
 export const richOption = (): HTMLElement => screen.getByRole('option', { name: /^Rich Model\b/ })
 
-export const modelName = (option: HTMLElement): string | null | undefined =>
-  option.querySelector('.oms-item-name-text')?.firstChild?.textContent
+/** The model an option shows. */
+export const modelOf = (option: HTMLElement, models: AnyModel[]): AnyModel | undefined =>
+  models.find((model) => model.id === option.getAttribute('data-oms-value'))
+
+/** The title of the tooltip that shows. */
+export const tooltipTitle = (name: string): HTMLElement =>
+  within(screen.getByRole('tooltip')).getByText(name)
 ```

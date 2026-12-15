@@ -1260,6 +1260,7 @@ async function runKeyboardTooltipCase(browser, baseUrl, n) {
             })
           })
           observer.observe(list, { subtree: true, attributeFilter: ['aria-selected'] })
+          setTimeout(() => resolve({ count: 0, tips: 0 }), 2000) // the key moved nothing
         }),
     )
     await settleStep(page)

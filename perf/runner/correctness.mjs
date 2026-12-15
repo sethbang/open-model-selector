@@ -40,7 +40,10 @@
 //    row must be out of view), then Tab: the active row's star, its row in view;
 //  - star-click: a row clipped at the bottom edge, the pointer on the visible
 //    top of its star, a mouse click: the model is favourited, the popover stays
-//    open and nothing is selected (focus from a click must not scroll the list).
+//    open and nothing is selected (focus from a click must not scroll the list);
+//  - star-tap: the same with a finger, at the bottom and the top edge, on a row
+//    that is already active (a tap focuses after pointerup). On Chromium also a
+//    tap that moves 1 px, on a row that is not active until that move.
 //
 // At n = 3000, open-while-loading (MIGRATION.md#open-on-value): mounted with
 // `models=[]` and `value` on row 2000, opened at once (only the system row is
@@ -61,6 +64,13 @@
 // runKeyboardTooltipCase. The active row shows its tooltip 500 ms after the last
 // key, beside it and named by its option's aria-describedby; never between keys,
 // one at a time with hover, past the fold, not after a wheel; Escape closes all.
+//
+// tooltip-focus, at the smallest n: see runTooltipFocusCase. The keyboard tooltip
+// hides when focus leaves the search input (Tab, a sort, a type filter), and an
+// arrow key on a focused star shows it again after the pause.
+//
+// held-key, at the smallest n: see runHeldKeyCase. Holding ArrowDown shows no
+// tooltip, however late the first repeat comes; one shows after the release.
 //
 // option-names, once (MIGRATION.md#option-names): see runNamesCase. Hand-written
 // specimens; every part of each label and of the keyboard tooltip is separated,
@@ -335,13 +345,22 @@ async function optionNameProblems(page, value) {
 /**
  * A new page with `n` models mounted and the list open, the pointer at (0, 0)
  * so hover cannot activate a row. `beforeMount(page)` runs before the mount
- * (consumer styles); `props` go to the selector. Returns the page, its context (close it), the page errors
+ * (consumer styles); `props` go to the selector, `contextOptions` to the
+ * browser context. Returns the page, its context (close it), the page errors
  * seen so far and later, and the expected row order.
  */
-async function openList(browser, baseUrl, n, beforeMount = async () => {}, props = {}) {
+async function openList(
+  browser,
+  baseUrl,
+  n,
+  beforeMount = async () => {},
+  props = {},
+  contextOptions = {},
+) {
   const context = await browser.newContext({
     viewport: { width: 1280, height: 800 },
     reducedMotion: 'reduce',
+    ...contextOptions,
   })
   const page = await context.newPage()
   const errors = []
@@ -801,6 +820,107 @@ async function runTabCase(browser, baseUrl, scenario, tabKey) {
   return { n: TAB_N, scenario, failures }
 }
 
+/** How much of the star shows at the list's edge. With 4 px, Chromium sends the tap outside the list. */
+const TAP_VISIBLE_PX = 10
+
+/**
+ * Puts a star across the listbox's `edge` with `TAP_VISIBLE_PX` showing: the
+ * active row's, or (`active` false) another's. Returns where to tap and whether
+ * the setup holds (it crosses the edge, the point hits it, the row's state).
+ */
+async function pageClipStar({ edge, active, px }) {
+  const list = document.querySelector('[role="listbox"][data-oms-list]')
+  const top = list.getBoundingClientRect().top + list.clientTop
+  const bottom = top + list.clientHeight
+  const option = [...list.querySelectorAll('[role="option"][data-oms-item]')].find(
+    (o) =>
+      o.querySelector('.oms-star-btn') &&
+      (o.getAttribute('aria-selected') === 'true') === active &&
+      o.getBoundingClientRect().top > top + 60,
+  )
+  const value = option.getAttribute('data-oms-value')
+  const star = () =>
+    list.querySelector(
+      `[role="option"][data-oms-value="${window.CSS.escape(value)}"] .oms-star-btn`,
+    )
+  // Repeated: the window measures rows as they mount, which can shift them.
+  for (let k = 0; k < 3; k++) {
+    const r = star().getBoundingClientRect()
+    list.scrollTop += edge === 'bottom' ? r.top + px - bottom : r.bottom - px - top
+    await new Promise((resolve) => setTimeout(resolve, 100))
+  }
+  const r = star().getBoundingClientRect()
+  const x = r.left + r.width / 2
+  const y = edge === 'bottom' ? r.top + px / 2 : r.bottom - px / 2
+  return {
+    value,
+    x,
+    y,
+    crosses:
+      edge === 'bottom' ? r.top < bottom && r.bottom > bottom : r.top < top && r.bottom > top,
+    hit: document.elementFromPoint(x, y)?.closest('.oms-star-btn') === star(),
+    active: star().closest('[role="option"]').getAttribute('aria-selected') === 'true',
+  }
+}
+
+/**
+ * star-tap: a tap on a clipped star stars the model; it neither selects it nor
+ * closes the popover. On touch the browser sends mousedown, and so focus, after
+ * pointerup, so a scroll on that focus would put the option under the click.
+ * The host keeps the favourites here, so the row stays where it is.
+ */
+async function runStarTapCase(browser, baseUrl, browserName) {
+  const failures = { setup: [], tab: [] }
+  const cases = ['bottom', 'top'].flatMap((edge) => [
+    { edge, active: true },
+    // CDP touch events: a tap whose finger moves makes the row active itself.
+    ...(browserName === 'chromium' ? [{ edge, active: false, move: 1 }] : []),
+  ])
+  for (const { edge, active, move } of cases) {
+    const step = `${edge} edge, ${move ? `${move} px move` : 'active row'}`
+    let opened
+    try {
+      opened = await openList(browser, baseUrl, TAB_N, undefined, {}, { hasTouch: true })
+      const { page } = opened
+      await page.focus('input[role="combobox"]')
+      for (let k = 0; k < 30; k++) await page.keyboard.press('ArrowDown')
+      await settle(page)
+      const spot = await page.evaluate(pageClipStar, { edge, active, px: TAP_VISIBLE_PX })
+      if (!spot.crosses || !spot.hit || spot.active !== active) {
+        failures.setup.push(
+          `${step}: crosses ${spot.crosses}, point on the star ${spot.hit}, active ${spot.active}`,
+        )
+      }
+      if (move) {
+        const cdp = await page.context().newCDPSession(page)
+        const touch = (type, touchPoints) =>
+          cdp.send('Input.dispatchTouchEvent', { type, touchPoints })
+        await touch('touchStart', [{ x: spot.x, y: spot.y }])
+        await touch('touchMove', [{ x: spot.x, y: spot.y + move }])
+        await touch('touchEnd', [])
+      } else await page.touchscreen.tap(spot.x, spot.y)
+      await settle(page)
+      const after = await page.evaluate(() => {
+        // The harness's callbacks record the last ids on #root.
+        const { lastChange = null, lastFavorite = null } = document.getElementById('root').dataset
+        const open = !!document.querySelector('[role="listbox"][data-oms-list]')
+        return { open, lastChange, lastFavorite }
+      })
+      if (!after.open) failures.tab.push(`${step}: the tap closed the popover`)
+      if (after.lastChange) failures.tab.push(`${step}: the tap selected ${after.lastChange}`)
+      if (after.lastFavorite !== spot.value) {
+        failures.tab.push(`${step}: starred ${after.lastFavorite}, expected ${spot.value}`)
+      }
+    } catch (e) {
+      failures.setup.push(`${step}: threw: ${e.message}`)
+    } finally {
+      await opened?.context.close()
+    }
+    if (opened?.errors.length) failures.setup.push(`${step}: page error: ${opened.errors[0]}`)
+  }
+  return { n: TAB_N, scenario: 'star-tap', failures }
+}
+
 // ---- Open while the models load (n = 3000) ---------------------------------------
 
 const LOADING_N = 3000
@@ -1125,6 +1245,29 @@ async function runKeyboardTooltipCase(browser, baseUrl, n) {
     }
     await wait(TOOLTIP_WAIT_MS)
     one(await state(), `typing "${typed}", after the pause`)
+    // With every match mounted (100 or fewer), the next key's rows and the
+    // tooltip's removal reach the DOM together, so no frame shows the new
+    // highlight with the old tooltip.
+    const late = page.evaluate(
+      () =>
+        new Promise((resolve) => {
+          const list = document.querySelector('[role="listbox"][data-oms-list]')
+          const observer = new MutationObserver(() => {
+            observer.disconnect()
+            resolve({
+              count: Number(list.getAttribute('data-oms-count')),
+              tips: document.querySelectorAll('[role="tooltip"].oms-hover-content').length,
+            })
+          })
+          observer.observe(list, { subtree: true, attributeFilter: ['aria-selected'] })
+          setTimeout(() => resolve({ count: 0, tips: 0 }), 2000) // the key moved nothing
+        }),
+    )
+    await settleStep(page)
+    await page.keyboard.press('ArrowDown')
+    const { count, tips } = await late
+    if (!(count > 1 && count <= 100)) failures.setup.push(`typing "${typed}": ${count} matches`)
+    if (tips) fail('ArrowDown with every match mounted', 'the old tooltip outlives the new rows')
     // Clearing the search makes the system row (no tooltip) active.
     await page.fill('input[role="combobox"]', '')
     await page.keyboard.press('ArrowDown')
@@ -1293,6 +1436,130 @@ async function runKeyboardTooltipCase(browser, baseUrl, n) {
   }
   if (opened?.errors.length) failures.setup.push(`page error: ${opened.errors[0]}`)
   return { n, scenario: 'keyboard-tooltip', failures }
+}
+
+/**
+ * tooltip-focus: with the keyboard tooltip shown, Tab to the sort button hides
+ * it, and Space there (the list re-sorts) shows none, also after the pause. With
+ * it shown again, a type filter that removes the active row shows none for the
+ * new first row (no system row, so that row is a model). Then ArrowDown on a
+ * focused star returns focus to the input and shows one after the pause.
+ */
+async function runTooltipFocusCase(browser, baseUrl, n, tabKey) {
+  const failures = { setup: [], tooltip: [] }
+  let opened
+  try {
+    opened = await openList(browser, baseUrl, n, undefined, { showSystemDefault: false })
+    const { page } = opened
+    const state = () => page.evaluate(pageTooltipState)
+    const none = async (step) => {
+      const s = await state()
+      if (s.count !== 0) {
+        failures.tooltip.push(`${step}: ${s.count} tooltip(s) ("${s.title}"), expected none`)
+      }
+      if (s.describedBy) failures.tooltip.push(`${step}: the active option is still described`)
+      return s
+    }
+    const one = async (step, problems) => {
+      const s = await state()
+      if (s.count !== 1 || s.title !== s.activeName || !s.beside || s.describedBy !== s.tipId) {
+        problems.push(`${step}: ${s.count} tooltips ("${s.title}"), active "${s.activeName}"`)
+      }
+      return s
+    }
+    /** Highlights the fourth row from the search input and waits for its tooltip. */
+    const highlight = async (step) => {
+      await page.focus('input[role="combobox"]')
+      await page.keyboard.press('Home')
+      for (let k = 0; k < 3; k++) await page.keyboard.press('ArrowDown')
+      await page.waitForTimeout(TOOLTIP_WAIT_MS)
+      return one(step, failures.setup)
+    }
+
+    await highlight('ArrowDown x3')
+    await page.keyboard.press(tabKey)
+    await settle(page)
+    const onSort = await page.evaluate(() => !!document.activeElement?.closest('.oms-sort-btn'))
+    if (!onSort) failures.setup.push(`${tabKey}: focus is not on the sort button`)
+    await none(tabKey)
+    await page.keyboard.press('Space')
+    await page.waitForTimeout(TOOLTIP_WAIT_MS)
+    await none('Space on the sort button')
+
+    // Filter by a type the active row does not have.
+    const before = (await highlight('after the sort')).active
+    await page.focus('.oms-typefilter-btn')
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('End')
+    await page.keyboard.press('Enter')
+    await page.waitForTimeout(TOOLTIP_WAIT_MS)
+    const after = (await none('a filter that removes the active row')).active
+    if (!after || after === before) failures.setup.push(`filter: the active row stayed ${after}`)
+
+    // From a star: focus returns to the input, so the tooltip shows again.
+    await highlight('after the filter')
+    const star = await tabIntoList(page, tabKey)
+    if (!star.star) failures.setup.push(`${tabKey}: focus is not on a star`)
+    await none(`${tabKey} to the star`)
+    await page.keyboard.press('ArrowDown')
+    await page.waitForTimeout(TOOLTIP_WAIT_MS)
+    await one('ArrowDown on the star, after the pause', failures.tooltip)
+  } catch (e) {
+    failures.setup.push(`threw: ${e.message}`)
+  } finally {
+    await opened?.context.close()
+  }
+  if (opened?.errors.length) failures.setup.push(`page error: ${opened.errors[0]}`)
+  return { n, scenario: 'tooltip-focus', failures }
+}
+
+/** Delay until the first repeat: longer than the tooltip's own 500 ms pause. */
+const FIRST_REPEAT_MS = 700
+
+/**
+ * held-key: ArrowDown held with a first repeat after 700 ms, then 20 repeats.
+ * A MutationObserver sees every tooltip, however short: none while the key is
+ * down, then one for the active row after the release.
+ */
+async function runHeldKeyCase(browser, baseUrl, n) {
+  const failures = { setup: [], tooltip: [] }
+  let opened
+  try {
+    opened = await openList(browser, baseUrl, n)
+    const { page } = opened
+    await page.focus('input[role="combobox"]')
+    await page.evaluate(() => {
+      window.__tips = 0
+      window.__repeats = 0
+      document.addEventListener('keydown', (e) => (window.__repeats += +e.repeat), true)
+      new MutationObserver((records) => {
+        for (const r of records) {
+          for (const node of r.addedNodes) window.__tips += +!!node.matches?.('[role="tooltip"]')
+        }
+      }).observe(document.body, { childList: true, subtree: true })
+    })
+    await page.keyboard.down('ArrowDown')
+    await page.waitForTimeout(FIRST_REPEAT_MS)
+    for (let k = 0; k < 20; k++) {
+      await page.keyboard.down('ArrowDown')
+      await page.waitForTimeout(33)
+    }
+    const held = await page.evaluate(() => [window.__tips, window.__repeats])
+    await page.keyboard.up('ArrowDown')
+    if (held[1] !== 20) failures.setup.push(`${held[1]} key repeats, expected 20`)
+    if (held[0] !== 0) failures.tooltip.push(`${held[0]} tooltip(s) shown while the key was down`)
+    await page.waitForTimeout(TOOLTIP_WAIT_MS)
+    const s = await page.evaluate(pageTooltipState)
+    if (s.count !== 1 || s.title !== s.activeName || !s.beside) {
+      failures.tooltip.push(`release: ${s.count} tooltips ("${s.title}"), active "${s.activeName}"`)
+    }
+  } catch (e) {
+    failures.setup.push(`threw: ${e.message}`)
+  } finally {
+    await opened?.context.close()
+  }
+  if (opened?.errors.length) failures.setup.push(`page error: ${opened.errors[0]}`)
+  return { n, scenario: 'held-key', failures }
 }
 
 // ---- Option names (MIGRATION.md#option-names) ------------------------------------
@@ -1512,10 +1779,13 @@ try {
     ]) {
       results.push(await runTabCase(browser, baseUrl, scenario, tabKey))
     }
+    results.push(await runStarTapCase(browser, baseUrl, args.browser))
   }
   if (args.ns.includes(LOADING_N)) results.push(await runLoadingCase(browser, baseUrl))
   results.push(await runFilterMenuCase(browser, baseUrl, Math.min(...args.ns), tabKey))
   results.push(await runKeyboardTooltipCase(browser, baseUrl, Math.min(...args.ns)))
+  results.push(await runTooltipFocusCase(browser, baseUrl, Math.min(...args.ns), tabKey))
+  results.push(await runHeldKeyCase(browser, baseUrl, Math.min(...args.ns)))
   results.push(await runNamesCase(browser, baseUrl, args.browser))
 } finally {
   await browser?.close()

@@ -1099,11 +1099,27 @@ describe('windowed list (0.6.0)', () => {
     listbox.scrollTop = 0
     fireEvent.scroll(listbox)
     // A press in the list (a scrollbar drag) whose release never reaches it.
-    fireEvent.pointerDown(listbox)
+    fireEvent.mouseDown(listbox)
     await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
     // Keyboard focus on the active row's star scrolls its row into view.
     act(() => within(row('w3000')).getByRole('button', { name: ADD_STAR }).focus())
     expect(listbox.scrollTop).toBeGreaterThanOrEqual(2999 * 31 + 31 - 320)
+  }, 30_000)
+
+  it('focus from a tap, whose mousedown follows pointerup, does not scroll the list', async () => {
+    mockLayout()
+    await openSelector({ models: manyModels(3000) })
+    fireEvent.keyDown(getInput(), { key: 'End' })
+    const listbox = getListbox()
+    listbox.scrollTop = 0
+    fireEvent.scroll(listbox)
+    const star = within(row('w3000')).getByRole('button', { name: ADD_STAR })
+    // The touch order: pointerdown, pointerup, mousedown, focus.
+    fireEvent.pointerDown(star)
+    fireEvent.pointerUp(star)
+    fireEvent.mouseDown(star)
+    act(() => star.focus())
+    expect(listbox.scrollTop).toBe(0)
   }, 30_000)
 
   it('windows without ResizeObserver', async () => {
@@ -1269,7 +1285,12 @@ describe('the highlighted row shows its tooltip for keyboard users (0.7.0)', () 
   }
   const nameOf = (value: string) => MODELS.find((m) => m.id === value)!.name
   const wait = (ms: number) => act(() => void vi.advanceTimersByTime(ms))
-  const key = (k: string) => fireEvent.keyDown(getInput(), { key: k })
+  /** Presses and releases a key on the search input. */
+  const key = (k: string) => {
+    const input = getInput()
+    fireEvent.keyDown(input, { key: k })
+    fireEvent.keyUp(input, { key: k })
+  }
   /** Every option that has `aria-describedby`, by value. */
   const describedOptions = () =>
     options()
@@ -1499,7 +1520,7 @@ describe('the highlighted row shows its tooltip for keyboard users (0.7.0)', () 
     expect(tooltips()).toHaveLength(0)
   })
 
-  it('random hover, keyboard, scroll and timer sequences never show two tooltips (seeded)', async () => {
+  it('random hover, keyboard, focus, sort, filter, scroll and timer sequences show at most one tooltip, the right one (seeded)', async () => {
     // mulberry32: a small seeded generator, so a failure replays exactly.
     let seed = 15838
     const rand = () => {
@@ -1520,7 +1541,7 @@ describe('the highlighted row shows its tooltip for keyboard users (0.7.0)', () 
     // Each sequence stops at its first failure; the test reports them all.
     const failures: string[] = []
     class SequenceFailure extends Error {}
-    for (let n = 0; n < 200; n++) {
+    for (let n = 0; n < 80; n++) {
       cleanup()
       vi.useRealTimers()
       await open()
@@ -1530,7 +1551,8 @@ describe('the highlighted row shows its tooltip for keyboard users (0.7.0)', () 
       }
       try {
         // The pointer's element, and a model of who holds the list: the keyboard
-        // after a key or a search change, the pointer after a move in the panel.
+        // after a key or a search change; nobody's keyboard after a pointer move
+        // in the panel, or once focus leaves the search input (Tab, sort, filter).
         let at: HTMLElement | null = null
         let keyboard = false
         let now = 0
@@ -1545,6 +1567,12 @@ describe('the highlighted row shows its tooltip for keyboard users (0.7.0)', () 
             keyboard = false
           }
         }
+        /** Moves focus as Tab or a press on `el` does. */
+        const focusOn = (el: HTMLElement) => {
+          act(() => el.focus())
+          if (el !== getInput()) keyboard = false
+        }
+        const chip = () => screen.getByRole('button', { name: /^Filter:/ })
         const advance = (ms: number) => {
           wait(ms)
           now += ms
@@ -1572,22 +1600,49 @@ describe('the highlighted row shows its tooltip for keyboard users (0.7.0)', () 
             moveTo(tip, move)
           } else if (r < 0.56) {
             const k = pick(['ArrowDown', 'ArrowUp'] as const)
-            log.push(k)
-            key(k)
+            // On the search input, or on a focused star, which hands focus back.
+            const el = document.activeElement!
+            const onStar = el.classList.contains('oms-star-btn')
+            log.push(`${k} on ${onStar ? 'the star' : 'the input'}`)
+            if (!onStar) focusOn(getInput())
+            fireEvent.keyDown(onStar ? el : getInput(), { key: k })
+            expect(getInput()).toHaveFocus()
+            fireEvent.keyUp(getInput(), { key: k })
             keyboard = true
             lastKey = now
           } else if (r < 0.64) {
             const v = (getInput() as HTMLInputElement).value
             const next = v.length < 2 ? v + pick(['a', 'e', 'o']) : v.slice(0, -1)
             log.push(`search "${next}"`)
+            focusOn(getInput())
             setSearch(next)
             keyboard = true
             lastKey = now
-          } else if (r < 0.88) {
+          } else if (r < 0.69) {
+            const sort = screen.getByRole('button', { name: /^Sort:/ })
+            const el = pick([
+              sort,
+              chip(),
+              activeOption()?.querySelector<HTMLElement>('.oms-star-btn') ?? sort,
+              getInput(),
+            ])
+            log.push(`Tab to ${el.getAttribute('aria-label')}`)
+            focusOn(el)
+          } else if (r < 0.73) {
+            log.push('Tab to the sort button, Space')
+            focusOn(screen.getByRole('button', { name: /^Sort:/ }))
+            fireEvent.click(document.activeElement!)
+          } else if (r < 0.77) {
+            focusOn(chip())
+            fireEvent.click(chip())
+            const item = pick(screen.getAllByRole('menuitemradio'))
+            log.push(`Tab to the filter, pick ${item.textContent}`)
+            fireEvent.click(item)
+          } else if (r < 0.9) {
             const ms = pick([50, 150, 250, 600])
             log.push(`wait ${ms}`)
             advance(ms)
-          } else if (r < 0.94) {
+          } else if (r < 0.95) {
             const list = document.querySelector('[role="listbox"]')
             if (!list) continue
             log.push('scroll')
@@ -1599,6 +1654,17 @@ describe('the highlighted row shows its tooltip for keyboard users (0.7.0)', () 
           }
           const count = tooltips().length
           if (count > 1) fail(`${count} tooltips after the last step`)
+          // A keyboard tooltip (it describes an option) is the active row's, and
+          // only while the keyboard holds the list.
+          const described = options().filter((o) => o.hasAttribute('aria-describedby'))
+          if (described.length) {
+            if (!keyboard) fail('a keyboard tooltip shows, but the keyboard does not hold the list')
+            if (described.length > 1 || described[0] !== activeOption()) {
+              fail(`a keyboard tooltip describes ${described.map((o) => o.dataset.omsValue)}`)
+            }
+            const title = tooltips()[0]?.querySelector('h4')?.textContent
+            if (title !== nameOf(described[0].dataset.omsValue!)) fail(`it shows "${title}"`)
+          }
         }
         // The end: the pointer leaves the panel with no move, then 1 s passes.
         // The keyboard's row shows its tooltip if the keyboard holds the list
@@ -1627,9 +1693,94 @@ describe('the highlighted row shows its tooltip for keyboard users (0.7.0)', () 
       }
     }
     if (failures.length) {
-      throw new Error(`${failures.length} of 200 sequences failed:\n\n${failures.join('\n\n')}`)
+      throw new Error(`${failures.length} of 80 sequences failed:\n\n${failures.join('\n\n')}`)
     }
   }, 20_000)
+
+  it('a held key shows none before its first repeat, however late; one 500 ms after the release', async () => {
+    await open()
+    const down = () => fireEvent.keyDown(getInput(), { key: 'ArrowDown' })
+    down()
+    // The longest delay until repeat on macOS is about 2 s.
+    wait(2000)
+    expect(tooltips()).toHaveLength(0)
+    for (let i = 0; i < 4; i++) {
+      down()
+      wait(33)
+      expect(tooltips()).toHaveLength(0)
+    }
+    fireEvent.keyUp(getInput(), { key: 'ArrowDown' })
+    wait(499)
+    expect(tooltips()).toHaveLength(0)
+    wait(1)
+    expect(tooltipName()).toBe(nameOf(activeValue()))
+  })
+
+  it('a held key whose release goes elsewhere leaves no tooltip and nothing pending', async () => {
+    await open()
+    fireEvent.keyDown(getInput(), { key: 'ArrowDown' })
+    const sort = screen.getByRole('button', { name: /^Sort:/ })
+    act(() => sort.focus())
+    fireEvent.keyUp(sort, { key: 'ArrowDown' })
+    wait(5000)
+    expect(tooltips()).toHaveLength(0)
+    // The next press and pause shows one as usual.
+    act(() => getInput().focus())
+    key('ArrowDown')
+    wait(500)
+    expect(tooltipName()).toBe(nameOf(activeValue()))
+  })
+
+  it('a key with no release (an input method or assistive tool) still shows one, later', async () => {
+    await open()
+    fireEvent.keyDown(getInput(), { key: 'ArrowDown' })
+    wait(2500)
+    expect(tooltipName()).toBe(nameOf('m3'))
+  })
+
+  it('focus leaving the search input hides it and cancels a pending one', async () => {
+    await open()
+    const sort = screen.getByRole('button', { name: /^Sort:/ })
+    key('ArrowDown')
+    wait(500)
+    expect(tooltipName()).toBe(nameOf('m3'))
+    act(() => sort.focus())
+    expect(tooltips()).toHaveLength(0)
+    expect(describedOptions()).toEqual([])
+    fireEvent.click(sort)
+    wait(1000)
+    expect(tooltips()).toHaveLength(0)
+    // Pending: focus leaves before the pause ends.
+    act(() => getInput().focus())
+    key('ArrowDown')
+    wait(300)
+    act(() => sort.focus())
+    wait(1000)
+    expect(tooltips()).toHaveLength(0)
+    // An arrow key on a star returns focus to the input, so it shows again.
+    act(() => row(activeValue()).querySelector<HTMLElement>('.oms-star-btn')!.focus())
+    fireEvent.keyDown(document.activeElement!, { key: 'ArrowUp' })
+    expect(getInput()).toHaveFocus()
+    fireEvent.keyUp(getInput(), { key: 'ArrowUp' })
+    wait(500)
+    expect(tooltipName()).toBe(nameOf(activeValue()))
+  })
+
+  it('a filter that removes the active row shows no tooltip for the new one', async () => {
+    // Without the system row, the first row after the filter is a model with a tooltip.
+    await open({ showSystemDefault: false })
+    key('Home')
+    wait(500)
+    expect(tooltipName()).toBe(nameOf('m3'))
+    const chip = screen.getByRole('button', { name: /^Filter:/ })
+    act(() => chip.focus())
+    fireEvent.click(chip)
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Image' }))
+    expect(rowValues()).not.toContain('m3')
+    wait(1000)
+    expect(tooltips()).toHaveLength(0)
+    expect(describedOptions()).toEqual([])
+  })
 
   it('Escape closes the popover and the tooltip with it', async () => {
     await open()

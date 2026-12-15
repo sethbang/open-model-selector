@@ -308,18 +308,15 @@ export function ModelList({
       // Keyboard focus on the active row's star (the Tab stop) scrolls its row
       // into view through the window, which re-applies the scroll as rows are
       // measured; the browser's own focus scroll alone can leave a far row out of
-      // view once the estimated heights above it change. Focus from a pointer
-      // press never scrolls: the press would end off the star, and its click
-      // would select the row.
-      // The press's own focus arrives in the same task as pointerdown; the timeout
-      // clears the flag when the release never reaches the list (a drag out, a
-      // scrollbar drag), so the next keyboard focus still scrolls.
-      onPointerDown={() => {
+      // view once the estimated heights above it change. Focus from a press never
+      // scrolls: the press would end off the star, and its click would select the
+      // row. A press focuses in its mousedown's task, for a mouse and for a tap
+      // (whose mousedown comes after pointerup); the timeout clears the flag when
+      // the press moves no focus.
+      onMouseDown={() => {
         byPointer.current = true
         setTimeout(() => (byPointer.current = false))
       }}
-      onPointerUp={() => (byPointer.current = false)}
-      onPointerCancel={() => (byPointer.current = false)}
       onFocus={(e) => {
         if (
           !byPointer.current &&

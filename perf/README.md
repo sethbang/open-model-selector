@@ -52,6 +52,12 @@ keyboard, then tabs: the active row's star must have focus with its row inside t
 asserts the row is out of view before Tab). `star-click` clips a row at the listbox's bottom edge,
 hovers the visible top of its star and clicks it: the model must be favourited, with the popover
 open and nothing selected (a scroll on that focus would move the star from under the pointer).
+`star-tap` does the same with a finger, at both edges, on the active row; on Chromium it also sends
+a tap that moves 1 px. A tap's focus comes after `pointerup`, unlike a click's.
+
+At the smallest n, `tooltip-focus` checks that the keyboard tooltip (`MIGRATION.md#keyboard-tooltip`)
+hides when focus leaves the search input and stays away after a sort or a type filter, and
+`held-key` that holding ArrowDown shows none, with a first repeat after 700 ms.
 
 At n = 3000 `open-while-loading` (`MIGRATION.md#open-on-value`) mounts with `models=[]` and
 `value` on row 2000 (`window.__perf.mount({ …, delayMs: 500 })` passes the models 500 ms after

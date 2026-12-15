@@ -37,7 +37,8 @@ interface ModelTooltipProps {
   /**
    * Nonzero while keyboard navigation rests on this row (its option is
    * active): the tooltip shows after 500 ms, and describes the option while
-   * shown. Each new value restarts the delay; 0 hides it at once unless the
+   * shown. Negative after a navigation key, whose 500 ms start when it is
+   * released. Each new value restarts the delay; 0 hides it at once unless the
    * pointer is on the row.
    */
   keyboardOpen?: number
@@ -573,11 +574,23 @@ export function ModelTooltip({ model, deprecatedPast, keyboardOpen, children }: 
     }
   }, [visible, portalContainer, keyboardOpen, tooltipId])
 
-  useEffect(() => {
+  // A layout effect, so a key's hide paints with its new rows, not a frame later.
+  useIsomorphicLayoutEffect(() => {
     if (keyboardOpen) {
-      const delay = setTimeout(() => claim(setVisible, true), 500)
+      let delay: ReturnType<typeof setTimeout>
+      const wait = (ms: number) => {
+        clearTimeout(delay)
+        delay = setTimeout(() => claim(setVisible, true), ms)
+      }
+      const onKeyUp = () => wait(500)
+      // After a navigation key the pause starts when the key comes up, so a held
+      // key shows nothing before its first repeat, however late that is (2 s at
+      // most on macOS). A release that never arrives only makes the pause longer.
+      wait(keyboardOpen < 0 ? 2500 : 500)
+      document.addEventListener('keyup', onKeyUp, { capture: true, once: true })
       return () => {
         clearTimeout(delay)
+        document.removeEventListener('keyup', onKeyUp, true)
         // Only if still the keyboard's (a no-op update can still cost a
         // commit). On the row the pointer entered, the pointer keeps it.
         if (keyed === setVisible) {

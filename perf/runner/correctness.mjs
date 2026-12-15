@@ -64,7 +64,8 @@
 //
 // option-names, once (MIGRATION.md#option-names): see runNamesCase. Hand-written
 // specimens; every part of each label and of the keyboard tooltip is separated,
-// and on Chromium the native names and the tooltip's description are pinned.
+// and on Chromium the native names and the tooltip's description are pinned. A
+// host rule `.host span { font-size: 16px !important }` leaves every separator zero-size.
 //
 // Exits non-zero on any failure and prints a table. CI runs Chromium (perf.yml);
 // WebKit and Firefox are run by hand before each release (perf/README.md).
@@ -1354,6 +1355,19 @@ const PINNED_DESCRIPTION =
 /** The pause after the last key before the description is read. */
 const DESCRIPTION_PAUSE_MS = 600
 
+/** A host page rule that sizes every span inside it (the popover and tooltip portal to `body`). */
+const HOST_SPAN_CSS = '.host span { font-size: 16px !important }'
+
+/** Rendered `.oms-sep` elements, and those with a non-zero box (as "WxH \"text\""). */
+function pageVisibleSeparators() {
+  const seps = [...document.querySelectorAll('.oms-sep')].filter((el) => el.checkVisibility())
+  const visible = seps
+    .map((el) => [el.getBoundingClientRect(), el.textContent])
+    .filter(([r]) => r.width > 0 || r.height > 0)
+    .map(([r, t]) => `${r.width}x${r.height} "${t}"`)
+  return { rendered: seps.length, visible }
+}
+
 /** Options in Chromium's native accessibility tree: name and description. */
 async function nativeOptions(page) {
   const cdp = await page.context().newCDPSession(page)
@@ -1426,6 +1440,15 @@ async function runNamesCase(browser, baseUrl, browserName) {
         )
       }
     }
+
+    // A host rule that sizes every span (higher specificity, !important) must
+    // not show the separators: each rendered one stays zero-size.
+    await page.addStyleTag({ content: HOST_SPAN_CSS })
+    await page.evaluate(() => document.body.classList.add('host'))
+    await settle(page)
+    const shown = await page.evaluate(pageVisibleSeparators)
+    if (shown.rendered === 0) failures.setup.push('host rule: no separator rendered to measure')
+    for (const box of shown.visible) failures.names.push(`host rule shows a separator: ${box}`)
   } catch (e) {
     failures.setup.push(`threw: ${e.message}`)
   } finally {

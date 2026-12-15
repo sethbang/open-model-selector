@@ -123,9 +123,6 @@ export function areModelItemPropsEqual(prev: ModelItemProps, next: ModelItemProp
  */
 export const SEP = <span className="oms-sep">,</span>
 
-/** `SEP`, the spoken separator, when another part of the name follows. */
-const sepIf = (more: unknown) => (more ? SEP : null)
-
 type MetaPart = [
   key: string,
   text: React.ReactNode,
@@ -189,7 +186,7 @@ export function renderInlineMeta(model: AnyModel): React.ReactNode {
         const spoken = (
           <>
             {text}
-            {sepIf(i < parts.length - 1)}
+            {i < parts.length - 1 && SEP}
           </>
         )
         return (
@@ -251,14 +248,14 @@ export const ModelItem = React.memo(function ModelItem({
                   a spoken separator when another follows (see SEP). */}
               <span className="oms-item-name-text">
                 {model.name}
-                {sepIf(model.type !== 'text' || model.deprecation || isSelected || meta)}
+                {(model.type !== 'text' || model.deprecation || isSelected || meta) && SEP}
               </span>
               {model.type !== 'text' && (
                 <>
                   {' '}
                   <span className="oms-badge-type">
                     {model.type}
-                    {sepIf(model.deprecation || isSelected || meta)}
+                    {(model.deprecation || isSelected || meta) && SEP}
                   </span>
                 </>
               )}
@@ -270,7 +267,7 @@ export const ModelItem = React.memo(function ModelItem({
                     {deprecatedPast
                       ? 'Deprecated'
                       : `Deprecating ${formatDeprecationDate(model.deprecation.date)}`}
-                    {sepIf(isSelected || meta)}
+                    {(isSelected || meta) && SEP}
                   </span>
                 </span>
               )}
@@ -281,7 +278,7 @@ export const ModelItem = React.memo(function ModelItem({
                 {' '}
                 <span className="oms-sr-only">
                   current
-                  {sepIf(meta)}
+                  {meta && SEP}
                 </span>
               </>
             )}

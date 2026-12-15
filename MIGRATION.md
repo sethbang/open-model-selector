@@ -1591,7 +1591,7 @@ You are affected when a custom normalizer or a hand-built model puts a `Map`, `S
 
 - Each part of a model option's accessible name now ends with a visually hidden comma when another part follows: the model name, the type badge, the deprecation state, `current`, the provider, the context length, price or duration, and each capability. Chromium computes `Rich Model, current, anthropic, 200k, Vision, Code`, where 0.6.x computed `Rich Model , current, anthropic • 200k Vision Code`. A deprecated model reads `Deprecated Model, Deprecated, acme, 32k`. A row with only a name keeps its name, for example `Bare Model`.
 - The `•` between the provider and the next detail is hidden from screen readers.
-- The type badge reads in its displayed case in browsers, for example `Flux Pro, IMAGE, bfl, $0.04`. jsdom reads `image`.
+- The type badge reads in its displayed case in Chromium's accessibility tree, for example `Flux Pro, IMAGE, bfl, $0.04`; other browsers were not checked natively. jsdom reads `image`.
 - jsdom computes the same names, with a space after each comma. In 0.6.x jsdom ran the details together, for example `Rich Model, current, anthropic200kVisionCode`.
 - `Use System Default` reads `Use System Default, current` when it is the current value, in browsers and jsdom alike.
 - The keyboard tooltip's text, which is the highlighted option's accessible description, separates each pill, badge, label and value pair and section the same way, and leaves out the model name. Chromium computes `Vision, Code, 200k Context, anthropic, Input: $2.50 / 1M, Output: $10.00 / 1M`. jsdom loads no stylesheet, so there the description ends with a comma.

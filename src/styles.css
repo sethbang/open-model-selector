@@ -973,11 +973,15 @@
  * between the parts of an option's name or tooltip. Inline at zero size, so
  * nothing shows and no space is read before it (unlike .oms-sr-only, whose box
  * gets one). In a tooltip, only a separator that some part follows renders. */
-.oms-sep {
-  font-size: 0;
-  line-height: 0;
+/* !important, with the containers' classes for specificity (0,2,0), so a host
+ * rule such as `.app span { font-size: 16px !important }` cannot show them. */
+.oms-sep,
+.oms-popover-content .oms-sep,
+.oms-hover-content .oms-sep {
+  font-size: 0 !important;
+  line-height: 0 !important;
   /* A badge's letter-spacing would add width after the comma. */
-  letter-spacing: 0;
+  letter-spacing: 0 !important;
 }
 
 .oms-hover-content .oms-sep {

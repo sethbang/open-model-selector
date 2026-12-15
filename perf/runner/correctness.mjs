@@ -65,6 +65,10 @@
 // key, beside it and named by its option's aria-describedby; never between keys,
 // one at a time with hover, past the fold, not after a wheel; Escape closes all.
 //
+// tooltip-focus, at the smallest n: see runTooltipFocusCase. The keyboard tooltip
+// hides when focus leaves the search input (Tab, a sort, a type filter), and an
+// arrow key on a focused star shows it again after the pause.
+//
 // option-names, once (MIGRATION.md#option-names): see runNamesCase. Hand-written
 // specimens; every part of each label and of the keyboard tooltip is separated,
 // and on Chromium the native names and the tooltip's description are pinned. A
@@ -1408,6 +1412,81 @@ async function runKeyboardTooltipCase(browser, baseUrl, n) {
   return { n, scenario: 'keyboard-tooltip', failures }
 }
 
+/**
+ * tooltip-focus: with the keyboard tooltip shown, Tab to the sort button hides
+ * it, and Space there (the list re-sorts) shows none, also after the pause. With
+ * it shown again, a type filter that removes the active row shows none for the
+ * new first row (no system row, so that row is a model). Then ArrowDown on a
+ * focused star returns focus to the input and shows one after the pause.
+ */
+async function runTooltipFocusCase(browser, baseUrl, n, tabKey) {
+  const failures = { setup: [], tooltip: [] }
+  let opened
+  try {
+    opened = await openList(browser, baseUrl, n, undefined, { showSystemDefault: false })
+    const { page } = opened
+    const state = () => page.evaluate(pageTooltipState)
+    const none = async (step) => {
+      const s = await state()
+      if (s.count !== 0) {
+        failures.tooltip.push(`${step}: ${s.count} tooltip(s) ("${s.title}"), expected none`)
+      }
+      if (s.describedBy) failures.tooltip.push(`${step}: the active option is still described`)
+      return s
+    }
+    const one = async (step, problems) => {
+      const s = await state()
+      if (s.count !== 1 || s.title !== s.activeName || !s.beside || s.describedBy !== s.tipId) {
+        problems.push(`${step}: ${s.count} tooltips ("${s.title}"), active "${s.activeName}"`)
+      }
+      return s
+    }
+    /** Highlights the fourth row from the search input and waits for its tooltip. */
+    const highlight = async (step) => {
+      await page.focus('input[role="combobox"]')
+      await page.keyboard.press('Home')
+      for (let k = 0; k < 3; k++) await page.keyboard.press('ArrowDown')
+      await page.waitForTimeout(TOOLTIP_WAIT_MS)
+      return one(step, failures.setup)
+    }
+
+    await highlight('ArrowDown x3')
+    await page.keyboard.press(tabKey)
+    await settle(page)
+    const onSort = await page.evaluate(() => !!document.activeElement?.closest('.oms-sort-btn'))
+    if (!onSort) failures.setup.push(`${tabKey}: focus is not on the sort button`)
+    await none(tabKey)
+    await page.keyboard.press('Space')
+    await page.waitForTimeout(TOOLTIP_WAIT_MS)
+    await none('Space on the sort button')
+
+    // Filter by a type the active row does not have.
+    const before = (await highlight('after the sort')).active
+    await page.focus('.oms-typefilter-btn')
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('End')
+    await page.keyboard.press('Enter')
+    await page.waitForTimeout(TOOLTIP_WAIT_MS)
+    const after = (await none('a filter that removes the active row')).active
+    if (!after || after === before) failures.setup.push(`filter: the active row stayed ${after}`)
+
+    // From a star: focus returns to the input, so the tooltip shows again.
+    await highlight('after the filter')
+    const star = await tabIntoList(page, tabKey)
+    if (!star.star) failures.setup.push(`${tabKey}: focus is not on a star`)
+    await none(`${tabKey} to the star`)
+    await page.keyboard.press('ArrowDown')
+    await page.waitForTimeout(TOOLTIP_WAIT_MS)
+    await one('ArrowDown on the star, after the pause', failures.tooltip)
+  } catch (e) {
+    failures.setup.push(`threw: ${e.message}`)
+  } finally {
+    await opened?.context.close()
+  }
+  if (opened?.errors.length) failures.setup.push(`page error: ${opened.errors[0]}`)
+  return { n, scenario: 'tooltip-focus', failures }
+}
+
 // ---- Option names (MIGRATION.md#option-names) ------------------------------------
 
 /** Hand-written models (the selector's normalized shape), passed as `props.models`. */
@@ -1630,6 +1709,7 @@ try {
   if (args.ns.includes(LOADING_N)) results.push(await runLoadingCase(browser, baseUrl))
   results.push(await runFilterMenuCase(browser, baseUrl, Math.min(...args.ns), tabKey))
   results.push(await runKeyboardTooltipCase(browser, baseUrl, Math.min(...args.ns)))
+  results.push(await runTooltipFocusCase(browser, baseUrl, Math.min(...args.ns), tabKey))
   results.push(await runNamesCase(browser, baseUrl, args.browser))
 } finally {
   await browser?.close()

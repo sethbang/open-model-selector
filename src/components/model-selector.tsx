@@ -372,6 +372,9 @@ function SearchPanel({
             keyboardMove()
           }}
           onKeyDown={navKeys}
+          // The keyboard drives the list only from here: on the toolbar or a
+          // star, a sort or a filter would leave its tooltip by another row.
+          onBlur={pointerTakeover}
         />
         {toolbar}
       </div>

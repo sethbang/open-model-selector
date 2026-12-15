@@ -69,6 +69,9 @@
 // hides when focus leaves the search input (Tab, a sort, a type filter), and an
 // arrow key on a focused star shows it again after the pause.
 //
+// held-key, at the smallest n: see runHeldKeyCase. Holding ArrowDown shows no
+// tooltip, however late the first repeat comes; one shows after the release.
+//
 // option-names, once (MIGRATION.md#option-names): see runNamesCase. Hand-written
 // specimens; every part of each label and of the keyboard tooltip is separated,
 // and on Chromium the native names and the tooltip's description are pinned. A
@@ -1509,6 +1512,55 @@ async function runTooltipFocusCase(browser, baseUrl, n, tabKey) {
   return { n, scenario: 'tooltip-focus', failures }
 }
 
+/** Delay until the first repeat: longer than the tooltip's own 500 ms pause. */
+const FIRST_REPEAT_MS = 700
+
+/**
+ * held-key: ArrowDown held with a first repeat after 700 ms, then 20 repeats.
+ * A MutationObserver sees every tooltip, however short: none while the key is
+ * down, then one for the active row after the release.
+ */
+async function runHeldKeyCase(browser, baseUrl, n) {
+  const failures = { setup: [], tooltip: [] }
+  let opened
+  try {
+    opened = await openList(browser, baseUrl, n)
+    const { page } = opened
+    await page.focus('input[role="combobox"]')
+    await page.evaluate(() => {
+      window.__tips = 0
+      window.__repeats = 0
+      document.addEventListener('keydown', (e) => (window.__repeats += +e.repeat), true)
+      new MutationObserver((records) => {
+        for (const r of records) {
+          for (const node of r.addedNodes) window.__tips += +!!node.matches?.('[role="tooltip"]')
+        }
+      }).observe(document.body, { childList: true, subtree: true })
+    })
+    await page.keyboard.down('ArrowDown')
+    await page.waitForTimeout(FIRST_REPEAT_MS)
+    for (let k = 0; k < 20; k++) {
+      await page.keyboard.down('ArrowDown')
+      await page.waitForTimeout(33)
+    }
+    const held = await page.evaluate(() => [window.__tips, window.__repeats])
+    await page.keyboard.up('ArrowDown')
+    if (held[1] !== 20) failures.setup.push(`${held[1]} key repeats, expected 20`)
+    if (held[0] !== 0) failures.tooltip.push(`${held[0]} tooltip(s) shown while the key was down`)
+    await page.waitForTimeout(TOOLTIP_WAIT_MS)
+    const s = await page.evaluate(pageTooltipState)
+    if (s.count !== 1 || s.title !== s.activeName || !s.beside) {
+      failures.tooltip.push(`release: ${s.count} tooltips ("${s.title}"), active "${s.activeName}"`)
+    }
+  } catch (e) {
+    failures.setup.push(`threw: ${e.message}`)
+  } finally {
+    await opened?.context.close()
+  }
+  if (opened?.errors.length) failures.setup.push(`page error: ${opened.errors[0]}`)
+  return { n, scenario: 'held-key', failures }
+}
+
 // ---- Option names (MIGRATION.md#option-names) ------------------------------------
 
 /** Hand-written models (the selector's normalized shape), passed as `props.models`. */
@@ -1732,6 +1784,7 @@ try {
   results.push(await runFilterMenuCase(browser, baseUrl, Math.min(...args.ns), tabKey))
   results.push(await runKeyboardTooltipCase(browser, baseUrl, Math.min(...args.ns)))
   results.push(await runTooltipFocusCase(browser, baseUrl, Math.min(...args.ns), tabKey))
+  results.push(await runHeldKeyCase(browser, baseUrl, Math.min(...args.ns)))
   results.push(await runNamesCase(browser, baseUrl, args.browser))
 } finally {
   await browser?.close()

@@ -1285,7 +1285,12 @@ describe('the highlighted row shows its tooltip for keyboard users (0.7.0)', () 
   }
   const nameOf = (value: string) => MODELS.find((m) => m.id === value)!.name
   const wait = (ms: number) => act(() => void vi.advanceTimersByTime(ms))
-  const key = (k: string) => fireEvent.keyDown(getInput(), { key: k })
+  /** Presses and releases a key on the search input. */
+  const key = (k: string) => {
+    const input = getInput()
+    fireEvent.keyDown(input, { key: k })
+    fireEvent.keyUp(input, { key: k })
+  }
   /** Every option that has `aria-describedby`, by value. */
   const describedOptions = () =>
     options()
@@ -1602,6 +1607,7 @@ describe('the highlighted row shows its tooltip for keyboard users (0.7.0)', () 
             if (!onStar) focusOn(getInput())
             fireEvent.keyDown(onStar ? el : getInput(), { key: k })
             expect(getInput()).toHaveFocus()
+            fireEvent.keyUp(getInput(), { key: k })
             keyboard = true
             lastKey = now
           } else if (r < 0.64) {
@@ -1691,6 +1697,47 @@ describe('the highlighted row shows its tooltip for keyboard users (0.7.0)', () 
     }
   }, 20_000)
 
+  it('a held key shows none before its first repeat, however late; one 500 ms after the release', async () => {
+    await open()
+    const down = () => fireEvent.keyDown(getInput(), { key: 'ArrowDown' })
+    down()
+    // The longest delay until repeat on macOS is about 2 s.
+    wait(2000)
+    expect(tooltips()).toHaveLength(0)
+    for (let i = 0; i < 4; i++) {
+      down()
+      wait(33)
+      expect(tooltips()).toHaveLength(0)
+    }
+    fireEvent.keyUp(getInput(), { key: 'ArrowDown' })
+    wait(499)
+    expect(tooltips()).toHaveLength(0)
+    wait(1)
+    expect(tooltipName()).toBe(nameOf(activeValue()))
+  })
+
+  it('a held key whose release goes elsewhere leaves no tooltip and nothing pending', async () => {
+    await open()
+    fireEvent.keyDown(getInput(), { key: 'ArrowDown' })
+    const sort = screen.getByRole('button', { name: /^Sort:/ })
+    act(() => sort.focus())
+    fireEvent.keyUp(sort, { key: 'ArrowDown' })
+    wait(5000)
+    expect(tooltips()).toHaveLength(0)
+    // The next press and pause shows one as usual.
+    act(() => getInput().focus())
+    key('ArrowDown')
+    wait(500)
+    expect(tooltipName()).toBe(nameOf(activeValue()))
+  })
+
+  it('a key with no release (an input method or assistive tool) still shows one, later', async () => {
+    await open()
+    fireEvent.keyDown(getInput(), { key: 'ArrowDown' })
+    wait(2500)
+    expect(tooltipName()).toBe(nameOf('m3'))
+  })
+
   it('focus leaving the search input hides it and cancels a pending one', async () => {
     await open()
     const sort = screen.getByRole('button', { name: /^Sort:/ })
@@ -1714,6 +1761,7 @@ describe('the highlighted row shows its tooltip for keyboard users (0.7.0)', () 
     act(() => row(activeValue()).querySelector<HTMLElement>('.oms-star-btn')!.focus())
     fireEvent.keyDown(document.activeElement!, { key: 'ArrowUp' })
     expect(getInput()).toHaveFocus()
+    fireEvent.keyUp(getInput(), { key: 'ArrowUp' })
     wait(500)
     expect(tooltipName()).toBe(nameOf(activeValue()))
   })

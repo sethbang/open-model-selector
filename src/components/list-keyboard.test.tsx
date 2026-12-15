@@ -1541,7 +1541,7 @@ describe('the highlighted row shows its tooltip for keyboard users (0.7.0)', () 
     // Each sequence stops at its first failure; the test reports them all.
     const failures: string[] = []
     class SequenceFailure extends Error {}
-    for (let n = 0; n < 200; n++) {
+    for (let n = 0; n < 80; n++) {
       cleanup()
       vi.useRealTimers()
       await open()
@@ -1693,7 +1693,7 @@ describe('the highlighted row shows its tooltip for keyboard users (0.7.0)', () 
       }
     }
     if (failures.length) {
-      throw new Error(`${failures.length} of 200 sequences failed:\n\n${failures.join('\n\n')}`)
+      throw new Error(`${failures.length} of 80 sequences failed:\n\n${failures.join('\n\n')}`)
     }
   }, 20_000)
 

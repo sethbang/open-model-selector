@@ -971,7 +971,7 @@ The component implements the [ARIA combobox pattern](https://www.w3.org/WAI/ARIA
 - Search input has `aria-label="Search models"`, and it names the active row with `aria-activedescendant`
 - The listbox has `aria-label="Suggestions"`; the Favorites and All Models rows sit in `role="group"` elements named after their headings, and every option carries `aria-setsize` and `aria-posinset`, counted per group
 - `aria-selected` marks the active row (the one `Enter` selects). The row of the current `value`, including `Use System Default`, adds a visually hidden `, current` to its name, so a screen reader hears which model is chosen
-- Each row's star button names its model: `Add <name> to favorites` or `Remove <name> from favorites`. Each model option is named by its name, badges and details line (`aria-labelledby`), so the star's label is not part of the option's name
+- Each row's star button names its model: `Add <name> to favorites` or `Remove <name> from favorites`. Each model option is named by its name, badges and details line (`aria-labelledby`), so the star's label is not part of the option's name. **Known limitation:** VoiceOver with Safari does not read the star button's name when the star has focus. The button sits inside its `role="option"` row, and ARIA treats an option's children as presentational
 - Loading state uses `role="status"` with `aria-live="polite"`; errors use `role="alert"`
 - The search result count is announced in a polite, debounced live region
 

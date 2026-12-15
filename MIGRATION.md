@@ -1250,7 +1250,7 @@ Users who search the page with the browser's find command find only the mounted 
 
 ### What changed
 
-Each row's star button now names its model, so a screen reader can tell the stars apart. `<name>` is the row's display name, `model.name`.
+Each row's star button now names its model, so the stars have distinct names. VoiceOver with Safari does not read that name when the star has focus: the button sits inside its `role="option"` row, and ARIA treats an option's children as presentational. `<name>` is the row's display name, `model.name`.
 
 | Row               | 0.5.x                   | 0.6.0                          |
 | ----------------- | ----------------------- | ------------------------------ |

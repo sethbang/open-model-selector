@@ -1008,7 +1008,7 @@ The component implements the [ARIA combobox pattern](https://www.w3.org/WAI/ARIA
 **Tooltips:**
 
 - Model detail tooltips use `role="tooltip"` with a unique `id`. A tooltip opened by hover is linked via `aria-describedby` on its trigger; one shown for the keyboard is linked from the highlighted option. Whether a screen reader reads that description depends on the reader; VoiceOver with Safari does not, either after the pause or on request
-- Tooltips open on pointer hover, and for the highlighted row after a short pause (500 ms) while you use the keyboard: an arrow key, `Home`, `End`, `Ctrl+N`/`J`/`P`/`K` or typing in search. Each of those hides the tooltip and restarts the pause, so none shows between keys less than 500 ms apart. After a navigation key the pause starts when the key is released, so a held arrow key shows none. One tooltip shows at a time
+- Tooltips open on pointer hover, and for the highlighted row after a short pause (500 ms) while you use the keyboard: an arrow key, `Home`, `End`, `Ctrl+N`/`J`/`P`/`K` or typing in search. Each of those hides the tooltip and restarts the pause, so none shows between keys less than 500 ms apart. After a navigation key the pause starts when the key is released, so an arrow key held on its own shows none. One tooltip shows at a time
 - A tooltip closes when the highlight moves, the pointer moves or a wheel turns in the popover (the pointer takes over again), the pointer leaves the row, any ancestor scrolls, or the popover closes. One shown for the keyboard also closes when focus leaves the search input, for example with Tab to the sort button or a star. One Escape closes the popover and the tooltip together
 
 **Motion:**

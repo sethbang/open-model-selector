@@ -1242,6 +1242,28 @@ async function runKeyboardTooltipCase(browser, baseUrl, n) {
     }
     await wait(TOOLTIP_WAIT_MS)
     one(await state(), `typing "${typed}", after the pause`)
+    // With every match mounted (100 or fewer), the next key's rows and the
+    // tooltip's removal reach the DOM together, so no frame shows the new
+    // highlight with the old tooltip.
+    const late = page.evaluate(
+      () =>
+        new Promise((resolve) => {
+          const list = document.querySelector('[role="listbox"][data-oms-list]')
+          const observer = new MutationObserver(() => {
+            observer.disconnect()
+            resolve({
+              count: Number(list.getAttribute('data-oms-count')),
+              tips: document.querySelectorAll('[role="tooltip"].oms-hover-content').length,
+            })
+          })
+          observer.observe(list, { subtree: true, attributeFilter: ['aria-selected'] })
+        }),
+    )
+    await settleStep(page)
+    await page.keyboard.press('ArrowDown')
+    const { count, tips } = await late
+    if (!(count > 1 && count <= 100)) failures.setup.push(`typing "${typed}": ${count} matches`)
+    if (tips) fail('ArrowDown with every match mounted', 'the old tooltip outlives the new rows')
     // Clearing the search makes the system row (no tooltip) active.
     await page.fill('input[role="combobox"]', '')
     await page.keyboard.press('ArrowDown')

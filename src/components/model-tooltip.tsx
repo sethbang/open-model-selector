@@ -573,7 +573,8 @@ export function ModelTooltip({ model, deprecatedPast, keyboardOpen, children }: 
     }
   }, [visible, portalContainer, keyboardOpen, tooltipId])
 
-  useEffect(() => {
+  // A layout effect, so a key's hide paints with its new rows, not a frame later.
+  useIsomorphicLayoutEffect(() => {
     if (keyboardOpen) {
       const delay = setTimeout(() => claim(setVisible, true), 500)
       return () => {
